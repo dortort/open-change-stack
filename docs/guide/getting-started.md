@@ -33,30 +33,11 @@ The Action produces an artifact and stores it. The extension finds that artifact
 
 ## Install the Action
 
-Add one workflow file to your repository and give it a model API key. The full steps, inputs and fork handling are in [Installing the Action](/guide/install-action). The short version:
+Add one workflow file to your repository and give it a model API key. The full steps, inputs and fork handling are in [Installing the Action](/guide/install-action). The recommended workflow, `.github/workflows/changestack.yml`:
 
-```yaml
-name: Change Stack
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, closed]
-permissions:
-  contents: write
-  pull-requests: write
-jobs:
-  analyze:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        if: github.event.action != 'closed'
-        with:
-          fetch-depth: 0
-      - uses: dortort/open-change-stack/packages/action@v1
-        with:
-          llm-provider: anthropic
-          llm-model: claude-sonnet-4-6
-          llm-api-key: ${{ secrets.LLM_API_KEY }}
-```
+<<< @/examples/workflows/changestack.yml
+
+The job-level `if` keeps the analysis on same-repo pull requests while still letting the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again.
 
 ::: warning No release has been cut yet
 The `@v1` reference above is what a published release will look like; it does not resolve yet. No branch or commit contains the compiled action bundle, because `dist/` is git-ignored, so until a release exists you check the repository out into a subdirectory, build the analyzer and the action, and reference the local path. You can also vendor a locally built `dist/` into your own repository. See [Installing the Action](/guide/install-action#using-the-action-from-source) for the full workflow.
