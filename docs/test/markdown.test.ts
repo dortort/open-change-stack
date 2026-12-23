@@ -240,6 +240,36 @@ describe("documentation site markdown", () => {
   });
 });
 
+describe("README quick start", () => {
+  function yamlBlocks(markdown: string): string[] {
+    const blocks: string[] = [];
+    const lines = markdown.split("\n");
+    let buf: string[] | null = null;
+    for (const line of lines) {
+      if (buf === null) {
+        if (/^```ya?ml\s*$/.test(line)) buf = [];
+        continue;
+      }
+      if (/^```\s*$/.test(line)) {
+        blocks.push(buf.join("\n"));
+        buf = null;
+        continue;
+      }
+      buf.push(line);
+    }
+    return blocks;
+  }
+
+  it("shows the changestack.yml example verbatim", () => {
+    const example = readFileSync(join(repoRoot, "docs", "examples", "workflows", "changestack.yml"), "utf8").trimEnd();
+    const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+    const blocks = yamlBlocks(readme).map((b) => b.trimEnd());
+    expect(blocks, "the README quick-start YAML must match docs/examples/workflows/changestack.yml exactly").toContain(
+      example,
+    );
+  });
+});
+
 describe("commercial product name", () => {
   // Built from two parts so the literal name never appears in this test.
   const name = ["Code", "Rabbit"].join("");

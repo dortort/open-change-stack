@@ -27,48 +27,46 @@ The Action produces an artifact (ordered layers of hunks, findings and a diagram
 
 ## Quick start: the Action
 
-No release is cut yet, so a consuming workflow builds the Action from source and references the local path. Add `.github/workflows/changestack.yml`:
+Add `.github/workflows/changestack.yml`:
 
 ```yaml
 name: Change Stack
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, closed]
+concurrency:
+  group: changestack-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 permissions:
   contents: write
   pull-requests: write
 jobs:
   analyze:
+    if: |
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.action != 'labeled' || github.event.label.name == 'changestack:force')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         if: github.event.action != 'closed'
         with:
           fetch-depth: 0
-      - uses: actions/checkout@v7
-        with:
-          repository: dortort/open-change-stack
-          path: ocs
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: ocs/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: ocs/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-        working-directory: ocs
-      - run: pnpm --filter @open-changestack/analyzer build && pnpm --filter @open-changestack/action build
-        working-directory: ocs
-      - uses: ./ocs/packages/action
+      - uses: dortort/open-change-stack/packages/action@v1
         with:
           llm-provider: anthropic
           llm-model: claude-sonnet-4-6
           llm-api-key: ${{ secrets.LLM_API_KEY }}
+          min-changed-lines: "40"
+          min-files: "2"
+          always-run-paths: |
+            src/auth/**
+            db/migrations/**
+            .github/workflows/**
 ```
 
-Store your model key as the `LLM_API_KEY` secret. Once a release is tagged this collapses to a single step, `uses: dortort/open-change-stack/packages/action@v1`. The full inputs, the fork-safe workflow and the lower-bound gate are in the [documentation](https://dortort.com/open-change-stack/guide/install-action).
+Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the analysis on same-repo pull requests and still lets the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again. Fork pull requests use a separate workflow; see the [documentation](https://dortort.com/open-change-stack/guide/fork-prs).
+
+No release is cut yet, so `dortort/open-change-stack/packages/action@v1` does not resolve. Until the owner tags the first release, no branch or commit carries the compiled bundle (`dist/` is git-ignored), so you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](https://dortort.com/open-change-stack/guide/install-action#using-the-action-from-source) for the from-source workflow, the full inputs and the lower-bound gate.
 
 ## Quick start: the extension
 
