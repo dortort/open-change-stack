@@ -1,0 +1,21 @@
+{
+  "name": "@open-changestack/integration-tests",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@open-changestack/action": "workspace:*",
+    "@open-changestack/analyzer": "workspace:*",
+    "@open-changestack/extension": "workspace:*",
+    "@open-changestack/schema": "workspace:*",
+    "@open-changestack/test-support": "workspace:*",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  }
+}

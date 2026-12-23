@@ -1,0 +1,35 @@
+{
+  "name": "@open-changestack/analyzer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "node scripts/copy-grammars.mjs",
+    "bench": "vitest run test/move-detector.benchmark.test.ts",
+    "fixtures:expected": "OCS_WRITE_FIXTURES=1 vitest run test/fixtures-expected.gen.test.ts"
+  },
+  "dependencies": {
+    "@open-changestack/schema": "workspace:*",
+    "happy-dom": "21.0.4",
+    "mermaid": "12.4.1",
+    "web-tree-sitter": "0.27.2"
+  },
+  "devDependencies": {
+    "@open-changestack/test-support": "workspace:*",
+    "tree-sitter-c-sharp": "0.24.0",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-java": "0.23.5",
+    "tree-sitter-javascript": "0.25.0",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-ruby": "0.23.1",
+    "tree-sitter-rust": "0.24.0",
+    "tree-sitter-typescript": "0.23.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "name": "@open-changestack/action",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./publisher": "./src/publisher.ts",
+    "./github-client": "./src/github-client.ts",
+    "./gitattributes": "./src/gitattributes.ts"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "rollup -c",
+    "test:e2e": "vitest run --config e2e/vitest.config.ts"
+  },
+  "dependencies": {
+    "@actions/core": "3.0.1",
+    "@open-changestack/analyzer": "workspace:*",
+    "@open-changestack/schema": "workspace:*",
+    "picomatch": "4.0.7"
+  },
+  "devDependencies": {
+    "@open-changestack/test-support": "workspace:*",
+    "@rollup/plugin-commonjs": "29.1.0",
+    "@rollup/plugin-json": "6.2.0",
+    "@rollup/plugin-node-resolve": "16.0.3",
+    "@types/picomatch": "4.0.3",
+    "esbuild": "0.28.2",
+    "rollup": "4.70.0",
+    "rollup-plugin-esbuild": "6.2.1",
+    "vitest": "5.1.2"
+  }
+}

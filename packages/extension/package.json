@@ -1,0 +1,44 @@
+{
+  "name": "@open-changestack/extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./hydrate": "./src/shared/hydrate.ts",
+    "./review-mapping": "./src/shared/review-mapping.ts"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "vite build",
+    "test:e2e": "playwright test",
+    "screenshots": "OCS_CAPTURE_SCREENSHOTS=1 playwright test --grep @screenshot",
+    "zip": "node scripts/zip.mjs"
+  },
+  "dependencies": {
+    "@open-changestack/schema": "workspace:*",
+    "@tanstack/react-virtual": "3.14.32",
+    "dompurify": "3.5.1",
+    "highlight.js": "11.12.0",
+    "mermaid": "12.4.1",
+    "minisearch": "7.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@crxjs/vite-plugin": "3.0.0",
+    "@open-changestack/test-support": "workspace:*",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/chrome": "0.3.10",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "happy-dom": "21.0.4",
+    "jsdom": "31.0.1",
+    "tailwindcss": "4.3.5",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

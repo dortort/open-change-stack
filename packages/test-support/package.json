@@ -1,0 +1,25 @@
+{
+  "name": "@open-changestack/test-support",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fake-github": "./src/fake-github.ts",
+    "./fake-llm": "./src/fake-llm.ts",
+    "./fixtures/*": "./fixtures/*"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --passWithNoTests",
+    "build": "tsc -p tsconfig.json",
+    "fixtures": "node scripts/make-fixture-diff.mjs"
+  },
+  "dependencies": {
+    "@open-changestack/schema": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "5.1.2"
+  }
+}
