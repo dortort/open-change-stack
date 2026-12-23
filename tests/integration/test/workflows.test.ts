@@ -132,4 +132,14 @@ describe("repository workflows (7.2)", () => {
       expect(script, `run block must not interpolate a workflow expression: ${script}`).not.toContain(EXPR_OPEN);
     }
   });
+
+  test("release.yml installs the Playwright browser before running test:e2e", () => {
+    const wf = load(join(githubWorkflows, "release.yml"));
+    const runScripts = (wf.jobs?.release?.steps ?? []).map((s) => (typeof s.run === "string" ? s.run : ""));
+    const installIdx = runScripts.findIndex((s) => s.includes("playwright install --with-deps chromium"));
+    const e2eIdx = runScripts.findIndex((s) => s.includes("pnpm test:e2e"));
+    expect(installIdx).toBeGreaterThanOrEqual(0);
+    expect(e2eIdx).toBeGreaterThanOrEqual(0);
+    expect(installIdx).toBeLessThan(e2eIdx);
+  });
 });

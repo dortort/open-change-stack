@@ -46,6 +46,7 @@ jobs:
             echo "VITE_GITHUB_CLIENT_ID (vars.OCS_GITHUB_CLIENT_ID) must be set"
             exit 1
           fi
+      - run: pnpm --filter @open-changestack/schema exec playwright install --with-deps chromium
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm test:e2e
       - name: Commit built action
         run: |
