@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
@@ -10,7 +10,11 @@ const CAPTURE = process.env.OCS_CAPTURE_SCREENSHOTS === "1";
 async function shot(page: Page, selector: string, name: string): Promise<void> {
   if (!CAPTURE) return;
   mkdirSync(SHOT_DIR, { recursive: true });
-  await page.locator(selector).screenshot({ path: join(SHOT_DIR, `${name}.png`) });
+  const path = join(SHOT_DIR, `${name}.png`);
+  await page.locator(selector).screenshot({ path });
+  const stat = statSync(path);
+  expect(stat.isFile(), `${name}.png should be written`).toBe(true);
+  expect(stat.size, `${name}.png should be non-empty`).toBeGreaterThan(0);
 }
 
 test("@screenshot workspace, move banner and search palette", async ({ context }) => {
