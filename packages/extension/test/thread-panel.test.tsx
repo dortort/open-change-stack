@@ -23,13 +23,16 @@ const thread: ReviewThread = {
 let root: Root | null = null;
 let container: HTMLElement | null = null;
 const onResolvedChange = vi.fn();
+const onReplyPosted = vi.fn();
 
 function render(resolved = false): void {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => {
-    root?.render(createElement(ThreadPanel, { thread, resolved, viewerLogin: "octocat", onResolvedChange }));
+    root?.render(
+      createElement(ThreadPanel, { thread, resolved, viewerLogin: "octocat", onResolvedChange, onReplyPosted }),
+    );
   });
 }
 
@@ -55,6 +58,7 @@ async function click(el: HTMLElement): Promise<void> {
 beforeEach(() => {
   rpcMock.mockReset();
   onResolvedChange.mockReset();
+  onReplyPosted.mockReset();
 });
 
 afterEach(() => {
@@ -86,6 +90,10 @@ describe("ThreadPanel (item 4)", () => {
     expect(comments?.length).toBe(2);
     expect(container?.textContent).toContain("looks good to me");
     expect(q<HTMLTextAreaElement>("ocs-thread-reply")?.value).toBe("");
+    expect(onReplyPosted).toHaveBeenCalledWith(
+      "RT_kwThread1",
+      expect.objectContaining({ id: "c2", body: "looks good to me" }),
+    );
   });
 
   it("resolves a thread through gh.setThreadResolved and reports it optimistically", async () => {
@@ -129,6 +137,7 @@ describe("ThreadPanel (item 4)", () => {
     expect(comments?.length).toBe(1);
     expect(q("ocs-thread-error")?.textContent).toBe("thread is locked");
     expect(q<HTMLTextAreaElement>("ocs-thread-reply")?.value).toBe("a reply that will fail");
+    expect(onReplyPosted).not.toHaveBeenCalled();
   });
 
   it("rolls back the optimistic resolve when the RPC fails", async () => {

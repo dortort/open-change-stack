@@ -19,7 +19,7 @@ import { OverviewView } from "./OverviewView.tsx";
 import { SearchPalette } from "./SearchPalette.tsx";
 import { StaleBanner } from "./StaleBanner.tsx";
 import { type ReviewEvent, SubmitBar } from "./SubmitBar.tsx";
-import { ThreadPanel } from "./ThreadPanel.tsx";
+import { type ThreadComment, ThreadPanel } from "./ThreadPanel.tsx";
 import { useShortcuts } from "./useShortcuts.ts";
 import { WorkspaceHeader } from "./WorkspaceHeader.tsx";
 
@@ -101,6 +101,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [selectedThread, setSelectedThread] = useState<ReviewThread | null>(null);
   const [resolvedOverrides, setResolvedOverrides] = useState<Record<string, boolean>>({});
+  const [postedReplies, setPostedReplies] = useState<Record<string, ThreadComment[]>>({});
 
   const centerRef = useRef<HTMLDivElement>(null);
 
@@ -388,6 +389,10 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     setResolvedOverrides((prev) => ({ ...prev, [threadId]: isResolved }));
   }, []);
 
+  const onReplyPosted = useCallback((threadId: string, comment: ThreadComment): void => {
+    setPostedReplies((prev) => ({ ...prev, [threadId]: [...(prev[threadId] ?? []), comment] }));
+  }, []);
+
   const [itemCursor, setItemCursor] = useState(-1);
   const moveItem = useCallback(
     (delta: number): void => {
@@ -532,10 +537,14 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
         {selectedThread ? (
           <ThreadPanel
             key={selectedThread.id}
-            thread={selectedThread}
+            thread={{
+              ...selectedThread,
+              comments: [...selectedThread.comments, ...(postedReplies[selectedThread.id] ?? [])],
+            }}
             resolved={resolvedOverrides[selectedThread.id] ?? selectedThread.isResolved}
             viewerLogin={auth.login}
             onResolvedChange={onResolvedChange}
+            onReplyPosted={onReplyPosted}
           />
         ) : null}
         <button type="button" className="btn" style={{ fontSize: 12 }} onClick={openAskAi} disabled={!activeLayer}>
