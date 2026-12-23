@@ -9,7 +9,7 @@
   "scripts": {
     "lint": "biome check .",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "vitest run",
+    "test": "node scripts/copy-grammars.mjs && vitest run",
     "build": "node scripts/copy-grammars.mjs",
     "bench": "vitest run test/move-detector.benchmark.test.ts",
     "fixtures:expected": "OCS_WRITE_FIXTURES=1 vitest run test/fixtures-expected.gen.test.ts"
@@ -18,7 +18,8 @@
     "@open-changestack/schema": "workspace:*",
     "happy-dom": "21.0.4",
     "mermaid": "12.4.1",
-    "web-tree-sitter": "0.27.2"
+    "web-tree-sitter": "0.27.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@open-changestack/test-support": "workspace:*",
