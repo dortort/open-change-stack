@@ -57,7 +57,14 @@ export function SignIn({ onSignedIn, showTokenHint = true }: SignInProps): React
   }, []);
 
   const start = async (): Promise<void> => {
-    const res = await rpc({ type: "auth.deviceFlow.start", scope });
+    let effectiveScope = scope;
+    const config = await rpc({ type: "config.get" });
+    if (config.ok) {
+      effectiveScope = config.data.scope;
+      setScope(config.data.scope);
+      setAvailable(config.data.deviceFlowAvailable);
+    }
+    const res = await rpc({ type: "auth.deviceFlow.start", scope: effectiveScope });
     if (res.ok) {
       apply(res.data);
       if (res.data.status === "awaiting_user" || res.data.status === "requesting") startPolling();
