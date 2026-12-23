@@ -49,6 +49,14 @@ const FORK_IF = collapse(
 );
 const CLOSED_REF = collapse(ghExpr("github.event.action == 'closed' && github.event.repository.default_branch || ''"));
 
+function concurrencyGroup(prefix: string, forceLabel: string): string {
+  const prNumber = ghExpr("github.event.pull_request.number");
+  const labelKey = ghExpr(
+    `github.event.action == 'labeled' && github.event.label.name != '${forceLabel}' && github.run_id || 'analysis'`,
+  );
+  return `${prefix}-${prNumber}-${labelKey}`;
+}
+
 describe("example consumer workflows (7.3)", () => {
   test("changestack.yml", () => {
     const wf = load(join(examples, "changestack.yml"));
@@ -56,7 +64,7 @@ describe("example consumer workflows (7.3)", () => {
     expect(Object.keys(on(wf))).toEqual(["pull_request"]);
     expect(pr.types).toEqual(["opened", "synchronize", "reopened", "labeled", "closed"]);
     expect(collapse(wf.jobs?.analyze?.if ?? "")).toBe(SAME_REPO_IF);
-    expect(wf.concurrency?.group).toBe(`changestack-${ghExpr("github.event.pull_request.number")}`);
+    expect(wf.concurrency?.group).toBe(concurrencyGroup("changestack", "changestack:force"));
     expect(wf.concurrency?.["cancel-in-progress"]).toBe(true);
 
     const checkout = steps(wf, "analyze").find((s) => s.uses?.startsWith("actions/checkout"));
@@ -73,7 +81,7 @@ describe("example consumer workflows (7.3)", () => {
     expect(Object.keys(on(wf))).toEqual(["pull_request_target"]);
     expect((on(wf).pull_request_target as { types: string[] }).types).toEqual(["labeled"]);
     expect(collapse(wf.jobs?.["analyze-fork"]?.if ?? "")).toBe(FORK_IF);
-    expect(wf.concurrency?.group).toBe(`changestack-fork-${ghExpr("github.event.pull_request.number")}`);
+    expect(wf.concurrency?.group).toBe(concurrencyGroup("changestack-fork", "changestack:run"));
     expect(wf.concurrency?.["cancel-in-progress"]).toBe(true);
 
     const all = steps(wf, "analyze-fork");
@@ -99,6 +107,8 @@ describe("repository workflows (7.2)", () => {
   test("changestack-dogfood.yml", () => {
     const wf = load(join(githubWorkflows, "changestack-dogfood.yml"));
     expect(collapse(wf.jobs?.analyze?.if ?? "")).toBe(SAME_REPO_IF);
+    expect(wf.concurrency?.group).toBe(concurrencyGroup("changestack", "changestack:force"));
+    expect(wf.concurrency?.["cancel-in-progress"]).toBe(true);
     const all = steps(wf, "analyze");
     const action = all.find((s) => s.uses === "./packages/action");
     expect(action).toBeDefined();

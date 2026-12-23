@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, closed]
 concurrency:
-  group: changestack-${{ github.event.pull_request.number }}
+  group: changestack-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.event.label.name != 'changestack:force' && github.run_id || 'analysis' }}
   cancel-in-progress: true
 permissions:
   contents: write
