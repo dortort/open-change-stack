@@ -1,18 +1,22 @@
 import type { SemanticMove } from "@open-changestack/schema";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
+import { Badge } from "./components/ui/badge.tsx";
+import { Button } from "./components/ui/button.tsx";
+import { Checkbox } from "./components/ui/checkbox.tsx";
 import { highlightToHtml, languageForPath } from "./highlight.ts";
 import { type DisplayHunk, isFocusLine, isMovedLine } from "./model.ts";
 
 interface HunkViewProps {
   hunk: DisplayHunk;
   viewed: boolean;
+  active: boolean;
   moves: SemanticMove[];
   onToggleViewed: () => void;
   onComment: () => void;
 }
 
-export function HunkView({ hunk, viewed, moves, onToggleViewed, onComment }: HunkViewProps): React.JSX.Element {
+export function HunkView({ hunk, viewed, active, moves, onToggleViewed, onComment }: HunkViewProps): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null);
   const live = hunk.hunk;
   const oldSidePath = live ? (live.oldPath ?? live.path) : hunk.file;
@@ -28,48 +32,51 @@ export function HunkView({ hunk, viewed, moves, onToggleViewed, onComment }: Hun
   const virtualizer = useVirtualizer({
     count: lines.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 19,
+    estimateSize: () => 20,
     overscan: 12,
   });
 
   return (
-    <div className="ocs-hunk" data-testid={`ocs-hunk-${hunk.hunkId}`} data-ocs-hunk={hunk.hunkId}>
+    <div
+      className="ocs-hunk"
+      data-active={active ? "1" : undefined}
+      data-testid={`ocs-hunk-${hunk.hunkId}`}
+      data-ocs-hunk={hunk.hunkId}
+    >
       <div className="ocs-hunk-head">
-        <span>
+        <span className="font-mono text-[12.5px] text-foreground">
           {hunk.file}
           {hunk.stale ? (
-            <span className="pill pill-muted" style={{ marginLeft: 8 }}>
+            <Badge variant="outline" className="ml-2">
               not in current diff
-            </span>
+            </Badge>
           ) : null}
         </span>
-        <span className="ocs-row">
-          <label className="ocs-row" style={{ fontSize: 11, cursor: "pointer" }}>
-            <input
-              type="checkbox"
+        <span className="flex items-center gap-3">
+          <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+            <Checkbox
               checked={viewed}
-              onChange={onToggleViewed}
+              onCheckedChange={onToggleViewed}
               data-testid={`ocs-hunk-viewed-${hunk.hunkId}`}
+              aria-label={`Mark ${hunk.file} viewed`}
             />
             viewed
-          </label>
+          </span>
           {live ? (
-            <button type="button" className="btn" style={{ padding: "2px 8px", fontSize: 11 }} onClick={onComment}>
+            <Button variant="secondary" size="sm" onClick={onComment}>
               Comment
-            </button>
+            </Button>
           ) : null}
         </span>
       </div>
-      {hunk.note ? (
-        <div style={{ padding: "6px 10px", fontSize: 12.5, color: "var(--ocs-text-muted)" }}>{hunk.note}</div>
-      ) : null}
+      {hunk.note ? <div className="px-2.5 py-1.5 text-[12.5px] text-muted-foreground">{hunk.note}</div> : null}
       {live && lines.length > 0 ? (
         <div className="ocs-code" ref={scrollRef} style={{ maxHeight: 360, overflow: "auto" }}>
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((item) => {
               const line = lines[item.index];
               if (!line) return null;
-              const marker = line.kind === "add" ? "+" : line.kind === "del" ? "-" : " ";
+              const marker = line.kind === "add" ? "+" : line.kind === "del" ? "-" : "";
               const lineNo = line.kind === "del" ? line.oldLine : line.newLine;
               const focused = isFocusLine(line, focus, focusNewLines);
               const cls = line.kind === "add" ? "ocs-line-add" : line.kind === "del" ? "ocs-line-del" : "";
@@ -84,11 +91,12 @@ export function HunkView({ hunk, viewed, moves, onToggleViewed, onComment }: Hun
                     right: 0,
                     transform: `translateY(${item.start}px)`,
                     height: item.size,
-                    outline: focused ? "2px solid var(--ocs-accent)" : "none",
+                    outline: focused ? "2px solid var(--ring)" : "none",
+                    outlineOffset: "-2px",
                   }}
                 >
-                  <span className="ocs-line-no">{lineNo ?? ""}</span>
-                  <span>{marker} </span>
+                  <span className="ocs-line-no ocs-tnum">{lineNo ?? ""}</span>
+                  <span className="ocs-line-mark">{marker}</span>
                   {/* biome-ignore lint/security/noDangerouslySetInnerHtml: highlight.js escapes source before adding spans */}
                   <span dangerouslySetInnerHTML={{ __html: highlightToHtml(line.content, language) }} />
                 </div>

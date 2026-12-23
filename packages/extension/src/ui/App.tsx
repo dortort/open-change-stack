@@ -571,6 +571,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
           containerRef={centerRef}
           layer={activeLayer}
           viewed={viewed}
+          activeHunkId={activeHunkId}
           expandedMoves={expandedMoves}
           onToggleHunkViewed={toggleHunkViewed}
           onCommentHunk={commentOnHunk}
@@ -587,7 +588,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       ) : (
         <div className="ocs-center" data-testid="ocs-center" ref={centerRef}>
           {staleMessage ? <StaleBanner message={staleMessage} /> : null}
-          <OverviewView artifact={artifact} />
+          <OverviewView artifact={artifact} layers={model.layers} onOpenLayer={goToLayer} />
         </div>
       )}
       <div className="ocs-panel" data-testid="ocs-panel">
