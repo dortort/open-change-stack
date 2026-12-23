@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import { type AiProvider, type AuthScope, type AuthStatus, OLLAMA_URL } from "../shared/rpc.ts";
+import { Button } from "../ui/components/ui/button.tsx";
+import { Input } from "../ui/components/ui/input.tsx";
+import { Separator } from "../ui/components/ui/separator.tsx";
 import { SignIn } from "../ui/SignIn.tsx";
 
 const PROVIDER_ORIGIN: Record<AiProvider, string> = {
@@ -101,50 +104,42 @@ export function Popup(): React.JSX.Element {
   };
 
   return (
-    <div className="p-wrap">
-      <div className="p-title">Open Change Stack</div>
-      {notice ? <div className="p-muted">{notice}</div> : null}
+    <div className="flex flex-col gap-4 p-4">
+      <div className="text-[15px] font-semibold text-foreground">Open Change Stack</div>
+      {notice ? <div className="text-[12px] text-muted-foreground">{notice}</div> : null}
 
-      <div className="p-section">
-        <h3>GitHub account</h3>
+      <section className="flex flex-col gap-2.5 rounded-[var(--radius)] border border-border p-3">
+        <h3 className="text-[12px] font-semibold text-muted-foreground">GitHub account</h3>
         {auth.signedIn ? (
-          <div className="p-row">
+          <div className="flex items-center gap-2 text-[13px]">
             <span>
               Signed in as <strong>{auth.login}</strong> ({auth.kind})
             </span>
-            <button
-              type="button"
-              className="p-btn"
-              style={{ marginLeft: "auto" }}
-              onClick={signOut}
-              data-testid="ocs-signout"
-            >
+            <Button variant="secondary" size="sm" className="ml-auto" onClick={signOut} data-testid="ocs-signout">
               Sign out
-            </button>
+            </Button>
           </div>
         ) : (
           <>
             <SignIn onSignedIn={refresh} showTokenHint={false} />
-            <label className="p-muted">
+            <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Scope
               <select className="p-select" value={scope} onChange={(e) => void saveConfig(e.target.value as AuthScope)}>
                 <option value="repo">repo (private + public)</option>
                 <option value="public_repo">public_repo (public only)</option>
               </select>
             </label>
-            <label className="p-muted">
+            <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               OAuth client id (optional override)
-              <input
-                className="p-input"
+              <Input
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
                 onBlur={() => void saveConfig(scope)}
               />
             </label>
-            <label className="p-muted">
+            <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Personal access token
-              <input
-                className="p-input"
+              <Input
                 type="password"
                 value={pat}
                 placeholder="ghp_…"
@@ -152,16 +147,24 @@ export function Popup(): React.JSX.Element {
                 data-testid="ocs-pat"
               />
             </label>
-            <button type="button" className="p-btn" onClick={setToken} disabled={pat.trim() === ""}>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              onClick={setToken}
+              disabled={pat.trim() === ""}
+            >
               Use token
-            </button>
+            </Button>
           </>
         )}
-      </div>
+      </section>
 
-      <div className="p-section">
-        <h3>Ask AI</h3>
-        <label className="p-muted">
+      <Separator />
+
+      <section className="flex flex-col gap-2.5 rounded-[var(--radius)] border border-border p-3">
+        <h3 className="text-[12px] font-semibold text-muted-foreground">Ask AI</h3>
+        <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
           Provider
           <select
             className="p-select"
@@ -174,34 +177,30 @@ export function Popup(): React.JSX.Element {
             <option value="ollama">Ollama (local)</option>
           </select>
         </label>
-        <label className="p-muted">
+        <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
           Model
-          <input
-            className="p-input"
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            placeholder="model name"
-          />
+          <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="model name" />
         </label>
         {provider === "ollama" ? (
-          <div className="p-muted">
-            Ollama runs at {OLLAMA_URL}. Set <code>OLLAMA_ORIGINS=chrome-extension://{chrome.runtime.id}</code>.
+          <div className="text-[12px] leading-snug text-muted-foreground">
+            Ollama runs at {OLLAMA_URL}. Set{" "}
+            <code className="font-mono">OLLAMA_ORIGINS=chrome-extension://{chrome.runtime.id}</code>.
           </div>
         ) : (
-          <label className="p-muted">
+          <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             API key
-            <input className="p-input" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+            <Input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
           </label>
         )}
-        <div className="p-row">
-          <button type="button" className="p-btn" onClick={saveAi}>
+        <div className="flex items-center gap-2">
+          <Button variant="secondary" size="sm" onClick={saveAi}>
             Save provider
-          </button>
-          <button type="button" className="p-btn p-btn-primary" onClick={enableProvider} data-testid="ocs-ai-enable">
+          </Button>
+          <Button size="sm" onClick={enableProvider} data-testid="ocs-ai-enable">
             {aiEnabled ? "Enabled" : "Enable"}
-          </button>
+          </Button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
