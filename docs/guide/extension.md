@@ -26,7 +26,7 @@ When the extension updates, rebuild and press the reload button on the card in `
 
 Open a pull request that has a Change Stack comment. The content script adds a **Change Stack** tab to the pull request's tab bar, next to Conversation, Commits and Files changed.
 
-![The Change Stack workspace showing the overview with the cohort and layer rail](/screenshots/workspace-overview.png)
+![The Change Stack workspace: the overview as the stack's table of contents, with the layer rail on the left](/screenshots/workspace-overview.png)
 
 The tab appears only on pull request pages, and only when a walkthrough payload is present on the page. On a skipped or superseded pull request, which has no payload, no tab appears. The extension adds exactly two nodes to the page (the tab link and the workspace container) and never moves, removes or restyles GitHub's own nodes. The native pull request page keeps working underneath.
 
@@ -69,7 +69,7 @@ The workspace has three regions: a left rail of cohorts and layers, a center pan
 
 ![A single layer selected, with its hunks in the center pane and findings on the right](/screenshots/workspace-layer.png)
 
-- The **left rail** lists each cohort and its layers in review order, foundation first. Each layer shows its order, title and a risk pill. A per-layer checkbox marks every hunk in the layer as viewed. The footer shows how many layers you have reviewed.
+- The **left rail** draws the change as a stack: a spine with a numbered node per layer, in review order, foundation first. Medium and high risk show a small mark with the word beside the title. A layer's node doubles as a checkbox that marks every hunk in the layer as viewed; a reviewed node fills in with a check. The footer shows how many layers you have reviewed.
 - The **center pane** shows the active layer's title and rationale, its diagram if it has one, and the hunks that belong to it. Code is syntax-highlighted and the hunk list is virtualized, so large layers stay responsive.
 - The **right panel** shows the findings for the active layer: severity, location, title, explanation and, where the model provided one, a suggested change you can queue as a GitHub suggestion.
 
