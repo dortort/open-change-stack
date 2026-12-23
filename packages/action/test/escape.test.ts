@@ -29,8 +29,9 @@ describe("escapeInline", () => {
     expect(escapeInline("a@b://c")).toBe("a@&#8203;b:/&#8203;/c");
   });
 
-  it("collapses newlines and tabs to single spaces", () => {
+  it("collapses newlines, carriage returns and tabs to single spaces", () => {
     expect(escapeInline("a\nb\tc")).toBe("a b c");
+    expect(escapeInline("a\r\nb\rc")).toBe("a  b c");
   });
 });
 
@@ -68,6 +69,10 @@ describe("escapeBlock", () => {
 
   it("escapes pipes per line", () => {
     expect(escapeBlock("a | b")).toBe("a \\| b");
+  });
+
+  it("normalises CRLF and lone CR before splitting into lines", () => {
+    expect(escapeBlock("line1\r\nline2\rline3")).toBe("line1\nline2\nline3");
   });
 
   it("neutralises a fenced code block smuggled in the narrative", () => {

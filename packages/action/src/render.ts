@@ -127,7 +127,7 @@ export function renderStickyComment(input: StickyRenderInput): string {
       const body = rows.slice(0, kept);
       if (removed > 0) body.push(`| … | ${removed} more layers: open the extension | | |`);
       const rendered = assemble(artifact, input, narrative, body.join("\n"), false);
-      if (rendered.length <= COMMENT_MAX_CHARS || kept <= 1) return rendered;
+      if (rendered.length <= COMMENT_MAX_CHARS || kept <= 0) return rendered;
       kept -= 1;
     }
   }
