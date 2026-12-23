@@ -23,7 +23,7 @@ Line by line:
 - **`permissions`** grants `contents: write` for git refs and `pull-requests: write` for the comment.
 - **The job `if`** requires that the head repository is this repository (`head.repo.full_name == github.repository`), which excludes forks, and that a `labeled` event is only acted on when the label is the force label. Any other label event is ignored.
 - **`actions/checkout@v7` with `if: github.event.action != 'closed'`.** The checkout is skipped on close, because a closed pull request's merge ref may no longer exist and the only work left is deleting refs. `fetch-depth: 0` fetches full history so the Action can compute the merge base and diff locally.
-- **The Action step** passes the provider, model and key, and sets a small gate: skip pull requests under 40 changed lines or 2 files unless a path in `always-run-paths` is touched. See [the Stage 0 gate](/guide/stage-0).
+- **The Action step** passes the provider, model and key, and sets a small gate: with the default `any` logic it analyzes any pull request that changes at least 40 lines or at least 2 files, and skips only when both counts fall below their thresholds, unless a path in `always-run-paths` is touched. See [the Stage 0 gate](/guide/stage-0).
 
 ### Re-labelling after a push (same-repository)
 
