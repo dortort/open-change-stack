@@ -99,6 +99,10 @@ export function askAiSelection(hunk: Pick<ParsedHunk, "additions" | "coords">): 
   return { side: "RIGHT", startLine, endLine: startLine + Math.max(c.newLines, 1) - 1 };
 }
 
+export function askAiCode(hunk: Pick<ParsedHunk, "lines">): string {
+  return hunk.lines.map((l) => `${l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "}${l.content}`).join("\n");
+}
+
 export function buildModel(data: WorkspaceData): DisplayModel {
   const { artifact, hydration } = data;
   const findingsByLayer = new Map<string, Finding[]>();

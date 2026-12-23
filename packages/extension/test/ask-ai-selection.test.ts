@@ -1,9 +1,13 @@
-import type { HunkCoords } from "@open-changestack/schema";
+import type { HunkCoords, ParsedLine } from "@open-changestack/schema";
 import { describe, expect, it } from "vitest";
-import { askAiSelection } from "../src/ui/model.ts";
+import { askAiCode, askAiSelection } from "../src/ui/model.ts";
 
 function coords(partial: Partial<HunkCoords>): HunkCoords {
   return { path: "p", oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, ...partial };
+}
+
+function line(kind: ParsedLine["kind"], content: string): ParsedLine {
+  return { kind, content, oldLine: null, newLine: null, position: 0, noNewlineAtEof: false };
 }
 
 describe("askAiSelection (contract 5.10, item 14)", () => {
@@ -30,5 +34,21 @@ describe("askAiSelection (contract 5.10, item 14)", () => {
       coords: coords({ oldStart: 7, oldLines: 1, newStart: 7, newLines: 0 }),
     });
     expect(sel).toEqual({ side: "LEFT", startLine: 7, endLine: 7 });
+  });
+});
+
+describe("askAiCode (finding 4: keep the +/- marker so del and add stay distinct)", () => {
+  it("prefixes each line with its unified-diff marker", () => {
+    const code = askAiCode({
+      lines: [line("context", "const x = 1;"), line("del", "return a;"), line("add", "return b;")],
+    });
+    expect(code).toBe(" const x = 1;\n-return a;\n+return b;");
+  });
+
+  it("keeps a deleted line readable as removed, not present", () => {
+    const code = askAiCode({ lines: [line("del", "return a;"), line("add", "return b;")] });
+    expect(code).toContain("-return a;");
+    expect(code).toContain("+return b;");
+    expect(code).not.toBe("return a;\nreturn b;");
   });
 });

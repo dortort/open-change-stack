@@ -14,7 +14,7 @@ import { type ComposerTarget, DraftComposer } from "./DraftComposer.tsx";
 import { ErrorPanel } from "./ErrorPanel.tsx";
 import { FindingsPanel } from "./FindingsPanel.tsx";
 import { LayerRail } from "./LayerRail.tsx";
-import { askAiSelection, buildModel, type DisplayLayer } from "./model.ts";
+import { askAiCode, askAiSelection, buildModel, type DisplayLayer } from "./model.ts";
 import { OverviewView } from "./OverviewView.tsx";
 import { SearchPalette } from "./SearchPalette.tsx";
 import { StaleBanner } from "./StaleBanner.tsx";
@@ -296,7 +296,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
         side: sel.side,
         startLine: sel.startLine,
         endLine: sel.endLine,
-        code: dh.hunk.lines.map((l) => l.content).join("\n"),
+        code: askAiCode(dh.hunk),
       },
     });
     setOverlay("askai");
