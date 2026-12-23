@@ -39,7 +39,7 @@ jobs:
           llm-model: fake-model
           llm-api-key: dummy-key
           llm-base-url: ${{ env.FAKE_LLM_URL }}
-          storage-mode: auto
+          storage-mode: git-ref-only
           min-changed-lines: "0"
           min-files: "0"
           min-hunks: "0"
