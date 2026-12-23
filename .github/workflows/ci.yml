@@ -37,6 +37,7 @@ jobs:
             schema:
               - *root
               - 'packages/schema/**'
+              - 'packages/test-support/**'
             analyzer:
               - *root
               - 'packages/analyzer/**'
@@ -52,6 +53,7 @@ jobs:
               - *root
               - 'packages/extension/**'
               - 'packages/schema/**'
+              - 'packages/test-support/**'
             test-support:
               - *root
               - 'packages/test-support/**'
