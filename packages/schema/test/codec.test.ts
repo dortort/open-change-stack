@@ -3,9 +3,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  base64ToBytes,
   buildInlineEnvelope,
+  bytesToBase64,
   type ChangeStackArtifactV1,
   ChangeStackArtifactV1Schema,
+  CodecError,
   decodeArtifact,
   encodeArtifact,
   extractEnvelopeFromMarkdown,
@@ -28,6 +31,42 @@ describe("artifact codec round trip", () => {
     expect(encoded.jsonChars).toBe(JSON.stringify(sampleArtifact).length);
     const decoded = await decodeArtifact(encoded.data);
     expect(decoded).toEqual(sampleArtifact);
+  });
+});
+
+describe("decodeArtifact on corrupt gzip", () => {
+  async function expectGzipError(data: string): Promise<void> {
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", listener);
+    try {
+      let caught: unknown;
+      try {
+        await decodeArtifact(data);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(CodecError);
+      expect((caught as CodecError).code).toBe("GZIP");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  }
+
+  it("rejects valid base64 that is not gzip without leaking a rejection", async () => {
+    const notGzip = bytesToBase64(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]));
+    await expectGzipError(notGzip);
+  });
+
+  it("rejects a truncated gzip stream without leaking a rejection", async () => {
+    const encoded = await encodeArtifact(sampleArtifact);
+    const bytes = base64ToBytes(encoded.data);
+    const truncated = bytes.subarray(0, bytes.length - 5);
+    await expectGzipError(bytesToBase64(truncated));
   });
 });
 
