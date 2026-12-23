@@ -174,6 +174,41 @@ describe("publishArtifact", () => {
     expect(outcome.warnings.some((w) => w.includes("trimmed"))).toBe(true);
   });
 
+  function oversizedBlastArtifact(): ChangeStackArtifactV1 {
+    const artifact = syntheticArtifact(3, 0, 4);
+    artifact.overview.blast_radius.upstream_callers = Array.from(
+      { length: 50 },
+      (_, i) => `src/${"nested/".repeat(214)}caller-${i}.ts`,
+    );
+    return artifact;
+  }
+
+  it("git-ref-only keeps the comment under the limit when the blast radius is oversized", async () => {
+    const { deps, fake } = makeDeps({ comments: { [PR]: [] } });
+    const outcome = await publishArtifact(deps, {
+      prNumber: PR,
+      artifact: oversizedBlastArtifact(),
+      storageMode: "git-ref-only",
+    });
+    expect(outcome.tier).toBe("git-ref");
+    expect(outcome.trimmed).toBe(true);
+    expect(outcome.commentChars).toBeLessThanOrEqual(65536);
+    expect((fake.state.comments.get(PR)?.at(-1)?.body ?? "").length).toBeLessThanOrEqual(65536);
+    expect(outcome.warnings.some((w) => w.includes("trimmed"))).toBe(true);
+  });
+
+  it("comment-only markdown-only keeps the comment under the limit when the blast radius is oversized", async () => {
+    const { deps, fake } = makeDeps({ comments: { [PR]: [] } });
+    const outcome = await publishArtifact(deps, {
+      prNumber: PR,
+      artifact: oversizedBlastArtifact(),
+      storageMode: "comment-only",
+    });
+    expect(outcome.tier).toBe("markdown-only");
+    expect(outcome.commentChars).toBeLessThanOrEqual(65536);
+    expect((fake.state.comments.get(PR)?.at(-1)?.body ?? "").length).toBeLessThanOrEqual(65536);
+  });
+
   it("git-ref-only writes blob→tree→commit→ref before the comment", async () => {
     const { deps, fake } = makeDeps({ comments: { [PR]: [] } });
     const artifact = await sampleArtifact();
