@@ -3,6 +3,7 @@ import type { LlmOutput, ParsedDiff } from "@open-changestack/schema";
 import { parseUnifiedDiff } from "@open-changestack/schema";
 import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
+import { MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES } from "../src/constants.ts";
 import { mergeArtifact } from "../src/merge.ts";
 import { createMermaidEvaluator, type MermaidEvaluator, verifyArtifact } from "../src/verifier.ts";
 
@@ -87,6 +88,18 @@ describe("Stage D step 1: sanitize", () => {
     const llm = baseLlm();
     llm.layers = [layer({})];
     llm.findings = [finding({ suggestion_code: "x".repeat(2001) })];
+    const { artifact, report } = await verify(llm);
+    expect(artifact.findings[0]?.suggestion_code).toBeUndefined();
+    expect(report.droppedSuggestionIds).toContain("F1");
+  });
+
+  test("a suggestion over MAX_SUGGESTION_LINES lines is removed even under the char limit", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({})];
+    const suggestion = Array.from({ length: MAX_SUGGESTION_LINES + 10 }, (_, i) => `a${i}`).join("\n");
+    expect(suggestion.length).toBeLessThanOrEqual(MAX_SUGGESTION_CHARS);
+    expect(suggestion.split("\n").length).toBeGreaterThan(MAX_SUGGESTION_LINES);
+    llm.findings = [finding({ suggestion_code: suggestion })];
     const { artifact, report } = await verify(llm);
     expect(artifact.findings[0]?.suggestion_code).toBeUndefined();
     expect(report.droppedSuggestionIds).toContain("F1");
