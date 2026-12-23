@@ -205,7 +205,7 @@ export async function verifyArtifact(
         );
       }
       if (h.focus_lines !== null) {
-        const focus = h.focus_lines.map((n) => Math.trunc(n)).filter((n) => Number.isFinite(n) && n >= 1);
+        const focus = h.focus_lines.filter((n) => Number.isInteger(n) && n >= 1);
         if (focus.length > 0) ref.focus_lines = focus;
       }
       return ref;

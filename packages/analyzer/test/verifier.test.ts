@@ -160,6 +160,14 @@ describe("Stage D step 3: purge", () => {
     const ref = artifact.layers.flatMap((l) => l.hunks).find((h) => h.hunk_id === POLICY);
     expect(ref?.focus_lines).toEqual([4, 10]);
   });
+
+  test("fractional focus_lines are dropped, not truncated into range", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({ hunks: [{ hunk_id: POLICY, note: null, focus_lines: [4.9, 10] }] })];
+    const { artifact } = await verify(llm);
+    const ref = artifact.layers.flatMap((l) => l.hunks).find((h) => h.hunk_id === POLICY);
+    expect(ref?.focus_lines).toEqual([10]);
+  });
 });
 
 describe("Stage D steps 5 and 7: findings", () => {
