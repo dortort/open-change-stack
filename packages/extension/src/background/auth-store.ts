@@ -42,7 +42,8 @@ export async function getConfig(): Promise<StoredConfig> {
   const record = await chrome.storage.local.get(CONFIG_KEY);
   const stored = record[CONFIG_KEY] as Partial<StoredConfig> | undefined;
   const scope: AuthScope = stored?.scope === "public_repo" ? "public_repo" : "repo";
-  const clientId = stored && "clientId" in stored ? (stored.clientId ?? null) : buildClientId();
+  const override = stored?.clientId;
+  const clientId = override != null && override.length > 0 ? override : buildClientId();
   return { clientId, scope };
 }
 
