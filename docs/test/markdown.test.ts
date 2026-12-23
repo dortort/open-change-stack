@@ -371,6 +371,15 @@ describe("closed pull request retention is described accurately", () => {
   });
 });
 
+describe("Pages build checks out full history for lastUpdated", () => {
+  const workflow = readFileSync(join(repoRoot, ".github", "workflows", "pages.yml"), "utf8");
+
+  it("uses fetch-depth: 0 on the build checkout when VitePress lastUpdated is on", () => {
+    expect((docsConfig as { lastUpdated?: boolean }).lastUpdated).toBe(true);
+    expect(workflow).toMatch(/actions\/checkout@v\d+\n\s+with:\n\s+fetch-depth:\s*0/);
+  });
+});
+
 describe("commercial product name", () => {
   // Built from two parts so the literal name never appears in this test.
   const needle = ["Code", "Rabbit"].join("").toLowerCase();
