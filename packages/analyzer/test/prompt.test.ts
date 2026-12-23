@@ -98,8 +98,12 @@ describe("buildPrompt", () => {
     const stubCount = user.split("[moved m1]").length - 1;
     expect(stubCount).toBe(2);
     expect(user).toContain("body omitted");
-    expect(user).toContain(" 10 | ctx");
+    expect(user).not.toContain(" 10 | ctx");
     expect(user).not.toContain("old line here");
+    const body = (user.split("<untrusted_diff>\n")[1] ?? "").split("\n</untrusted_diff>")[0] ?? "";
+    const bodyLines = body.split("\n").filter((l) => l.startsWith("[moved m1]"));
+    expect(body.split("\n").filter((l) => /^[+\- ]\d/.test(l))).toEqual([]);
+    expect(bodyLines).toHaveLength(2);
   });
 });
 
