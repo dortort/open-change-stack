@@ -1,0 +1,9 @@
+node_modules
+.omc/
+/packages/*/dist
+/packages/schema/generated
+/packages/analyzer/grammars
+/packages/*/test-results
+/packages/*/playwright-report
+/docs/.vitepress/cache
+/docs/.vitepress/dist
