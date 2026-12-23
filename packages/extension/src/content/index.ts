@@ -25,6 +25,7 @@ function isWorkspaceHash(): boolean {
 
 export class PrController {
   private readonly coords: PrCoords;
+  private readonly trustDom: boolean;
   private envelope: TransportEnvelope | null = null;
   private artifact: ChangeStackArtifactV1 | null = null;
   private tabSha: string | null = null;
@@ -36,8 +37,9 @@ export class PrController {
   private disposed = false;
   private readonly reposition = (): void => this.positionHost();
 
-  constructor(coords: PrCoords) {
+  constructor(coords: PrCoords, trustDom = true) {
     this.coords = coords;
+    this.trustDom = trustDom;
   }
 
   sameAs(coords: PrCoords): boolean {
@@ -49,20 +51,11 @@ export class PrController {
   async start(): Promise<void> {
     if (this.booted) return;
     this.booted = true;
-    let envelope = await findEnvelope(this.coords);
+    const envelope = await findEnvelope(this.coords, { skipDom: !this.trustDom });
     if (this.disposed || !envelope) return;
-    let result = await decodeEnvelope(this.coords, envelope);
-    if (this.disposed) return;
-    if (result.kind === "invalid") {
-      const authoritative = await findEnvelope(this.coords, { skipDom: true });
-      if (this.disposed) return;
-      if (authoritative) {
-        envelope = authoritative;
-        result = await decodeEnvelope(this.coords, authoritative);
-        if (this.disposed) return;
-      }
-    }
     this.envelope = envelope;
+    const result = await decodeEnvelope(this.coords, envelope);
+    if (this.disposed) return;
     if (result.kind === "ok") {
       this.artifact = result.artifact;
       this.mode = "ready";
@@ -217,8 +210,11 @@ export class PrController {
 }
 
 let controller: PrController | null = null;
+let initialSync = true;
 
 function syncRoute(): void {
+  const trustDom = initialSync;
+  initialSync = false;
   const coords = coordsFor(location.pathname);
   if (!coords) {
     controller?.dispose();
@@ -231,7 +227,7 @@ function syncRoute(): void {
     return;
   }
   controller?.dispose();
-  controller = new PrController(coords);
+  controller = new PrController(coords, trustDom);
   void controller.start();
 }
 

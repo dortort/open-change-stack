@@ -120,7 +120,7 @@ describe("PrController cancels pending work after disposal", () => {
   });
 });
 
-describe("PrController re-discovers authoritatively when the DOM belongs to the previous page (AA20)", () => {
+describe("PrController does not trust the live DOM for a route-change controller (AA20)", () => {
   const STALE = {
     mode: "inline",
     v: "1.0",
@@ -128,6 +128,14 @@ describe("PrController re-discovers authoritatively when the DOM belongs to the 
     encoding: "gzip+base64",
     data: "prev",
   } as TransportEnvelope;
+  const STALE_BLOB = {
+    mode: "git-ref",
+    v: "1.0",
+    sha: "sha_prev",
+    ref: "refs/changestack/pr-1",
+    blob_sha: "blobprev",
+    size_bytes: 10,
+  } as unknown as TransportEnvelope;
   const FRESH = {
     mode: "inline",
     v: "1.0",
@@ -137,25 +145,40 @@ describe("PrController re-discovers authoritatively when the DOM belongs to the 
   } as TransportEnvelope;
   const FRESH_ARTIFACT = { snapshot: { head_sha: "sha_curr" } } as unknown as ChangeStackArtifactV1;
 
-  it("rejects a stale-DOM envelope and injects the current PR's payload from the authoritative source", async () => {
+  it("skips the DOM read and injects the authoritative payload for a route-change controller", async () => {
     vi.mocked(findEnvelope).mockImplementation(async (_coords, opts?: { skipDom?: boolean }) =>
       opts?.skipDom ? FRESH : STALE,
     );
-    vi.mocked(decodeEnvelope).mockImplementation(async (_coords, envelope) =>
-      envelope === FRESH ? { kind: "ok", artifact: FRESH_ARTIFACT } : { kind: "invalid" },
-    );
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: FRESH_ARTIFACT });
 
-    const controller = new PrController({ owner: "a", repo: "a", number: 2 });
+    const controller = new PrController({ owner: "a", repo: "a", number: 2 }, false);
     await controller.start();
     await flush();
 
-    expect(findEnvelope).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(findEnvelope).mock.calls[1]?.[1]).toEqual({ skipDom: true });
+    expect(findEnvelope).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(findEnvelope).mock.calls[0]?.[1]).toEqual({ skipDom: true });
     expect(injectTab).toHaveBeenCalledWith("sha_curr");
     expect(injectTab).not.toHaveBeenCalledWith("sha_prev");
   });
 
-  it("does not re-read the DOM once the first decode succeeds (fast path)", async () => {
+  it("shows no tab or error workspace when the new PR has no payload, even though the stale DOM holds a blob envelope whose fetch fails", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockImplementation(async (_coords, opts?: { skipDom?: boolean }) =>
+      opts?.skipDom ? null : STALE_BLOB,
+    );
+    // the stale blob envelope would decode "unavailable" once its gh.blob fetch fails, but it must never be read
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "unavailable" });
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 2 }, false);
+    await controller.start();
+    await flush();
+
+    expect(decodeEnvelope).not.toHaveBeenCalled();
+    expect(injectTab).not.toHaveBeenCalled();
+    expect(createHost).not.toHaveBeenCalled();
+  });
+
+  it("an initial-load controller still reads the DOM (fast path)", async () => {
     vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
     vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
 
@@ -164,6 +187,7 @@ describe("PrController re-discovers authoritatively when the DOM belongs to the 
     await flush();
 
     expect(findEnvelope).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(findEnvelope).mock.calls[0]?.[1]).toEqual({ skipDom: false });
     expect(injectTab).toHaveBeenCalledWith("sha_a");
   });
 });
