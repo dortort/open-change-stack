@@ -258,6 +258,16 @@ describe("quoted UI and error strings match the source", () => {
       page: join("guide", "troubleshooting.md"),
       quote: "GitHub refused to render this pull request's diff (HTTP 406, too large)",
     },
+    {
+      page: join("guide", "troubleshooting.md"),
+      quote: "No OAuth client id is configured. Set one in the extension popup or use a token.",
+    },
+    { page: join("guide", "troubleshooting.md"), quote: "Device Flow is not enabled on this OAuth App." },
+    {
+      page: join("guide", "troubleshooting.md"),
+      quote: "The device code expired before you authorized it. Start again.",
+    },
+    { page: join("guide", "troubleshooting.md"), quote: "Enable this provider in the extension popup first." },
   ];
 
   for (const { page, quote } of cases) {
