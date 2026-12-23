@@ -7,7 +7,7 @@ The Action has no server, so the analysis has to live somewhere the extension ca
 The analysis is serialized to JSON, compressed with gzip and base64-encoded. That encoded payload goes in one of two places:
 
 - **Inline (Tier 1):** the payload is embedded in the sticky comment itself, inside a collapsed `<details>` block. The extension reads it straight from the page. This needs no token for a public repository.
-- **Git ref (Tier 2):** the payload is written as a blob under a ref named `refs/changestack/pr-<number>/<head-sha>` in your repository, and the comment carries only a small pointer to it. The extension fetches the blob through the API. Reading it needs a token with access to the repository.
+- **Git ref (Tier 2):** the payload is written as a blob under a ref named `refs/changestack/pr-<number>/<head-sha>` in your repository, and the comment carries only a small pointer to it. The extension fetches the blob through the API, anonymously on a public repository (subject to GitHub's anonymous rate limit) or with your token on a private one.
 
 A comment can hold roughly 65,000 characters, so a large analysis does not fit inline. The inline tier is used only when the encoded payload is at most 48,000 characters and the whole rendered comment still fits; otherwise the Action falls back to the git-ref tier.
 

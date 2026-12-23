@@ -55,7 +55,10 @@ Whichever method you use, the token is stored under the `auth` key in the browse
 |---|---|
 | Read an inline payload on a public repository | No |
 | Read an inline payload on a private repository | Yes |
-| Read a git-ref payload | Yes |
+| Read a git-ref payload on a public repository | No |
+| Read a git-ref payload on a private repository | Yes |
 | Fetch the live diff beyond the anonymous rate limit | Yes |
 | See review threads in the workspace | Yes |
 | Submit a review, comments or suggestions | Yes |
+
+A git-ref payload is fetched through `api.github.com`, so on a public repository it loads without a token but still counts against GitHub's anonymous rate limit; a private repository needs you to sign in.
