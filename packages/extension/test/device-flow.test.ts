@@ -9,10 +9,19 @@ interface Handlers {
   scopes?: string;
 }
 
-function makeFetch(h: Handlers): typeof fetch {
+interface CapturedRequest {
+  url: string;
+  body: Record<string, string>;
+}
+
+function makeFetch(h: Handlers, requests: CapturedRequest[]): typeof fetch {
   let tokenIdx = 0;
-  return (async (url: string | URL | Request) => {
+  return (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);
+    if (init?.method === "POST") {
+      const raw = typeof init.body === "string" ? init.body : "";
+      requests.push({ url: u, body: Object.fromEntries(new URLSearchParams(raw)) });
+    }
     let body: unknown = {};
     const headers = new Headers();
     if (u.includes("/login/device/code")) body = h.deviceCode;
@@ -33,12 +42,14 @@ function makeController(
   persisted: Array<DeviceFlowSession | null>;
   signedIn: StoredAuth[];
   opened: string[];
+  requests: CapturedRequest[];
 } {
   const persisted: Array<DeviceFlowSession | null> = [];
   const signedIn: StoredAuth[] = [];
   const opened: string[] = [];
+  const requests: CapturedRequest[] = [];
   const deps: DeviceFlowDeps = {
-    fetchImpl: makeFetch(h),
+    fetchImpl: makeFetch(h, requests),
     now: () => now,
     sleep: () => Promise.resolve(),
     persist: async (s) => {
@@ -51,7 +62,7 @@ function makeController(
       opened.push(url);
     },
   };
-  return { controller: new DeviceFlowController(deps), persisted, signedIn, opened };
+  return { controller: new DeviceFlowController(deps), persisted, signedIn, opened, requests };
 }
 
 async function settle(controller: DeviceFlowController): Promise<void> {
@@ -117,6 +128,56 @@ describe("DeviceFlowController", () => {
     await controller.start("repo", "client-123");
     await settle(controller);
     expect(persisted.some((s) => s?.interval === 10)).toBe(true);
+  });
+
+  it("adds 5 seconds on slow_down even when the response omits interval", async () => {
+    const h: Handlers = {
+      deviceCode: DEVICE_CODE, // interval 5
+      tokens: [{ error: "slow_down" }, { access_token: "tok" }],
+      user: { login: "octocat" },
+    };
+    const { controller, persisted } = makeController(h);
+    await controller.start("repo", "client-123");
+    await settle(controller);
+    // max(5 + 5, 0) = 10; nothing but the +5 rule can produce 10 here
+    expect(persisted.some((s) => s?.interval === 10)).toBe(true);
+    expect(persisted.some((s) => s?.interval === 5 && s?.state.status === "awaiting_user")).toBe(true);
+  });
+
+  it("posts the documented form bodies and never a client secret", async () => {
+    const h: Handlers = {
+      deviceCode: DEVICE_CODE,
+      tokens: [{ error: "authorization_pending" }, { access_token: "tok" }],
+      user: { login: "octocat" },
+    };
+    const { controller, requests } = makeController(h);
+    await controller.start("repo", "client-123");
+    await settle(controller);
+
+    const deviceReq = requests.find((r) => r.url.includes("/login/device/code"));
+    expect(deviceReq?.body).toEqual({ client_id: "client-123", scope: "repo read:user" });
+    expect(deviceReq && "client_secret" in deviceReq.body).toBe(false);
+
+    const tokenReqs = requests.filter((r) => r.url.includes("/login/oauth/access_token"));
+    expect(tokenReqs.length).toBeGreaterThan(0);
+    for (const r of tokenReqs) {
+      expect(r.body).toEqual({
+        client_id: "client-123",
+        device_code: "dc",
+        grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+      });
+      expect("client_secret" in r.body).toBe(false);
+    }
+  });
+
+  it("requests the public_repo scope string when asked", async () => {
+    const { controller, requests } = makeController({
+      deviceCode: DEVICE_CODE,
+      tokens: [{ error: "authorization_pending" }],
+    });
+    await controller.start("public_repo", "client-123");
+    const deviceReq = requests.find((r) => r.url.includes("/login/device/code"));
+    expect(deviceReq?.body.scope).toBe("public_repo read:user");
   });
 
   it("maps a terminal error code", async () => {
