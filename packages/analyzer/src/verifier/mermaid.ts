@@ -5,7 +5,7 @@ export interface MermaidEvaluator {
 }
 
 const HTML_RE = /<\s*\/?\s*[a-zA-Z!]/;
-const STEREOTYPE_RE = /<<\s*[a-zA-Z][\w-]*\s*>>/g;
+const STEREOTYPE_RE = /<<\s*(?:choice|fork|join)\s*>>/g;
 const BR_RE = /<\s*br\s*\/?\s*>/gi;
 const CLICK_RE = /^\s*click\b/im;
 const JS_RE = /javascript\s*:/i;

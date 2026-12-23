@@ -72,10 +72,15 @@ const SAFE_MERMAIDS: Array<{ type: Diagram["type"]; mermaid: string }> = [
   { type: "flowchart", mermaid: 'flowchart TD\n  A["first<br/>second"] --> B' },
   { type: "flowchart", mermaid: 'flowchart TD\n  A["first<br>second"] --> B' },
 ];
+const DISALLOWED_STEREOTYPE_TAGS = ["script", "style", "iframe", "svg", "img", "object", "a", "link", "base"];
 const UNSAFE_NARROWING = [
   "flowchart TD\n  A[<img src=x onerror=alert(1)>] --> B",
   "stateDiagram-v2\n  state s <<img src=x>>",
   "flowchart TD\n  A --> B\n  </div>",
+  ...DISALLOWED_STEREOTYPE_TAGS.flatMap((tag) => [
+    `flowchart TD\n  A["<<${tag}>>"] --> B`,
+    `stateDiagram-v2\n  state s <<${tag}>>\n  [*] --> s`,
+  ]),
 ];
 const FILES = ["src/limiter/policy.ts", "src/limiter/store.ts", "src/middleware/auth.ts", "nonexistent.ts"];
 const NODE_NAMES = ["A", "B", "constructor", "toString", "hasOwnProperty", "__proto__", "valueOf"];

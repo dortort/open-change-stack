@@ -52,3 +52,17 @@ describe("mermaid evaluator: injection still fails closed", () => {
     });
   }
 });
+
+describe("mermaid evaluator: a tag name inside << >> is not exempt", () => {
+  const tags = ["script", "style", "iframe", "svg", "img", "object"];
+  for (const tag of tags) {
+    test(`<<${tag}>> in a flowchart label is nulled`, async () => {
+      expect(await mermaid.evaluate(diagram("flowchart", `flowchart TD\n  A["<<${tag}>>"] --> B`))).toBe(false);
+    });
+    test(`<<${tag}>> in a state line is nulled`, async () => {
+      expect(await mermaid.evaluate(diagram("state", `stateDiagram-v2\n  state s <<${tag}>>\n  [*] --> s`))).toBe(
+        false,
+      );
+    });
+  }
+});
