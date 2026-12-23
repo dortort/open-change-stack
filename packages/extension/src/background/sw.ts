@@ -93,11 +93,11 @@ async function requireToken(): Promise<string> {
 }
 
 async function dispatch(req: RpcRequest): Promise<unknown> {
+  await ensureResumed();
   switch (req.type) {
     case "auth.status":
       return authStatus(await getAuth());
     case "auth.deviceFlow.state":
-      await ensureResumed();
       return deviceFlow.getState();
     case "auth.deviceFlow.start": {
       const config = await getConfig();
