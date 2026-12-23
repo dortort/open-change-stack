@@ -62,14 +62,42 @@ function diagramSection(artifact: ChangeStackArtifactV1): string | null {
   ].join("\n");
 }
 
-function blastRadiusSection(artifact: ChangeStackArtifactV1): string {
-  const br = artifact.overview.blast_radius;
+interface BlastLists {
+  affected_modules: string[];
+  upstream_callers: string[];
+  breaking_risks: string[];
+}
+
+function blastRadiusSection(br: BlastLists): string {
   return [
     "**Blast radius**",
     `- Affected modules: ${list(br.affected_modules, ", ")}`,
     `- Upstream callers: ${list(br.upstream_callers, ", ")}`,
     `- Breaking risks: ${list(br.breaking_risks, "; ")}`,
   ].join("\n");
+}
+
+function sentinelize(items: string[], drop: number): string[] {
+  if (drop <= 0) return items;
+  const keep = Math.max(0, items.length - drop);
+  return [...items.slice(0, keep), `… ${drop} more`];
+}
+
+function reduceBlast(br: BlastLists, drop: number): BlastLists {
+  let remaining = drop;
+  const takeDrop = (len: number): number => {
+    const d = Math.min(remaining, len);
+    remaining -= d;
+    return d;
+  };
+  const callersDrop = takeDrop(br.upstream_callers.length);
+  const modulesDrop = takeDrop(br.affected_modules.length);
+  const breakingDrop = takeDrop(br.breaking_risks.length);
+  return {
+    affected_modules: sentinelize(br.affected_modules, modulesDrop),
+    upstream_callers: sentinelize(br.upstream_callers, callersDrop),
+    breaking_risks: sentinelize(br.breaking_risks, breakingDrop),
+  };
 }
 
 function tableHeader(): string {
@@ -82,6 +110,7 @@ function assemble(
   narrative: string,
   tableBody: string,
   includeDiagram: boolean,
+  blast: BlastLists,
 ): string {
   const { overview, snapshot } = artifact;
   const sev = { critical: 0, major: 0, minor: 0 };
@@ -97,7 +126,7 @@ function assemble(
     `[Review Change Stack →](${reviewUrl})`,
     narrative,
     `${tableHeader()}\n${tableBody}`,
-    blastRadiusSection(artifact),
+    blastRadiusSection(blast),
   ];
 
   if (includeDiagram) {
@@ -118,23 +147,36 @@ function assemble(
 export function renderStickyComment(input: StickyRenderInput): string {
   const { artifact, form } = input;
 
+  const fullBlast = artifact.overview.blast_radius;
+
   if (form === "trimmed") {
     const narrative = escapeBlock(artifact.overview.narrative.slice(0, TRIMMED_NARRATIVE_MAX));
     const rows = artifact.layers.map((l) => layerRow(artifact, l));
-    let kept = rows.length;
-    for (;;) {
+    const rowsBody = (kept: number): string => {
       const removed = rows.length - kept;
-      const body = rows.slice(0, kept);
-      if (removed > 0) body.push(`| … | ${removed} more layers: open the extension | | |`);
-      const rendered = assemble(artifact, input, narrative, body.join("\n"), false);
-      if (rendered.length <= COMMENT_MAX_CHARS || kept <= 0) return rendered;
-      kept -= 1;
+      const parts = rows.slice(0, kept);
+      if (removed > 0) parts.push(`| … | ${removed} more layers: open the extension | | |`);
+      return parts.join("\n");
+    };
+
+    for (let kept = rows.length; kept > 0; kept--) {
+      const rendered = assemble(artifact, input, narrative, rowsBody(kept), false, fullBlast);
+      if (rendered.length <= COMMENT_MAX_CHARS) return rendered;
     }
+
+    const summaryRows = rowsBody(0);
+    const total =
+      fullBlast.affected_modules.length + fullBlast.upstream_callers.length + fullBlast.breaking_risks.length;
+    for (let drop = 0; drop < total; drop++) {
+      const rendered = assemble(artifact, input, narrative, summaryRows, false, reduceBlast(fullBlast, drop));
+      if (rendered.length <= COMMENT_MAX_CHARS) return rendered;
+    }
+    return assemble(artifact, input, narrative, summaryRows, false, reduceBlast(fullBlast, total));
   }
 
   const narrative = escapeBlock(artifact.overview.narrative);
   const tableBody = artifact.layers.map((l) => layerRow(artifact, l)).join("\n");
-  return assemble(artifact, input, narrative, tableBody, form === "full");
+  return assemble(artifact, input, narrative, tableBody, form === "full", fullBlast);
 }
 
 export function renderSkipNotice(a: { headSha: string; reason: string; forceLabel: string }): string {

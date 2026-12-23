@@ -1,5 +1,6 @@
 import {
   buildInlineEnvelope,
+  buildRefPointerEnvelope,
   type ChangeStackArtifactV1,
   ChangeStackArtifactV1Schema,
   COMMENT_MAX_CHARS,
@@ -140,6 +141,46 @@ describe("renderStickyComment", () => {
     expect(body.length).toBeLessThanOrEqual(COMMENT_MAX_CHARS);
     expect(body).toContain("more layers: open the extension");
     expect(body).not.toContain("N".repeat(600));
+  });
+
+  function callersLine(body: string): string {
+    return body.split("\n").find((l) => l.startsWith("- Upstream callers:")) ?? "";
+  }
+
+  it("bounds the trimmed body when the blast radius alone is oversized (git-ref envelope)", () => {
+    const artifact = bigArtifact(3);
+    artifact.overview.blast_radius.upstream_callers = Array.from(
+      { length: 50 },
+      (_, i) => `src/${"nested/".repeat(214)}caller-${i}.ts`,
+    );
+    const envelope = buildRefPointerEnvelope("a".repeat(40), "refs/changestack/pr-42/abc", "blobsha", 1234);
+    const body = renderStickyComment({
+      artifact,
+      envelope,
+      gzipBytes: 1234,
+      serverUrl: "https://github.com",
+      form: "trimmed",
+    });
+    expect(body.length).toBeLessThanOrEqual(COMMENT_MAX_CHARS);
+    expect(callersLine(body)).toMatch(/\d+ more/);
+    expect(body).toContain("## Change Stack: Large change set");
+    expect(body).toContain("| Order | Layer | Risk | Hunks |");
+    expect(body).toContain("```changestack-v1");
+  });
+
+  it("bounds the trimmed body for a single gigantic caller item (null envelope)", () => {
+    const artifact = bigArtifact(2);
+    artifact.overview.blast_radius.upstream_callers = [`src/${"x".repeat(70000)}.ts`];
+    const body = renderStickyComment({
+      artifact,
+      envelope: null,
+      gzipBytes: 0,
+      serverUrl: "https://github.com",
+      form: "trimmed",
+    });
+    expect(body.length).toBeLessThanOrEqual(COMMENT_MAX_CHARS);
+    expect(callersLine(body)).toMatch(/\d+ more/);
+    expect(body).toContain("## Change Stack: Large change set");
   });
 });
 
