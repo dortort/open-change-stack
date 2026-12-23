@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import { DeviceFlowController, type DeviceFlowDeps, type DeviceFlowSession } from "../src/background/device-flow.ts";
+import type { StoredAuth } from "../src/shared/storage-keys.ts";
+
+interface Handlers {
+  deviceCode?: Record<string, unknown>;
+  tokens?: Array<Record<string, unknown>>;
+  user?: Record<string, unknown>;
+  scopes?: string;
+}
+
+function makeFetch(h: Handlers): typeof fetch {
+  let tokenIdx = 0;
+  return (async (url: string | URL | Request) => {
+    const u = String(url);
+    let body: unknown = {};
+    const headers = new Headers();
+    if (u.includes("/login/device/code")) body = h.deviceCode;
+    else if (u.includes("/login/oauth/access_token")) body = (h.tokens ?? [])[tokenIdx++] ?? {};
+    else if (u.includes("/user")) {
+      body = h.user;
+      headers.set("x-oauth-scopes", h.scopes ?? "repo, read:user");
+    }
+    return { ok: true, headers, json: async () => body } as Response;
+  }) as unknown as typeof fetch;
+}
+
+function makeController(
+  h: Handlers,
+  now = 1_000_000,
+): {
+  controller: DeviceFlowController;
+  persisted: Array<DeviceFlowSession | null>;
+  signedIn: StoredAuth[];
+  opened: string[];
+} {
+  const persisted: Array<DeviceFlowSession | null> = [];
+  const signedIn: StoredAuth[] = [];
+  const opened: string[] = [];
+  const deps: DeviceFlowDeps = {
+    fetchImpl: makeFetch(h),
+    now: () => now,
+    sleep: () => Promise.resolve(),
+    persist: async (s) => {
+      persisted.push(s);
+    },
+    onSignedIn: async (a) => {
+      signedIn.push(a);
+    },
+    openUrl: async (url) => {
+      opened.push(url);
+    },
+  };
+  return { controller: new DeviceFlowController(deps), persisted, signedIn, opened };
+}
+
+async function settle(controller: DeviceFlowController): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    const status = controller.getState().status;
+    if (status !== "awaiting_user" && status !== "requesting") break;
+    await Promise.resolve();
+  }
+}
+
+const DEVICE_CODE = {
+  device_code: "dc",
+  user_code: "ABCD-1234",
+  verification_uri: "https://github.com/login/device",
+  expires_in: 900,
+  interval: 5,
+};
+
+describe("DeviceFlowController", () => {
+  it("errors with no_client_id when no client id is configured", async () => {
+    const { controller } = makeController({});
+    const state = await controller.start("repo", null);
+    expect(state).toEqual({ status: "error", code: "no_client_id", message: expect.any(String) });
+  });
+
+  it("reaches awaiting_user and then signs in on access_token", async () => {
+    const h: Handlers = {
+      deviceCode: DEVICE_CODE,
+      tokens: [{ error: "authorization_pending" }, { access_token: "tok" }],
+      user: { login: "octocat", avatar_url: "https://x/a.png" },
+    };
+    const { controller, signedIn, persisted } = makeController(h);
+    const state = await controller.start("repo", "client-123");
+    expect(state).toMatchObject({ status: "awaiting_user", userCode: "ABCD-1234" });
+    await settle(controller);
+    expect(controller.getState()).toEqual({ status: "signed_in", login: "octocat" });
+    expect(signedIn[0]).toMatchObject({
+      kind: "oauth",
+      access_token: "tok",
+      login: "octocat",
+      scopes: ["repo", "read:user"],
+    });
+    expect(persisted.at(-1)).toBeNull();
+  });
+
+  it("opens the verification uri without changing state", async () => {
+    const { controller, opened } = makeController({
+      deviceCode: DEVICE_CODE,
+      tokens: [{ error: "authorization_pending" }],
+    });
+    await controller.start("public_repo", "client-123");
+    await controller.open();
+    expect(opened).toEqual(["https://github.com/login/device"]);
+  });
+
+  it("increases the interval on slow_down", async () => {
+    const h: Handlers = {
+      deviceCode: DEVICE_CODE,
+      tokens: [{ error: "slow_down", interval: 10 }, { access_token: "tok" }],
+      user: { login: "octocat" },
+    };
+    const { controller, persisted } = makeController(h);
+    await controller.start("repo", "client-123");
+    await settle(controller);
+    expect(persisted.some((s) => s?.interval === 10)).toBe(true);
+  });
+
+  it("maps a terminal error code", async () => {
+    const { controller } = makeController({ deviceCode: DEVICE_CODE, tokens: [{ error: "access_denied" }] });
+    await controller.start("repo", "client-123");
+    await settle(controller);
+    expect(controller.getState()).toMatchObject({ status: "error", code: "access_denied" });
+  });
+
+  it("expires when the device code lifetime elapses", async () => {
+    const { controller } = makeController({
+      deviceCode: { ...DEVICE_CODE, expires_in: 0 },
+      tokens: [{ error: "authorization_pending" }],
+    });
+    await controller.start("repo", "client-123");
+    await settle(controller);
+    expect(controller.getState()).toMatchObject({ status: "error", code: "expired_token" });
+  });
+});
