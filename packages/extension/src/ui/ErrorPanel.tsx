@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import { SignIn } from "./SignIn.tsx";
 
 interface ErrorPanelProps {
@@ -10,10 +11,13 @@ interface ErrorPanelProps {
 export function ErrorPanel({ message, signIn, onSignedIn, children }: ErrorPanelProps): React.JSX.Element {
   return (
     <div className="ocs-center" data-testid="ocs-error">
-      <div className="ocs-banner ocs-banner-error">{message}</div>
+      <div className="ocs-banner ocs-banner-error">
+        <CircleAlert className="size-4 shrink-0" />
+        <span>{message}</span>
+      </div>
       {signIn ? (
-        <div className="ocs-stack" style={{ maxWidth: 340, marginTop: 12 }}>
-          <div style={{ fontSize: 13 }}>Sign in to GitHub to load this pull request.</div>
+        <div className="mt-3 flex max-w-sm flex-col gap-2">
+          <div className="text-[13px] text-foreground">Sign in to GitHub to load this pull request.</div>
           <SignIn onSignedIn={onSignedIn} />
         </div>
       ) : null}

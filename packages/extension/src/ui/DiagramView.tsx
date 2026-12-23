@@ -12,7 +12,11 @@ async function getMermaid(): Promise<typeof import("mermaid").default> {
         startOnLoad: false,
         securityLevel: "strict",
         htmlLabels: false,
-        flowchart: { htmlLabels: false },
+        flowchart: { htmlLabels: false, useMaxWidth: true },
+        themeVariables: {
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
+          fontSize: "13px",
+        },
       });
       return mod.default;
     });

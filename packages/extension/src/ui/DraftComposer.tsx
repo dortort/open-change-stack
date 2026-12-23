@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Button } from "./components/ui/button.tsx";
+import { Textarea } from "./components/ui/textarea.tsx";
 import { Overlay, useAutoFocus } from "./Overlay.tsx";
 
 export interface ComposerTarget {
@@ -23,41 +25,38 @@ export function DraftComposer({ target, onAdd, onClose }: DraftComposerProps): R
 
   return (
     <Overlay testId="ocs-composer" onClose={onClose}>
-      <div style={{ padding: 12 }} className="ocs-stack">
-        <strong>
+      <div className="flex flex-col gap-3 p-3">
+        <strong className="text-[13px] font-semibold text-foreground">
           Comment on {target.path} ({target.side} {target.startLine}
           {target.endLine !== target.startLine ? `-${target.endLine}` : ""})
         </strong>
-        <textarea
+        <Textarea
           ref={bodyRef}
-          className="ocs-textarea"
           data-testid="ocs-composer-body"
           placeholder="Leave a review comment"
           value={body}
           onChange={(e) => setBody(e.target.value)}
         />
         {target.side === "RIGHT" ? (
-          <textarea
-            className="ocs-textarea"
+          <Textarea
             data-testid="ocs-composer-suggestion"
             placeholder="Optional suggestion (replaces the selected lines)"
             value={suggestion}
             onChange={(e) => setSuggestion(e.target.value)}
           />
         ) : null}
-        <div className="ocs-row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" className="btn" onClick={onClose}>
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={onClose}>
             Cancel
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
+          </Button>
+          <Button
+            size="sm"
             data-testid="ocs-composer-add"
             disabled={body.trim() === ""}
             onClick={() => onAdd(body, suggestion.trim() === "" ? null : suggestion)}
           >
             Add draft
-          </button>
+          </Button>
         </div>
       </div>
     </Overlay>

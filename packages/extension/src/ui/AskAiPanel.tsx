@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import type { AiProvider } from "../shared/rpc.ts";
+import { Button } from "./components/ui/button.tsx";
+import { Textarea } from "./components/ui/textarea.tsx";
 import { Overlay, useAutoFocus } from "./Overlay.tsx";
 
 export interface AskAiTarget {
@@ -52,39 +54,37 @@ export function AskAiPanel({ target, onClose }: AskAiPanelProps): React.JSX.Elem
 
   return (
     <Overlay testId="ocs-askai" onClose={onClose}>
-      <div style={{ padding: 12 }} className="ocs-stack">
-        <strong>Ask AI about {target.selection.path}</strong>
+      <div className="flex flex-col gap-3 p-3">
+        <strong className="text-[13px] font-semibold text-foreground">Ask about {target.selection.path}</strong>
         {provider === null ? (
-          <div style={{ fontSize: 12.5, color: "var(--ocs-text-muted)" }}>
+          <div className="text-[13px] text-muted-foreground">
             Configure a provider and key in the extension popup to use Ask AI.
           </div>
         ) : (
           <>
-            <textarea
+            <Textarea
               ref={questionRef}
-              className="ocs-textarea"
               data-testid="ocs-askai-question"
               placeholder="Ask about this change"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
             />
-            <div className="ocs-row" style={{ justifyContent: "flex-end" }}>
-              <button type="button" className="btn" onClick={onClose}>
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={onClose}>
                 Close
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
+              </Button>
+              <Button
+                size="sm"
                 data-testid="ocs-askai-send"
                 disabled={!enabled || busy || question.trim() === ""}
                 onClick={ask}
               >
                 {busy ? "Asking…" : "Ask"}
-              </button>
+              </Button>
             </div>
             {error ? <div className="ocs-banner ocs-banner-error">{error}</div> : null}
             {answer !== null ? (
-              <div className="ocs-code-block" data-testid="ocs-askai-answer">
+              <div className="ocs-code-block whitespace-pre-wrap" data-testid="ocs-askai-answer">
                 {answer}
               </div>
             ) : null}

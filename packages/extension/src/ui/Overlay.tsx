@@ -16,7 +16,7 @@ export function Overlay({ testId, onClose, children }: OverlayProps): React.JSX.
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="ocs-palette" data-testid={testId}>
+      <div className="ocs-overlay-card" data-testid={testId}>
         {children}
       </div>
     </div>

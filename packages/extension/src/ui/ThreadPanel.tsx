@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import type { ReviewThread } from "../shared/rpc.ts";
+import { Button } from "./components/ui/button.tsx";
+import { Textarea } from "./components/ui/textarea.tsx";
 
 export interface ThreadComment {
   id: string;
@@ -75,50 +77,48 @@ export function ThreadPanel({
   };
 
   return (
-    <div className="ocs-finding" data-testid="ocs-thread">
-      <strong style={{ fontSize: 12 }}>
+    <div className="rounded-[var(--radius)] border border-border p-3" data-testid="ocs-thread">
+      <strong className="text-[12px] font-semibold text-foreground">
         Thread on {thread.path}
         {thread.line !== null ? `:${thread.line}` : " (outdated)"}
         {resolved ? " · resolved" : ""}
       </strong>
       {comments.map((c) => (
-        <div key={c.id} data-testid="ocs-thread-comment" style={{ fontSize: 12.5, marginTop: 4 }}>
-          <span style={{ color: "var(--ocs-text-muted)" }}>{c.author ?? "unknown"}: </span>
+        <div key={c.id} data-testid="ocs-thread-comment" className="mt-1.5 text-[12.5px] text-foreground">
+          {c.author ? <span className="text-muted-foreground">{c.author}: </span> : null}
           {c.body}
         </div>
       ))}
-      <textarea
+      <Textarea
         data-testid="ocs-thread-reply"
         value={replyBody}
         onChange={(e) => setReplyBody(e.target.value)}
         placeholder="Reply to this thread…"
         rows={2}
-        style={{ marginTop: 6, width: "100%", boxSizing: "border-box" }}
+        className="mt-2 min-h-[48px]"
       />
-      <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-        <button
-          type="button"
-          className="btn"
-          style={{ fontSize: 12 }}
+      <div className="mt-2 flex gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
           data-testid="ocs-thread-reply-submit"
           onClick={() => void sendReply()}
           disabled={busy || replyBody.trim().length === 0}
         >
           Reply
-        </button>
-        <button
-          type="button"
-          className="btn"
-          style={{ fontSize: 12 }}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
           data-testid="ocs-thread-resolve"
           onClick={() => void toggleResolved()}
           disabled={busy}
         >
           {resolved ? "Unresolve" : "Resolve"}
-        </button>
+        </Button>
       </div>
       {error ? (
-        <div className="ocs-banner ocs-banner-error" data-testid="ocs-thread-error">
+        <div className="ocs-banner ocs-banner-error mt-2" data-testid="ocs-thread-error">
           {error}
         </div>
       ) : null}

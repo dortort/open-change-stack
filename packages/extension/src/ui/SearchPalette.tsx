@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { createSearchIndex, type SearchDoc, searchDocs } from "../shared/search.ts";
+import { Badge } from "./components/ui/badge.tsx";
 import { Overlay, useAutoFocus } from "./Overlay.tsx";
 
 interface SearchPaletteProps {
@@ -39,7 +40,7 @@ export function SearchPalette({ docs, onSelect, onClose }: SearchPaletteProps): 
     <Overlay testId="ocs-search" onClose={onClose}>
       <input
         ref={inputRef}
-        className="ocs-input"
+        className="w-full border-b border-border bg-transparent px-3.5 py-3 text-[14px] text-foreground outline-none placeholder:text-muted-foreground"
         data-testid="ocs-search-input"
         placeholder="Search layers, findings and files"
         value={query}
@@ -49,26 +50,22 @@ export function SearchPalette({ docs, onSelect, onClose }: SearchPaletteProps): 
         }}
         onKeyDown={onKeyDown}
       />
-      <div style={{ maxHeight: 320, overflowY: "auto" }}>
+      <div className="max-h-80 overflow-y-auto p-1">
         {results.map((doc, i) => (
           <button
             key={doc.id}
             type="button"
-            className="ocs-layer-btn"
+            className="ocs-thread-row ocs-focus flex items-center gap-2"
             data-testid={`ocs-search-result-${doc.id}`}
             data-active={i === cursor ? "1" : undefined}
             onClick={() => onSelect(doc)}
           >
-            <span className="ocs-layer-label">
-              <span className="pill pill-muted" style={{ marginRight: 6, fontSize: 10.5 }}>
-                {KIND_LABEL[doc.kind]}
-              </span>
-              {doc.title}
-            </span>
+            <Badge variant="outline">{KIND_LABEL[doc.kind]}</Badge>
+            <span className="truncate text-[13px] text-foreground">{doc.title}</span>
           </button>
         ))}
         {results.length === 0 && query.trim() !== "" ? (
-          <div style={{ padding: 12, color: "var(--ocs-text-muted)", fontSize: 13 }}>No matches.</div>
+          <div className="p-3 text-[13px] text-muted-foreground">No matches.</div>
         ) : null}
       </div>
     </Overlay>

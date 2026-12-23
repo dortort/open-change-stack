@@ -418,6 +418,62 @@
   border-left: 2px solid var(--primary);
 }
 
+/* ---- findings: severity-striped rows, not boxed cards ---- */
+.ocs-finding {
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--border);
+  padding: 10px 8px 12px 12px;
+}
+
+.ocs-finding[data-severity="critical"] {
+  border-left-color: var(--risk-high-fg);
+}
+
+.ocs-finding[data-severity="major"] {
+  border-left-color: var(--risk-med-fg);
+}
+
+.ocs-finding[data-selected="1"] {
+  background: var(--petrol-wash);
+}
+
+.ocs-thread-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 7px 8px;
+  border-radius: var(--radius-control);
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+
+.ocs-thread-row:hover {
+  background: var(--muted);
+}
+
+.ocs-thread-row[data-active="1"] {
+  background: var(--petrol-wash);
+}
+
+.ocs-select {
+  height: 32px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  color: var(--foreground);
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.ocs-select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 /* ---- overlays (in shadow root, no document nodes) ---- */
 .ocs-overlay {
   position: absolute;
