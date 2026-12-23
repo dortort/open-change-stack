@@ -1,0 +1,162 @@
+import {
+  type ChangeStackArtifactV1,
+  type DiffManifest,
+  DiffParseError,
+  decodeArtifact,
+  parseUnifiedDiff,
+  type TransportEnvelope,
+} from "@open-changestack/schema";
+import { readDrafts } from "../shared/drafts.ts";
+import { type HydrationResult, hydrate, type MappedThread, mapThreads } from "../shared/hydrate.ts";
+import type { AuthStatus, ReviewThread } from "../shared/rpc.ts";
+import { buildSearchDocs, type SearchDoc } from "../shared/search.ts";
+import { type Draft, draftsKey, type PrCoords, viewedKey } from "../shared/storage-keys.ts";
+import { readViewed } from "../shared/viewed.ts";
+import { readEnvelopeFromDom } from "./github-dom.ts";
+import { rpc } from "./rpc-client.ts";
+
+export interface WorkspaceData {
+  coords: PrCoords;
+  envelope: TransportEnvelope;
+  artifact: ChangeStackArtifactV1;
+  manifest: DiffManifest;
+  hydration: HydrationResult;
+  threads: ReviewThread[];
+  mappedThreads: MappedThread[];
+  searchDocs: SearchDoc[];
+  liveHeadSha: string | null;
+  stale: boolean;
+  pullRequestId: string | null;
+  signedIn: boolean;
+  initialViewed: string[];
+  initialDrafts: Draft[];
+}
+
+export type LoadOutcome =
+  | { kind: "none" }
+  | { kind: "error"; message: string; signIn: boolean }
+  | { kind: "ready"; data: WorkspaceData };
+
+export async function findEnvelope(coords: PrCoords): Promise<TransportEnvelope | null> {
+  const fromDom = readEnvelopeFromDom(document);
+  if (fromDom) return fromDom;
+
+  try {
+    const res = await fetch(`/${coords.owner}/${coords.repo}/pull/${coords.number}`, {
+      credentials: "include",
+      headers: { Accept: "text/html" },
+    });
+    if (res.ok) {
+      const html = await res.text();
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const fromPage = readEnvelopeFromDom(doc);
+      if (fromPage) return fromPage;
+    }
+  } catch {
+    // fall through to the service worker path
+  }
+
+  const result = await rpc({
+    type: "gh.stickyEnvelope",
+    owner: coords.owner,
+    repo: coords.repo,
+    number: coords.number,
+  });
+  if (result.ok) return result.data.envelope;
+  return null;
+}
+
+export async function decodeEnvelope(
+  coords: PrCoords,
+  envelope: TransportEnvelope,
+): Promise<ChangeStackArtifactV1 | null> {
+  let artifact: ChangeStackArtifactV1;
+  try {
+    if (envelope.mode === "inline") {
+      artifact = await decodeArtifact(envelope.data);
+    } else {
+      const blob = await rpc({ type: "gh.blob", owner: coords.owner, repo: coords.repo, sha: envelope.blob_sha });
+      if (!blob.ok) return null;
+      artifact = await decodeArtifact(blob.data.base64);
+    }
+  } catch {
+    return null;
+  }
+  if (artifact.snapshot.head_sha !== envelope.sha) return null;
+  return artifact;
+}
+
+function diffErrorMessage(code: string): string {
+  if (code === "UNAUTHENTICATED") return "Sign in to GitHub to load this diff.";
+  return "Could not load the pull request diff from GitHub.";
+}
+
+export async function loadWorkspace(
+  coords: PrCoords,
+  envelope: TransportEnvelope,
+  artifact: ChangeStackArtifactV1,
+  auth: AuthStatus,
+): Promise<LoadOutcome> {
+  const diffResult = await rpc({ type: "gh.diff", owner: coords.owner, repo: coords.repo, number: coords.number });
+  if (!diffResult.ok) {
+    return { kind: "error", message: diffErrorMessage(diffResult.error.code), signIn: true };
+  }
+
+  let manifest: DiffManifest;
+  try {
+    const parsed = await parseUnifiedDiff(diffResult.data.text);
+    manifest = parsed.manifest;
+  } catch (err) {
+    if (err instanceof DiffParseError) {
+      return { kind: "error", message: "This diff cannot be mapped safely.", signIn: false };
+    }
+    throw err;
+  }
+
+  let liveHeadSha: string | null = null;
+  let threads: ReviewThread[] = [];
+  let pullRequestId: string | null = null;
+
+  if (auth.signedIn) {
+    const state = await rpc({ type: "gh.prState", owner: coords.owner, repo: coords.repo, number: coords.number });
+    if (state.ok) {
+      liveHeadSha = state.data.headSha;
+      threads = state.data.threads;
+      pullRequestId = state.data.pullRequestId;
+    }
+  }
+  if (liveHeadSha === null) {
+    const pull = await rpc({ type: "gh.pull", owner: coords.owner, repo: coords.repo, number: coords.number });
+    if (pull.ok) liveHeadSha = pull.data.headSha;
+  }
+
+  const hydration = hydrate(artifact, manifest);
+  const mappedThreads = auth.signedIn ? mapThreads(threads, hydration, manifest) : [];
+  const searchDocs = buildSearchDocs(artifact, hydration);
+  const stale = liveHeadSha !== null && liveHeadSha !== artifact.snapshot.head_sha;
+
+  const [initialViewed, initialDrafts] = await Promise.all([
+    readViewed(viewedKey(coords)),
+    readDrafts(draftsKey(coords, artifact.snapshot.head_sha)),
+  ]);
+
+  return {
+    kind: "ready",
+    data: {
+      coords,
+      envelope,
+      artifact,
+      manifest,
+      hydration,
+      threads,
+      mappedThreads,
+      searchDocs,
+      liveHeadSha,
+      stale,
+      pullRequestId,
+      signedIn: auth.signedIn,
+      initialViewed,
+      initialDrafts,
+    },
+  };
+}

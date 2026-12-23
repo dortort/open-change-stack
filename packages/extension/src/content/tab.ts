@@ -1,0 +1,46 @@
+import { findTabBar } from "./github-dom.ts";
+
+export const TAB_ATTR = "data-ocs-tab";
+const TAB_TEXT = "Change Stack";
+
+export function findTab(): HTMLAnchorElement | null {
+  return document.querySelector<HTMLAnchorElement>(`a[${TAB_ATTR}]`);
+}
+
+export function tabHref(sha: string): string {
+  return `#changestack/overview?sha=${sha}`;
+}
+
+export function injectTab(sha: string): HTMLAnchorElement | null {
+  const bar = findTabBar();
+  if (!bar) return null;
+  const existing = findTab();
+  if (existing) {
+    existing.setAttribute("href", tabHref(sha));
+    return existing;
+  }
+  const nativeLink = bar.querySelector("a");
+  const tab = document.createElement("a");
+  tab.setAttribute(TAB_ATTR, "");
+  tab.textContent = TAB_TEXT;
+  tab.setAttribute("href", tabHref(sha));
+  if (nativeLink) tab.className = nativeLink.className;
+  bar.appendChild(tab);
+  return tab;
+}
+
+export function removeTab(): void {
+  findTab()?.remove();
+}
+
+export function setTabActive(active: boolean): void {
+  const tab = findTab();
+  if (!tab) return;
+  if (active) {
+    tab.setAttribute("data-ocs-active", "1");
+    tab.setAttribute("aria-current", "page");
+  } else {
+    tab.removeAttribute("data-ocs-active");
+    tab.removeAttribute("aria-current");
+  }
+}
