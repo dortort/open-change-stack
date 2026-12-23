@@ -17,8 +17,27 @@ function walk(dir: string): string[] {
   return out;
 }
 
+function newestMtime(paths: string[]): number {
+  let newest = 0;
+  for (const p of paths) {
+    if (!existsSync(p)) continue;
+    const files = statSync(p).isDirectory() ? walk(p) : [p];
+    for (const f of files) newest = Math.max(newest, statSync(f).mtimeMs);
+  }
+  return newest;
+}
+
 beforeAll(() => {
-  if (!existsSync(join(distDir, "manifest.json"))) {
+  const distManifest = join(distDir, "manifest.json");
+  const sources = [
+    join(packageDir, "src"),
+    join(packageDir, "manifest.json"),
+    join(packageDir, "vite.config.ts"),
+    join(packageDir, "package.json"),
+  ];
+  // rebuild when dist is missing OR older than any source, so a stale dist can never pass
+  const stale = !existsSync(distManifest) || newestMtime(sources) > statSync(distManifest).mtimeMs;
+  if (stale) {
     execFileSync("pnpm", ["run", "build"], { cwd: packageDir, stdio: "inherit" });
   }
 }, 180_000);
