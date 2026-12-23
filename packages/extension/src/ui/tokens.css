@@ -68,10 +68,10 @@
   --risk-high-bg: #3a1512;
   --risk-high-fg: #f2b8b5;
 
-  --diff-add-bg: #12261c;
-  --diff-add-gutter: #2b5a3b;
-  --diff-del-bg: #2d1513;
-  --diff-del-gutter: #6a2d29;
+  --diff-add-bg: #163626;
+  --diff-add-gutter: #2f8049;
+  --diff-del-bg: #3b201d;
+  --diff-del-gutter: #a24139;
   --banner-stale-bg: #3a2a0e;
   --banner-stale-fg: #f0c674;
   --banner-error-bg: #3a1512;
