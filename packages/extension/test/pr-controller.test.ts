@@ -120,6 +120,54 @@ describe("PrController cancels pending work after disposal", () => {
   });
 });
 
+describe("PrController re-discovers authoritatively when the DOM belongs to the previous page (AA20)", () => {
+  const STALE = {
+    mode: "inline",
+    v: "1.0",
+    sha: "sha_prev",
+    encoding: "gzip+base64",
+    data: "prev",
+  } as TransportEnvelope;
+  const FRESH = {
+    mode: "inline",
+    v: "1.0",
+    sha: "sha_curr",
+    encoding: "gzip+base64",
+    data: "curr",
+  } as TransportEnvelope;
+  const FRESH_ARTIFACT = { snapshot: { head_sha: "sha_curr" } } as unknown as ChangeStackArtifactV1;
+
+  it("rejects a stale-DOM envelope and injects the current PR's payload from the authoritative source", async () => {
+    vi.mocked(findEnvelope).mockImplementation(async (_coords, opts?: { skipDom?: boolean }) =>
+      opts?.skipDom ? FRESH : STALE,
+    );
+    vi.mocked(decodeEnvelope).mockImplementation(async (_coords, envelope) =>
+      envelope === FRESH ? { kind: "ok", artifact: FRESH_ARTIFACT } : { kind: "invalid" },
+    );
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 2 });
+    await controller.start();
+    await flush();
+
+    expect(findEnvelope).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(findEnvelope).mock.calls[1]?.[1]).toEqual({ skipDom: true });
+    expect(injectTab).toHaveBeenCalledWith("sha_curr");
+    expect(injectTab).not.toHaveBeenCalledWith("sha_prev");
+  });
+
+  it("does not re-read the DOM once the first decode succeeds (fast path)", async () => {
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+
+    expect(findEnvelope).toHaveBeenCalledTimes(1);
+    expect(injectTab).toHaveBeenCalledWith("sha_a");
+  });
+});
+
 describe("PrController surfaces an unfetchable git-ref payload", () => {
   it("injects the tab and mounts the error view when the blob is unavailable", async () => {
     window.location.hash = "#changestack/overview";

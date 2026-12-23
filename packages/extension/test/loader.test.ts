@@ -1,4 +1,12 @@
-import type { ChangeStackArtifactV1, TransportEnvelope } from "@open-changestack/schema";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  buildInlineEnvelope,
+  type ChangeStackArtifactV1,
+  encodeArtifact,
+  type TransportEnvelope,
+} from "@open-changestack/schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthStatus } from "../src/shared/rpc.ts";
 
@@ -93,6 +101,36 @@ describe("loadWorkspace fails closed on an unmappable live diff (I1)", () => {
     expect(outcome.message).toBe("This diff cannot be mapped safely.");
     expect(outcome.signIn).toBe(false);
     expect("data" in outcome).toBe(false);
+  });
+});
+
+describe("decodeEnvelope rejects an artifact that belongs to another pull request (AA20)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const artifact = JSON.parse(
+    readFileSync(join(here, "..", "..", "test-support", "fixtures", "sample.artifact.json"), "utf8"),
+  ) as ChangeStackArtifactV1;
+
+  async function inlineEnvelope(): Promise<TransportEnvelope> {
+    const enc = await encodeArtifact(artifact);
+    return buildInlineEnvelope(artifact.snapshot.head_sha, enc.data);
+  }
+
+  it("accepts the artifact when repo and pr_number match the route (control)", async () => {
+    const env = await inlineEnvelope();
+    const res = await decodeEnvelope({ owner: "acme", repo: "gateway", number: 42 }, env);
+    expect(res.kind).toBe("ok");
+  });
+
+  it("rejects the artifact when the route pull-request number differs", async () => {
+    const env = await inlineEnvelope();
+    const res = await decodeEnvelope({ owner: "acme", repo: "gateway", number: 43 }, env);
+    expect(res).toEqual({ kind: "invalid" });
+  });
+
+  it("rejects the artifact when the route repository differs", async () => {
+    const env = await inlineEnvelope();
+    const res = await decodeEnvelope({ owner: "evil", repo: "gateway", number: 42 }, env);
+    expect(res).toEqual({ kind: "invalid" });
   });
 });
 

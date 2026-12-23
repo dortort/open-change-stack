@@ -49,11 +49,20 @@ export class PrController {
   async start(): Promise<void> {
     if (this.booted) return;
     this.booted = true;
-    const envelope = await findEnvelope(this.coords);
+    let envelope = await findEnvelope(this.coords);
     if (this.disposed || !envelope) return;
-    this.envelope = envelope;
-    const result = await decodeEnvelope(this.coords, envelope);
+    let result = await decodeEnvelope(this.coords, envelope);
     if (this.disposed) return;
+    if (result.kind === "invalid") {
+      const authoritative = await findEnvelope(this.coords, { skipDom: true });
+      if (this.disposed) return;
+      if (authoritative) {
+        envelope = authoritative;
+        result = await decodeEnvelope(this.coords, authoritative);
+        if (this.disposed) return;
+      }
+    }
+    this.envelope = envelope;
     if (result.kind === "ok") {
       this.artifact = result.artifact;
       this.mode = "ready";
