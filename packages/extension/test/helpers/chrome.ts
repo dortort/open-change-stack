@@ -5,6 +5,7 @@ export interface FakeArea {
   remove(key: string): Promise<void>;
   failGet?: boolean;
   failSet?: boolean;
+  failRemove?: boolean;
 }
 
 function makeArea(): FakeArea {
@@ -20,6 +21,7 @@ function makeArea(): FakeArea {
       for (const [k, v] of Object.entries(obj)) area.store.set(k, v);
     },
     async remove(key: string) {
+      if (area.failRemove) throw new Error("area unavailable");
       area.store.delete(key);
     },
   };
