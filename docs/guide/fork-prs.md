@@ -4,6 +4,10 @@ Pull requests opened from a fork do not have access to your repository's secrets
 
 To analyze fork pull requests you add a second workflow that uses `pull_request_target` and runs only when a maintainer opts in by applying a label.
 
+::: warning No release has been cut yet
+The `dortort/open-change-stack/packages/action@v1` reference in the workflows below is the form a published release will take; it does not resolve yet. No branch or commit carries the compiled action bundle (`dist/` is git-ignored), so until a release exists you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](/guide/install-action#using-the-action-from-source).
+:::
+
 ## The threat with `pull_request_target`
 
 `pull_request_target` runs in the context of the base repository, so it has secrets and a writable token. The catch is that it must **not** check out or execute code from the fork, because that code is untrusted and would run with your secrets in scope.
