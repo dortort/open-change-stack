@@ -61,12 +61,14 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     decision: GateDecision | null,
     parity: Parity | null,
   ): Promise<PipelineResult> => {
+    const forceable = decision !== null && !decision.shouldRun && inputs.gate.forceLabel !== "";
     await publishSkip(publisherDeps, {
       prNumber: event.prNumber,
       headSha: pr.headSha,
       reason,
       commentOnSkip: inputs.commentOnSkip,
       forceLabel: inputs.gate.forceLabel,
+      forceable,
     });
     await writeStepSummary({ decision, skipReason: reason, outcome: null, report: null, mode: "skip", parity });
     return { skipped: true, skipReason: reason, metrics: decision?.metrics ?? null, outcome: null };

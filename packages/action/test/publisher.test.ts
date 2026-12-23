@@ -332,6 +332,7 @@ describe("publishSkip", () => {
     reason: "Below configured lower bound (0/2 files)",
     commentOnSkip: false,
     forceLabel: "changestack:force",
+    forceable: true,
   };
 
   it("none + comment-on-skip false → no write", async () => {
@@ -358,14 +359,24 @@ describe("publishSkip", () => {
   });
 
   it("existing skip-notice with same body → unchanged", async () => {
-    const existing = renderSkipNotice({ headSha: HEAD, reason: skipArgs.reason, forceLabel: skipArgs.forceLabel });
+    const existing = renderSkipNotice({
+      headSha: HEAD,
+      reason: skipArgs.reason,
+      forceLabel: skipArgs.forceLabel,
+      forceable: true,
+    });
     const { deps } = makeDeps({ comments: { [PR]: [botComment(6, existing)] } });
     const outcome = await publishSkip(deps, skipArgs);
     expect(outcome).toEqual({ action: "unchanged", commentId: 6 });
   });
 
   it("existing skip-notice re-rendered for a new head sha → updated-notice", async () => {
-    const old = renderSkipNotice({ headSha: "b".repeat(40), reason: skipArgs.reason, forceLabel: skipArgs.forceLabel });
+    const old = renderSkipNotice({
+      headSha: "b".repeat(40),
+      reason: skipArgs.reason,
+      forceLabel: skipArgs.forceLabel,
+      forceable: true,
+    });
     const { deps, fake } = makeDeps({ comments: { [PR]: [botComment(7, old)] } });
     const outcome = await publishSkip(deps, skipArgs);
     expect(outcome.action).toBe("updated-notice");

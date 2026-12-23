@@ -69,6 +69,46 @@ describe("action e2e: skip", () => {
     }
   });
 
+  test("a max-files skip notice does not tell the user to add the force label", async () => {
+    const diffText = await readFixture("gateway.diff");
+    const gh = createFakeGitHub({
+      owner: "acme",
+      repo: "gateway",
+      pulls: {
+        42: {
+          headSha: HEAD1,
+          baseSha: BASE,
+          mergeBaseSha: BASE,
+          changedFiles: 7,
+          labels: [],
+          title: "t",
+          body: "b",
+          nodeId: "n",
+          diff: diffText,
+        },
+      },
+    });
+    const server = await gh.listen();
+    try {
+      const result = await runAction({
+        cwd: process.cwd(),
+        apiUrl: server.url,
+        event: { action: "synchronize", number: 42, headSha: HEAD1, baseSha: BASE, headRepoFullName: "acme/gateway" },
+        inputs: apiInputs({ "max-files": "1", "comment-on-skip": "true" }),
+      });
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.outputs["skip-reason"]).toContain("above max-files");
+      const comments = gh.state.comments.get(42) ?? [];
+      expect(comments).toHaveLength(1);
+      const body = comments[0]?.body ?? "";
+      expect(classifySticky(body)).toBe("skip-notice");
+      expect(body).not.toContain("label to run the analysis anyway");
+      expect(body).toContain("Raise `max-files` or split the pull request to analyze it.");
+    } finally {
+      await server.close();
+    }
+  });
+
   test("an existing walkthrough is superseded on skip", async () => {
     const diffText = await readFixture("gateway.diff");
     const gh = createFakeGitHub({

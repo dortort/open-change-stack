@@ -185,27 +185,34 @@ export async function publishArtifact(
 
 export async function publishSkip(
   d: PublisherDeps,
-  a: { prNumber: number; headSha: string; reason: string; commentOnSkip: boolean; forceLabel: string },
+  a: {
+    prNumber: number;
+    headSha: string;
+    reason: string;
+    commentOnSkip: boolean;
+    forceLabel: string;
+    forceable: boolean;
+  },
 ): Promise<SkipOutcome> {
-  const { prNumber, headSha, reason, commentOnSkip, forceLabel } = a;
+  const { prNumber, headSha, reason, commentOnSkip, forceLabel, forceable } = a;
   const existing = await findStickyComment(d.gh, prNumber);
 
   if (!existing) {
     if (!commentOnSkip) return { action: "none", commentId: null };
-    const body = renderSkipNotice({ headSha, reason, forceLabel });
+    const body = renderSkipNotice({ headSha, reason, forceLabel, forceable });
     const comment = await d.gh.createIssueComment(prNumber, body);
     return { action: "created-notice", commentId: comment.id };
   }
 
   const kind = classifySticky(existing.body);
   if (kind === "skip-notice") {
-    const body = renderSkipNotice({ headSha, reason, forceLabel });
+    const body = renderSkipNotice({ headSha, reason, forceLabel, forceable });
     if (body === existing.body) return { action: "unchanged", commentId: existing.id };
     const comment = await d.gh.updateIssueComment(existing.id, body);
     return { action: "updated-notice", commentId: comment.id };
   }
 
-  const body = renderSupersededNotice({ headSha, reason, forceLabel });
+  const body = renderSupersededNotice({ headSha, reason, forceLabel, forceable });
   if (body === existing.body) return { action: "unchanged", commentId: existing.id };
   await d.gh.updateIssueComment(existing.id, body);
   return { action: "superseded", commentId: existing.id };
