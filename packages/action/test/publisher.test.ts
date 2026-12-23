@@ -291,7 +291,6 @@ describe("writeOrphanRef", () => {
     expect(tree[0]).toMatchObject({ path: "changestack.v1.json.gz", mode: "100644", type: "blob" });
     expect(typeof tree[0]?.sha).toBe("string");
 
-    // the tree points at the gzip blob content supplied to writeOrphanRef
     expect(fake.state.blobs.get(tree[0]?.sha ?? "")).toBe("ZGF0YQ==");
   });
 });

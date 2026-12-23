@@ -38,19 +38,16 @@ test("item 4: reply and resolve a review thread with the exact GraphQL requests"
   await expect(page.locator('[data-testid="ocs-user-code"]')).toHaveText("WDJB-MJHT");
   await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 20_000 });
 
-  // navigate the merged findings/threads list until the outdated thread opens in the panel
   const threadPanel = page.locator('[data-testid="ocs-thread"]');
   for (let i = 0; i < 20 && !(await threadPanel.isVisible()); i++) {
     await page.keyboard.press("Shift+J");
   }
   await expect(threadPanel).toBeVisible();
 
-  // reply
   await page.locator('[data-testid="ocs-thread-reply"]').fill("thanks, addressed in the latest push");
   await page.locator('[data-testid="ocs-thread-reply-submit"]').click();
   await expect(page.getByTestId("ocs-thread-comment")).toHaveCount(2);
 
-  // resolve
   await expect(page.locator('[data-testid="ocs-thread-resolve"]')).toHaveText("Resolve");
   await page.locator('[data-testid="ocs-thread-resolve"]').click();
   await expect(page.locator('[data-testid="ocs-thread-resolve"]')).toHaveText("Unresolve");
