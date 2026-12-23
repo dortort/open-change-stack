@@ -68,6 +68,43 @@ describe("action e2e: skip", () => {
     }
   });
 
+  test("a gate skip that fails while posting the notice keeps the measured gate metrics", async () => {
+    const diffText = await readFixture("gateway.diff");
+    const gh = createFakeGitHub({
+      owner: "acme",
+      repo: "gateway",
+      pulls: {
+        42: {
+          headSha: HEAD1,
+          baseSha: BASE,
+          mergeBaseSha: BASE,
+          changedFiles: 7,
+          labels: [],
+          title: "t",
+          body: "b",
+          nodeId: "n",
+          diff: diffText,
+        },
+      },
+      failures: [{ method: "POST", path: /\/issues\/42\/comments$/, status: 403 }],
+    });
+    const server = await gh.listen();
+    try {
+      const result = await runAction({
+        cwd: process.cwd(),
+        apiUrl: server.url,
+        event: { action: "synchronize", number: 42, headSha: HEAD1, baseSha: BASE, headRepoFullName: "acme/gateway" },
+        inputs: apiInputs({ "min-files": "100", "comment-on-skip": "true" }),
+      });
+      expect(result.exitCode).toBe(1);
+      expect(Number(result.outputs["effective-files"])).toBeGreaterThan(0);
+      expect(Number(result.outputs["effective-lines"])).toBeGreaterThan(0);
+      expect(Number(result.outputs["effective-hunks"])).toBeGreaterThan(0);
+    } finally {
+      await server.close();
+    }
+  });
+
   test("a max-files skip notice does not tell the user to add the force label", async () => {
     const diffText = await readFixture("gateway.diff");
     const gh = createFakeGitHub({
