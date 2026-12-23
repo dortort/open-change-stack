@@ -62,11 +62,13 @@ These are set on **every** run that gets far enough to compute them, including f
 
 | Output | Value |
 |---|---|
-| `skipped` | `"true"` when no walkthrough was produced for this run, `"false"` otherwise. |
+| `skipped` | `"true"` when the Action skipped the pull request before analyzing it (the Stage 0 gate, the `max-files` cap, a closed pull request, no diff hunks, or a head that moved mid-run); `"false"` otherwise. |
 | `skip-reason` | A human-readable reason when skipped; `""` when the analysis ran. |
 | `effective-lines` | The effective changed lines the gate measured, as a decimal string. `"0"` when the gate did not run. |
 | `effective-files` | The effective changed files the gate measured. |
 | `effective-hunks` | The effective hunks the gate measured. |
+
+A run that fails after it starts analyzing leaves `skipped` at `"false"`, so `skipped == "false"` does not on its own mean a walkthrough exists. Gate a downstream step on the Action step's own success for that.
 
 "Effective" counts exclude binary files and generated files (lockfiles, minified bundles and paths marked generated in the base branch's `.gitattributes`). See [the Stage 0 gate](/guide/stage-0) for the exact definition.
 
