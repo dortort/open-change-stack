@@ -65,7 +65,7 @@ export function App({ coords, envelope, artifact, initialAuth, onExit }: AppProp
     return (
       <>
         <WorkspaceHeaderShell auth={auth} onSignedIn={load} onExit={onExit} />
-        <ErrorPanel message={outcome.message} signIn={outcome.signIn} auth={auth} onSignedIn={load} />
+        <ErrorPanel message={outcome.message} signIn={outcome.signIn} onSignedIn={load} />
       </>
     );
   }

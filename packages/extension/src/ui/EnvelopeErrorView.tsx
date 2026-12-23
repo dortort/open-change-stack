@@ -42,7 +42,7 @@ export function EnvelopeErrorView({
   return (
     <>
       <WorkspaceHeader auth={auth} onSignedIn={handleSignedIn} onExit={onExit} />
-      <ErrorPanel message={message} signIn auth={auth} onSignedIn={handleSignedIn}>
+      <ErrorPanel message={message} signIn onSignedIn={handleSignedIn}>
         <button
           type="button"
           className="btn"
