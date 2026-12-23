@@ -1,10 +1,65 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DIST_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "index.mjs");
+const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+export const DIST_ENTRY = join(PACKAGE_DIR, "dist", "index.mjs");
+
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walk(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+function newestMtimeMs(paths: string[]): number {
+  let newest = 0;
+  for (const p of paths) {
+    if (!existsSync(p)) continue;
+    const files = statSync(p).isDirectory() ? walk(p) : [p];
+    for (const f of files) newest = Math.max(newest, statSync(f).mtimeMs);
+  }
+  return newest;
+}
+
+function bundleSources(): string[] {
+  const workspaceDir = resolve(PACKAGE_DIR, "..", "..");
+  return [
+    join(PACKAGE_DIR, "src"),
+    join(PACKAGE_DIR, "package.json"),
+    join(PACKAGE_DIR, "rollup.config.mjs"),
+    join(workspaceDir, "packages", "schema", "src"),
+    join(workspaceDir, "packages", "schema", "package.json"),
+    join(workspaceDir, "packages", "analyzer", "src"),
+    join(workspaceDir, "packages", "analyzer", "package.json"),
+    join(workspaceDir, "pnpm-lock.yaml"),
+  ];
+}
+
+export function distFreshness(
+  distEntryMtimeMs: number | null,
+  newestSourceMtimeMs: number,
+): "missing" | "stale" | "fresh" {
+  if (distEntryMtimeMs === null) return "missing";
+  return newestSourceMtimeMs > distEntryMtimeMs ? "stale" : "fresh";
+}
+
+let distChecked = false;
+
+export function ensureFreshDist(): void {
+  if (distChecked) return;
+  distChecked = true;
+  const distMtimeMs = existsSync(DIST_ENTRY) ? statSync(DIST_ENTRY).mtimeMs : null;
+  if (distFreshness(distMtimeMs, newestMtimeMs(bundleSources())) === "fresh") return;
+  execFileSync("pnpm", ["run", "build"], { cwd: PACKAGE_DIR, stdio: "inherit" });
+}
 
 export function resolveExitCode(code: number | null, signal: NodeJS.Signals | null): number {
   if (code !== null) return code;
@@ -66,6 +121,7 @@ function parseOutputs(content: string): Record<string, string> {
 }
 
 export async function runAction(opts: RunOptions): Promise<RunResult> {
+  ensureFreshDist();
   const runDir = await makeTempDir("ocs-run-");
   const eventPath = join(runDir, "event.json");
   const outputPath = join(runDir, "github_output");
