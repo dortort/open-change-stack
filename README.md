@@ -27,7 +27,7 @@ The Action produces an artifact (ordered layers of hunks, findings and a diagram
 
 ## Quick start: the Action
 
-Add `.github/workflows/changestack.yml`:
+No release is cut yet, so a consuming workflow builds the Action from source and references the local path. Add `.github/workflows/changestack.yml`:
 
 ```yaml
 name: Change Stack
@@ -45,14 +45,30 @@ jobs:
         if: github.event.action != 'closed'
         with:
           fetch-depth: 0
-      - uses: dortort/open-change-stack/packages/action@v1
+      - uses: actions/checkout@v7
+        with:
+          repository: dortort/open-change-stack
+          path: ocs
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: ocs/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: ocs/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+        working-directory: ocs
+      - run: pnpm --filter @open-changestack/analyzer build && pnpm --filter @open-changestack/action build
+        working-directory: ocs
+      - uses: ./ocs/packages/action
         with:
           llm-provider: anthropic
           llm-model: claude-sonnet-4-6
           llm-api-key: ${{ secrets.LLM_API_KEY }}
 ```
 
-Store your model key as the `LLM_API_KEY` secret. The full inputs, the fork-safe workflow and the lower-bound gate are in the [documentation](https://dortort.com/open-change-stack/guide/install-action).
+Store your model key as the `LLM_API_KEY` secret. Once a release is tagged this collapses to a single step, `uses: dortort/open-change-stack/packages/action@v1`. The full inputs, the fork-safe workflow and the lower-bound gate are in the [documentation](https://dortort.com/open-change-stack/guide/install-action).
 
 ## Quick start: the extension
 
@@ -71,7 +87,7 @@ Nothing is published yet:
 - The Action is **not** in the GitHub Marketplace.
 - **No release has been cut.**
 
-So both are used from source today. The `@v1` reference above is the form a published release will take; until then, build from source or pin a branch. See [Installing the Action](https://dortort.com/open-change-stack/guide/install-action#using-the-action-from-source) and [Loading the extension](https://dortort.com/open-change-stack/guide/extension#loading-the-extension).
+So both are used from source today. The `@v1` reference is the form a published release will take; until then, the Action is built from source as shown above, because no branch carries the compiled bundle. See [Installing the Action](https://dortort.com/open-change-stack/guide/install-action#using-the-action-from-source) and [Loading the extension](https://dortort.com/open-change-stack/guide/extension#loading-the-extension).
 
 ## Development
 
