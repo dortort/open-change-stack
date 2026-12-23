@@ -200,3 +200,18 @@ test("item 7: review threads are reachable by pointer, including the outdated bu
   await oldEntry.click();
   await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("Thread on src/gone.ts (outdated)");
 });
+
+test("item 2: Esc in the thread reply field does not exit the workspace", async ({ context, serviceWorker }) => {
+  const page = await signInWorkspace(context, serviceWorker, { threads: [outdatedThread("RT_x", "src/x.ts")] });
+
+  await page.locator('[data-testid="ocs-thread-entry-RT_x"]').click();
+  const reply = page.locator('[data-testid="ocs-thread-reply"]');
+  await reply.click();
+  await reply.fill("typing a reply");
+  await expect(reply).toBeFocused();
+
+  await page.keyboard.press("Escape");
+
+  await expect(page.locator("#ocs-root")).toHaveCount(1);
+  await expect(page.locator('[data-testid="ocs-thread"]')).toBeVisible();
+});

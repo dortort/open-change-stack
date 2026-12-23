@@ -15,7 +15,7 @@ function makeHandlers() {
     openComposer: vi.fn<() => void>(),
     openSearch: vi.fn<() => void>(),
     toggleFocus: vi.fn<() => void>(),
-    escape: vi.fn<() => void>(),
+    escape: vi.fn<(fromEditable: boolean) => boolean>(() => true),
   } satisfies ShortcutHandlers;
 }
 
@@ -63,6 +63,7 @@ describe("useShortcuts editable suppression (contract 5.7, AA31)", () => {
     dispatch(input, { key: "j" });
 
     expect(handlers.escape).toHaveBeenCalledTimes(1);
+    expect(handlers.escape).toHaveBeenCalledWith(true);
     expect(handlers.openSearch).not.toHaveBeenCalled();
     expect(handlers.nextHunk).not.toHaveBeenCalled();
   });
@@ -80,6 +81,8 @@ describe("useShortcuts editable suppression (contract 5.7, AA31)", () => {
     dispatch(editable, { key: "k", metaKey: true });
 
     expect(handlers.escape).toHaveBeenCalledTimes(2);
+    expect(handlers.escape).toHaveBeenNthCalledWith(1, true);
+    expect(handlers.escape).toHaveBeenNthCalledWith(2, true);
     expect(handlers.openSearch).not.toHaveBeenCalled();
   });
 
@@ -94,6 +97,7 @@ describe("useShortcuts editable suppression (contract 5.7, AA31)", () => {
     dispatch(div, { key: "j" });
 
     expect(handlers.escape).toHaveBeenCalledTimes(1);
+    expect(handlers.escape).toHaveBeenCalledWith(false);
     expect(handlers.openSearch).toHaveBeenCalledTimes(1);
     expect(handlers.nextHunk).toHaveBeenCalledTimes(1);
   });
