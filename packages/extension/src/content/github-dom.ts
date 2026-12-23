@@ -52,8 +52,7 @@ export function isBotContainer(container: Element): boolean {
   const nested = Array.from(container.querySelectorAll(COMMENT_CONTAINER_SELECTORS.join(","))).filter(
     (c) => c !== container,
   );
-  // identity comes only from GitHub's author metadata: never from inside the comment body
-  // (where a forged link could live) and never from a nested comment container's author
+  // identity comes only from author metadata: never a link in the body or a nested container
   const isAuthorMetadata = (el: Element): boolean =>
     !(body?.contains(el) ?? false) && !nested.some((c) => c.contains(el));
 
