@@ -8,6 +8,7 @@ interface CenterPaneProps {
   containerRef: RefObject<HTMLDivElement | null>;
   layer: DisplayLayer;
   viewed: ReadonlySet<string>;
+  activeHunkId: string | null;
   expandedMoves: ReadonlySet<string>;
   onToggleHunkViewed: (hunkId: string) => void;
   onCommentHunk: (hunkId: string) => void;
@@ -19,6 +20,7 @@ export function CenterPane({
   containerRef,
   layer,
   viewed,
+  activeHunkId,
   expandedMoves,
   onToggleHunkViewed,
   onCommentHunk,
@@ -46,6 +48,7 @@ export function CenterPane({
           key={hunk.hunkId}
           hunk={hunk}
           viewed={viewed.has(hunk.hunkId)}
+          active={activeHunkId === hunk.hunkId}
           moves={layer.moves.filter((m) => m.covered_hunk_ids.includes(hunk.hunkId))}
           onToggleViewed={() => onToggleHunkViewed(hunk.hunkId)}
           onComment={() => onCommentHunk(hunk.hunkId)}
