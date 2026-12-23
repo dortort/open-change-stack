@@ -12,7 +12,7 @@ Check the `skipped` and `skip-reason` outputs, and the step summary. The usual c
 - The change is only lockfiles or generated files and a threshold is set, so it was filtered out of the effective counts.
 - The pull request changes more files than `max-files` (default 250), which skips it with no analysis.
 
-Apply the force label (default `changestack:force`) to run anyway, or lower the thresholds.
+The force label (default `changestack:force`) overrides the lower-bound gate, so apply it to analyze a change that is below a threshold, or lower the thresholds. It does **not** override the `max-files` skip: that check runs before the gate, so a pull request above `max-files` is skipped whether or not the label is present. For that case, raise `max-files` or split the pull request.
 
 ### No comment appears, but the job succeeded
 
