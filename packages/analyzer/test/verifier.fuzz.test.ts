@@ -73,13 +73,13 @@ const SAFE_MERMAIDS: Array<{ type: Diagram["type"]; mermaid: string }> = [
   { type: "flowchart", mermaid: 'flowchart TD\n  A["first<br>second"] --> B' },
 ];
 const DISALLOWED_STEREOTYPE_TAGS = ["script", "style", "iframe", "svg", "img", "object", "a", "link", "base"];
-const UNSAFE_NARROWING = [
-  "flowchart TD\n  A[<img src=x onerror=alert(1)>] --> B",
-  "stateDiagram-v2\n  state s <<img src=x>>",
-  "flowchart TD\n  A --> B\n  </div>",
+const UNSAFE_NARROWING: Array<{ type: Diagram["type"]; mermaid: string }> = [
+  { type: "flowchart", mermaid: "flowchart TD\n  A[<img src=x onerror=alert(1)>] --> B" },
+  { type: "state", mermaid: "stateDiagram-v2\n  state s <<img src=x>>" },
+  { type: "flowchart", mermaid: "flowchart TD\n  A --> B\n  </div>" },
   ...DISALLOWED_STEREOTYPE_TAGS.flatMap((tag) => [
-    `flowchart TD\n  A["<<${tag}>>"] --> B`,
-    `stateDiagram-v2\n  state s <<${tag}>>\n  [*] --> s`,
+    { type: "flowchart" as const, mermaid: `flowchart TD\n  A["<<${tag}>>"] --> B` },
+    { type: "state" as const, mermaid: `stateDiagram-v2\n  state s <<${tag}>>\n  [*] --> s` },
   ]),
 ];
 const FILES = ["src/limiter/policy.ts", "src/limiter/store.ts", "src/middleware/auth.ts", "nonexistent.ts"];
@@ -233,7 +233,7 @@ describe("T3: Stage D fuzzing", () => {
   });
 
   test("the narrowed HTML check still fails closed on injection", async () => {
-    for (const mer of UNSAFE_NARROWING) {
+    for (const { type, mermaid: mer } of UNSAFE_NARROWING) {
       const llm = randomLlm(mulberry32(1));
       llm.layers = [
         {
@@ -243,14 +243,14 @@ describe("T3: Stage D fuzzing", () => {
           title: "T",
           rationale: "r",
           risk: "low",
-          diagram: { type: "flowchart", title: "D", mermaid: mer, node_links: [] },
+          diagram: { type, title: "D", mermaid: mer, node_links: [] },
           hunks: [{ hunk_id: "h_5d294a9d3784", note: null, focus_lines: null }],
         },
       ];
       llm.cohorts = [{ id: "c1", order: 1, title: "C", intent: "i" }];
       const { artifact } = await verify(llm);
       const layer = artifact.layers.find((l) => l.id === "L1");
-      expect(layer?.diagram, `should be nulled: ${mer}`).toBeNull();
+      expect(layer?.diagram, `should be nulled (${type}): ${mer}`).toBeNull();
     }
   });
 
