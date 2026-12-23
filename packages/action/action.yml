@@ -62,7 +62,7 @@ inputs:
     default: "false"
 outputs:
   skipped:
-    description: "true when no walkthrough was produced for this run."
+    description: "true when the run ended without analysing the pull request (gate skip, closed pull request, head moved); false after an analysis or a failed run."
   skip-reason:
     description: "Human-readable reason when skipped; empty when the analysis ran."
   effective-lines:
