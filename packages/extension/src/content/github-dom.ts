@@ -48,8 +48,18 @@ function hrefPath(el: Element): string | null {
 }
 
 export function isBotContainer(container: Element): boolean {
+  const body = commentBody(container);
+  const nested = Array.from(container.querySelectorAll(COMMENT_CONTAINER_SELECTORS.join(","))).filter(
+    (c) => c !== container,
+  );
+  // identity comes only from GitHub's author metadata: never from inside the comment body
+  // (where a forged link could live) and never from a nested comment container's author
+  const isAuthorMetadata = (el: Element): boolean =>
+    !(body?.contains(el) ?? false) && !nested.some((c) => c.contains(el));
+
   for (const selector of AUTHOR_SELECTORS) {
     for (const author of container.querySelectorAll(selector)) {
+      if (!isAuthorMetadata(author)) continue;
       const text = (author.textContent ?? "").trim();
       if (BOT_LOGINS.includes(text)) return true;
       const path = hrefPath(author);

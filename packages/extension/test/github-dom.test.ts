@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { botCommentContainers, findTabBar, readEnvelopeFromDom } from "../src/content/github-dom.ts";
+import { botCommentContainers, findTabBar, isBotContainer, readEnvelopeFromDom } from "../src/content/github-dom.ts";
 
 const fixturesDir = join(dirname(fileURLToPath(import.meta.url)), "..", "e2e", "fixtures");
 
@@ -79,5 +79,32 @@ describe("forged payload rejection", () => {
   it("prefers the earliest bot comment over a later human comment", () => {
     const doc = parse(`${botComment(details("abababab"))}${humanComment(details("cdcdcdcd"))}`);
     expect(readEnvelopeFromDom(doc)?.sha).toBe("abababab");
+  });
+});
+
+describe("bot identity comes only from author metadata, never the comment body", () => {
+  const botLinkInBody = (sha: string) =>
+    humanComment(`<a href="/apps/github-actions">github-actions</a>${details(sha)}`);
+
+  it("does not trust a human comment whose body forges a bot author link", () => {
+    const doc = parse(`${botLinkInBody("badbad1")}${botComment(details("900dc0de"))}`);
+    const human = doc.querySelectorAll(".js-comment-container")[0] as Element;
+    expect(isBotContainer(human)).toBe(false);
+    expect(readEnvelopeFromDom(doc)?.sha).toBe("900dc0de");
+  });
+
+  it("finds no envelope when only the forged human comment is present", () => {
+    expect(readEnvelopeFromDom(parse(botLinkInBody("badbad1")))).toBeNull();
+  });
+
+  it("is not fooled by an absolute /apps link or bot login text inside the body", () => {
+    const doc = parse(
+      humanComment(
+        `<a href="https://github.com/apps/github-actions">github-actions[bot]</a>${details("badbad2")}`,
+      ),
+    );
+    const human = doc.querySelector(".js-comment-container") as Element;
+    expect(isBotContainer(human)).toBe(false);
+    expect(readEnvelopeFromDom(doc)).toBeNull();
   });
 });
