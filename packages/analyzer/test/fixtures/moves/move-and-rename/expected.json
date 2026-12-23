@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "transform relocated to pipeline.ts with entry->row renamed inside" }
+{ "expectMove": true, "fromFile": "after/transform.ts", "toFile": "after/pipeline.ts", "note": "transform relocated to pipeline.ts with entry->row renamed inside" }

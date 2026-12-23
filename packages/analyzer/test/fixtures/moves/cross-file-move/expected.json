@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "validateSession moved from auth.ts to middleware.ts across the diff" }
+{ "expectMove": true, "fromFile": "after/auth.ts", "toFile": "after/middleware.ts", "note": "validateSession moved from auth.ts to middleware.ts across the diff" }
