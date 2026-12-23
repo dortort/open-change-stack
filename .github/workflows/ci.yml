@@ -66,6 +66,9 @@ jobs:
               - *root
               - 'docs/**'
               - 'packages/schema/src/**'
+              - 'README.md'
+              - 'packages/action/src/**'
+              - 'packages/extension/src/**'
 
   lint:
     needs: changes
