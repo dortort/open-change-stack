@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { extractRelativeImports } from "../src/ast/imports.ts";
+import { extractRelativeImports, resolveImport } from "../src/ast/imports.ts";
 import type { GrammarId } from "../src/ast/languages.ts";
 import { grammarForPath } from "../src/ast/languages.ts";
 import { extractTopLevelSymbols } from "../src/ast/symbols.ts";
@@ -77,6 +77,17 @@ describe("tree-sitter runtime", () => {
 
     const go = await parseRoot("go", 'package main\nimport "fmt"\n');
     expect(extractRelativeImports("go", go)).toEqual([]);
+  });
+});
+
+describe("resolveImport", () => {
+  test("Ruby require_relative resolves to a changed .rb file (AA50)", () => {
+    expect(resolveImport("lib/a.rb", "./b", new Set(["lib/b.rb"]))).toBe("lib/b.rb");
+  });
+
+  test("TS and Python suffixes still resolve", () => {
+    expect(resolveImport("src/a.ts", "./b", new Set(["src/b.ts"]))).toBe("src/b.ts");
+    expect(resolveImport("pkg/a.py", "./b", new Set(["pkg/b.py"]))).toBe("pkg/b.py");
   });
 });
 
