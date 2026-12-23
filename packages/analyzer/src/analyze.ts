@@ -5,7 +5,7 @@ import { detectMoves, moveCandidates } from "./ast/move-detector.ts";
 import { kahnReadingOrder } from "./ast/reading-order.ts";
 import { extractTopLevelSymbols, modifiedSymbols, type SymbolSpan } from "./ast/symbols.ts";
 import { leafTokens } from "./ast/tokens.ts";
-import { createTreeSitterRuntime, type SyntaxTreeHandle } from "./ast/tree-sitter.ts";
+import { createTreeSitterRuntime, type SyntaxTreeHandle, type TreeSitterRuntime } from "./ast/tree-sitter.ts";
 import { MAX_CALLER_SYMBOLS, MAX_UPSTREAM_CALLERS } from "./constants.ts";
 import { buildPrompt, buildPromptHunk, type PromptContext, type PromptHunk } from "./llm/prompt.ts";
 import { createProvider, LlmTransportError } from "./llm/providers.ts";
@@ -44,11 +44,19 @@ export async function analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
     return { artifact, report, mode: "none", llmCalls: 0, estimatedTokens: 0 };
   }
 
-  const runtime = await createTreeSitterRuntime(grammarsDir);
+  let runtime: TreeSitterRuntime | null = null;
+  try {
+    runtime = await createTreeSitterRuntime(grammarsDir);
+  } catch (err) {
+    logger?.warn(
+      `Stage B tree-sitter runtime unavailable: ${err instanceof Error ? err.message : String(err)}; continuing without AST analysis`,
+    );
+  }
   const handles: SyntaxTreeHandle[] = [];
   const rootCache = new Map<string, SyntaxTreeHandle | null>();
 
   const getRoot = async (path: string, side: "base" | "head", grammar: GrammarId): Promise<SyntaxTreeHandle | null> => {
+    if (runtime === null) return null;
     const key = `${side}:${path}`;
     if (rootCache.has(key)) return rootCache.get(key) ?? null;
     let handle: SyntaxTreeHandle | null = null;
@@ -72,26 +80,6 @@ export async function analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
     const changedPaths = new Set<string>();
     for (const file of analyzableFiles) changedPaths.add(file.path);
 
-    const edges: Array<[string, string]> = [];
-    for (const file of analyzableFiles) {
-      const grammar = grammarForPath(file.path);
-      if (grammar === null) continue;
-      const basePath = file.oldPath ?? file.path;
-      const baseHandle = await getRoot(basePath, "base", grammar);
-      const headHandle = await getRoot(file.path, "head", grammar);
-      if (baseHandle !== null) baseSymbols.set(basePath, extractTopLevelSymbols(grammar, baseHandle.root));
-      if (headHandle !== null) headSymbols.set(file.path, extractTopLevelSymbols(grammar, headHandle.root));
-      const importRoot = headHandle ?? baseHandle;
-      if (importRoot !== null) {
-        for (const spec of extractRelativeImports(grammar, importRoot.root)) {
-          const resolved = resolveImport(file.path, spec, changedPaths);
-          if (resolved !== null) edges.push([file.path, resolved]);
-        }
-      }
-    }
-
-    const readingOrder = kahnReadingOrder([...changedPaths], edges);
-
     const tokensFor = async (c: {
       side: "del" | "add";
       path: string;
@@ -107,8 +95,37 @@ export async function analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
       return leafTokens(grammar, handle.root, c.startLine, c.endLine);
     };
 
-    const candidates = await moveCandidates(analyzableFiles, tokensFor);
-    const moves: SemanticMove[] = detectMoves(candidates);
+    let readingOrder = kahnReadingOrder([...changedPaths], []);
+    let moves: SemanticMove[] = [];
+    try {
+      const edges: Array<[string, string]> = [];
+      for (const file of analyzableFiles) {
+        const grammar = grammarForPath(file.path);
+        if (grammar === null) continue;
+        const basePath = file.oldPath ?? file.path;
+        const baseHandle = await getRoot(basePath, "base", grammar);
+        const headHandle = await getRoot(file.path, "head", grammar);
+        if (baseHandle !== null) baseSymbols.set(basePath, extractTopLevelSymbols(grammar, baseHandle.root));
+        if (headHandle !== null) headSymbols.set(file.path, extractTopLevelSymbols(grammar, headHandle.root));
+        const importRoot = headHandle ?? baseHandle;
+        if (importRoot !== null) {
+          for (const spec of extractRelativeImports(grammar, importRoot.root)) {
+            const resolved = resolveImport(file.path, spec, changedPaths);
+            if (resolved !== null) edges.push([file.path, resolved]);
+          }
+        }
+      }
+      readingOrder = kahnReadingOrder([...changedPaths], edges);
+      moves = detectMoves(await moveCandidates(analyzableFiles, tokensFor));
+    } catch (err) {
+      logger?.warn(
+        `Stage B analysis failed: ${err instanceof Error ? err.message : String(err)}; continuing without symbols or moves`,
+      );
+      baseSymbols.clear();
+      headSymbols.clear();
+      moves = [];
+      readingOrder = kahnReadingOrder([...changedPaths], []);
+    }
 
     const exportedNames = new Set<string>();
     const promptHunks: PromptHunk[] = [];
@@ -132,10 +149,15 @@ export async function analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
     }
 
     let upstreamCallers: string[] = [];
-    if (callers !== null) {
+    if (callers !== null && exportedNames.size > 0) {
       const names = [...exportedNames].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).slice(0, MAX_CALLER_SYMBOLS);
-      if (names.length > 0) {
+      try {
         upstreamCallers = (await callers.find(names, [...changedPaths])).slice(0, MAX_UPSTREAM_CALLERS);
+      } catch (err) {
+        logger?.warn(
+          `Stage B upstream caller lookup failed: ${err instanceof Error ? err.message : String(err)}; continuing with no callers`,
+        );
+        upstreamCallers = [];
       }
     }
 
@@ -180,6 +202,6 @@ export async function analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
         // tree already freed
       }
     }
-    runtime.dispose();
+    runtime?.dispose();
   }
 }
