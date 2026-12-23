@@ -44,6 +44,22 @@ export interface DisplayModel {
   layers: DisplayLayer[];
 }
 
+export interface AskSelection {
+  side: "LEFT" | "RIGHT";
+  startLine: number;
+  endLine: number;
+}
+
+export function askAiSelection(hunk: Pick<ParsedHunk, "additions" | "coords">): AskSelection {
+  const c = hunk.coords;
+  if (hunk.additions === 0) {
+    const startLine = c.oldStart;
+    return { side: "LEFT", startLine, endLine: startLine + Math.max(c.oldLines, 1) - 1 };
+  }
+  const startLine = c.newStart;
+  return { side: "RIGHT", startLine, endLine: startLine + Math.max(c.newLines, 1) - 1 };
+}
+
 export function buildModel(data: WorkspaceData): DisplayModel {
   const { artifact, hydration } = data;
   const findingsByLayer = new Map<string, Finding[]>();

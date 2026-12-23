@@ -14,7 +14,7 @@ import { type ComposerTarget, DraftComposer } from "./DraftComposer.tsx";
 import { ErrorPanel } from "./ErrorPanel.tsx";
 import { FindingsPanel } from "./FindingsPanel.tsx";
 import { LayerRail } from "./LayerRail.tsx";
-import { buildModel, type DisplayLayer } from "./model.ts";
+import { askAiSelection, buildModel, type DisplayLayer } from "./model.ts";
 import { OverviewView } from "./OverviewView.tsx";
 import { SearchPalette } from "./SearchPalette.tsx";
 import { StaleBanner } from "./StaleBanner.tsx";
@@ -287,20 +287,19 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     if (!activeLayer || !activeHunkId) return;
     const dh = activeLayer.hunks.find((h) => h.hunkId === activeHunkId);
     if (!dh?.hunk) return;
-    const target = composerTargetForHunk(activeLayer, activeHunkId);
-    if (!target) return;
+    const sel = askAiSelection(dh.hunk);
     setAskTarget({
       layer: { title: activeLayer.title, rationale: activeLayer.rationale },
       selection: {
         path: dh.file,
-        side: target.side,
-        startLine: dh.hunk.coords.newStart,
-        endLine: dh.hunk.coords.newStart + dh.hunk.coords.newLines - 1,
+        side: sel.side,
+        startLine: sel.startLine,
+        endLine: sel.endLine,
         code: dh.hunk.lines.map((l) => l.content).join("\n"),
       },
     });
     setOverlay("askai");
-  }, [activeLayer, activeHunkId, composerTargetForHunk]);
+  }, [activeLayer, activeHunkId]);
 
   const moveHunk = useCallback(
     (delta: number): void => {
