@@ -6,6 +6,10 @@ This page shows the three workflow files a consuming repository uses and explain
 The example files live at `docs/examples/workflows/` in this repository, and the blocks below are imported straight from them. Copy them from there rather than retyping.
 :::
 
+::: warning No release has been cut yet
+The `dortort/open-change-stack/packages/action@v1` reference in these workflows is the form a published release will take; it does not resolve yet. No branch or commit carries the compiled action bundle (`dist/` is git-ignored), so until a release exists you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](/guide/install-action#using-the-action-from-source).
+:::
+
 ## Same-repository pull requests
 
 `changestack.yml` runs on every pull request opened from a branch of the repository itself.
