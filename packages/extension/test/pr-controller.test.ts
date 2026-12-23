@@ -168,6 +168,46 @@ describe("PrController re-discovers authoritatively when the DOM belongs to the 
   });
 });
 
+describe("PrController does not mount after the user leaves the workspace hash", () => {
+  it("open(): aborts the mount when the hash is cleared while auth.status is in flight", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
+    const d = deferred<ReturnType<typeof rpc> extends Promise<infer R> ? R : never>();
+    vi.mocked(rpc).mockReturnValue(d.promise as ReturnType<typeof rpc>);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    void controller.start();
+    await flush();
+    expect(rpc).toHaveBeenCalledWith({ type: "auth.status" });
+
+    window.location.hash = "";
+    d.resolve({ ok: true, data: { signedIn: false, login: null, scopes: [], kind: null } } as never);
+    await flush();
+
+    expect(createHost).not.toHaveBeenCalled();
+  });
+
+  it("openError(): aborts the error mount when the hash is cleared while auth.status is in flight", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "unavailable" });
+    const d = deferred<ReturnType<typeof rpc> extends Promise<infer R> ? R : never>();
+    vi.mocked(rpc).mockReturnValue(d.promise as ReturnType<typeof rpc>);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    void controller.start();
+    await flush();
+    expect(injectTab).toHaveBeenCalledWith("sha_a");
+
+    window.location.hash = "";
+    d.resolve({ ok: true, data: { signedIn: false, login: null, scopes: [], kind: null } } as never);
+    await flush();
+
+    expect(createHost).not.toHaveBeenCalled();
+  });
+});
+
 describe("PrController surfaces an unfetchable git-ref payload", () => {
   it("injects the tab and mounts the error view when the blob is unavailable", async () => {
     window.location.hash = "#changestack/overview";
