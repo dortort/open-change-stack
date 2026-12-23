@@ -61,6 +61,10 @@ The pull request head moved since the analysis was produced, so the analysis des
 
 As a fallback, paste a personal access token instead.
 
+### Ask AI says "Configure a provider and key in the extension popup to use Ask AI."
+
+No provider is stored yet, so the workspace panel has nothing to use. You land here if you clicked **Enable** but not **Save provider**: granting the permission does not store the provider, model or key. Open the popup, choose the provider, enter the model and key, click **Save provider**, then click **Enable**. See [Ask AI](/guide/ask-ai#enabling-a-provider).
+
 ### Ask AI returns "Enable this provider in the extension popup first."
 
 You have not granted the host permission for the provider. Open the popup and click **Enable** for the provider; the permission is requested from that click. See [Ask AI](/guide/ask-ai#enabling-a-provider).

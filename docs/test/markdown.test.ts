@@ -240,6 +240,11 @@ describe("quoted UI and error strings match the source", () => {
 
   const cases: Array<{ page: string; quote: string }> = [
     { page: join("guide", "ask-ai.md"), quote: "Enable this provider in the extension popup first." },
+    { page: join("guide", "ask-ai.md"), quote: "Save provider" },
+    {
+      page: join("guide", "troubleshooting.md"),
+      quote: "Configure a provider and key in the extension popup to use Ask AI.",
+    },
     { page: join("guide", "troubleshooting.md"), quote: "This diff cannot be mapped safely" },
     {
       page: join("guide", "troubleshooting.md"),
