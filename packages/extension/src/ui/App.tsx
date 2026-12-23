@@ -69,16 +69,7 @@ function WorkspaceHeaderShell(props: {
   onSignedIn: () => void;
   onExit: () => void;
 }): React.JSX.Element {
-  return (
-    <WorkspaceHeader
-      auth={props.auth}
-      focusMode={false}
-      onSignedIn={props.onSignedIn}
-      onToggleFocus={() => undefined}
-      onOpenSearch={() => undefined}
-      onExit={props.onExit}
-    />
-  );
+  return <WorkspaceHeader auth={props.auth} onSignedIn={props.onSignedIn} onExit={props.onExit} />;
 }
 
 interface WorkspaceProps {
