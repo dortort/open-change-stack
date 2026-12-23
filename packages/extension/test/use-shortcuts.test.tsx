@@ -50,8 +50,8 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-describe("useShortcuts editable suppression (contract 5.7)", () => {
-  it("suppresses every shortcut, including Esc and Cmd/Ctrl+K, inside a text field", () => {
+describe("useShortcuts editable suppression (contract 5.7, AA31)", () => {
+  it("still closes overlays on Esc inside a text field but suppresses other shortcuts", () => {
     const handlers = makeHandlers();
     mount(handlers);
     const input = document.createElement("input");
@@ -62,12 +62,12 @@ describe("useShortcuts editable suppression (contract 5.7)", () => {
     dispatch(input, { key: "k", ctrlKey: true });
     dispatch(input, { key: "j" });
 
-    expect(handlers.escape).not.toHaveBeenCalled();
+    expect(handlers.escape).toHaveBeenCalledTimes(1);
     expect(handlers.openSearch).not.toHaveBeenCalled();
     expect(handlers.nextHunk).not.toHaveBeenCalled();
   });
 
-  it("suppresses shortcuts inside a textarea and a contenteditable element", () => {
+  it("closes overlays on Esc from a textarea and a contenteditable element", () => {
     const handlers = makeHandlers();
     mount(handlers);
     const textarea = document.createElement("textarea");
@@ -79,7 +79,7 @@ describe("useShortcuts editable suppression (contract 5.7)", () => {
     dispatch(editable, { key: "Escape" });
     dispatch(editable, { key: "k", metaKey: true });
 
-    expect(handlers.escape).not.toHaveBeenCalled();
+    expect(handlers.escape).toHaveBeenCalledTimes(2);
     expect(handlers.openSearch).not.toHaveBeenCalled();
   });
 

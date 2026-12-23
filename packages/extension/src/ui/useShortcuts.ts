@@ -24,20 +24,22 @@ export function useShortcuts(handlers: ShortcutHandlers, enabled: boolean): void
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (isEditable(event.composedPath()[0])) return;
-
       const handle = (fn: () => void): void => {
         event.preventDefault();
         event.stopPropagation();
         fn();
       };
 
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        handle(handlers.openSearch);
-        return;
-      }
+      // Esc closes the topmost overlay even from the text field an overlay autofocuses (AA31)
       if (event.key === "Escape") {
         handle(handlers.escape);
+        return;
+      }
+
+      if (isEditable(event.composedPath()[0])) return;
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        handle(handlers.openSearch);
         return;
       }
 
