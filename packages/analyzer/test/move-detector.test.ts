@@ -1,6 +1,8 @@
 import { type ParsedDiffFile, parseUnifiedDiff } from "@open-changestack/schema";
 import { describe, expect, test } from "vitest";
 import { detectMoves, jaccard3, lcsLength, type MoveCandidate, moveCandidates } from "../src/ast/move-detector.ts";
+import { leafTokens } from "../src/ast/tokens.ts";
+import { parseRoot } from "./helpers.ts";
 
 function cand(side: "del" | "add", path: string, startLine: number, hunkId: string, tokens: string[]): MoveCandidate {
   return {
@@ -114,5 +116,28 @@ rename to src/new.ts
     expect(moves).toHaveLength(1);
     expect(moves[0]?.from.file).toBe("src/old.ts");
     expect(moves[0]?.to.file).toBe("src/new.ts");
+  });
+});
+
+describe("moves count interpolated-expression edits", () => {
+  const BLOCK_A = `function render(user, items, total) {
+  const header = \`Welcome \${user.name} to the store\`;
+  const summary = \`You have \${items.length} items worth \${total}\`;
+  const footer = \`Thank you \${user.name} for shopping again\`;
+  return header + summary + footer;
+}`;
+  const BLOCK_B = BLOCK_A.replace("items.length", "items.size");
+
+  test("two blocks differing only inside interpolations are not a zero-edit move", async () => {
+    const delTokens = leafTokens("typescript", await parseRoot("typescript", BLOCK_A), 1, 20);
+    const addTokens = leafTokens("typescript", await parseRoot("typescript", BLOCK_B), 1, 20);
+    expect(delTokens.length).toBeGreaterThanOrEqual(40);
+    expect(delTokens).not.toEqual(addTokens);
+    const moves = detectMoves([
+      cand("del", "a.ts", 1, "h_000000000001", delTokens),
+      cand("add", "b.ts", 1, "h_000000000002", addTokens),
+    ]);
+    expect(moves).toHaveLength(1);
+    expect(moves[0]?.token_edits).toBeGreaterThan(0);
   });
 });
