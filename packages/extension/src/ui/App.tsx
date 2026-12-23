@@ -111,6 +111,10 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
   const [postedReplies, setPostedReplies] = useState<Record<string, ThreadComment[]>>({});
 
   const centerRef = useRef<HTMLDivElement>(null);
+  const draftsRef = useRef<Draft[]>(data.initialDrafts);
+  useEffect(() => {
+    draftsRef.current = drafts;
+  }, [drafts]);
 
   const route = useMemo(() => parseRoute(hash), [hash]);
   const activeLayer: DisplayLayer | null = useMemo(() => {
@@ -510,6 +514,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
 
   const submit = useCallback(async (): Promise<void> => {
     if (!data.pullRequestId || drafts.length === 0) return;
+    const submitted = drafts;
     setSubmitting(true);
     setSubmitError(null);
     const res = await rpc({
@@ -518,14 +523,17 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       commitOID: sha,
       event,
       body: "",
-      threads: drafts.map(draftToThread),
+      threads: submitted.map(draftToThread),
     });
     setSubmitting(false);
     if (res.ok) {
-      const count = drafts.length;
-      await clearDrafts(draftsKey(data.coords, sha));
-      setDrafts([]);
-      setSubmitResult(`Submitted ${count} thread(s)`);
+      const submittedIds = new Set(submitted.map((d) => d.id));
+      const remaining = draftsRef.current.filter((d) => !submittedIds.has(d.id));
+      setDrafts(remaining);
+      const key = draftsKey(data.coords, sha);
+      if (remaining.length === 0) await clearDrafts(key);
+      else await writeDrafts(key, remaining);
+      setSubmitResult(`Submitted ${submitted.length} thread(s)`);
     } else {
       setSubmitError(res.error.message);
     }
