@@ -55,13 +55,13 @@ The pull request head moved since the analysis was produced, so the analysis des
 
 ### Sign-in with Device Flow fails
 
-- **"no client id".** The build has no embedded OAuth App client id. Register one and paste its client id in the popup. See [Authentication](/guide/authentication#register-an-oauth-app).
-- **"device flow disabled".** The OAuth App does not have Device Flow enabled. Turn it on in the app's settings.
-- **"expired token".** The code expired before you entered it. Start again.
+- **"No OAuth client id is configured. Set one in the extension popup or use a token."** The build has no embedded OAuth App client id. Register one and paste its client id in the popup. See [Authentication](/guide/authentication#register-an-oauth-app).
+- **"Device Flow is not enabled on this OAuth App."** The OAuth App does not have Device Flow enabled. Turn it on in the app's settings.
+- **"The device code expired before you authorized it. Start again."** You did not enter the code in time. Request a new code and authorize it before it expires.
 
 As a fallback, paste a personal access token instead.
 
-### Ask AI returns "permission missing"
+### Ask AI returns "Enable this provider in the extension popup first."
 
 You have not granted the host permission for the provider. Open the popup and click **Enable** for the provider; the permission is requested from that click. See [Ask AI](/guide/ask-ai#enabling-a-provider).
 
