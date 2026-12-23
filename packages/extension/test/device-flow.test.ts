@@ -114,8 +114,11 @@ describe("DeviceFlowController", () => {
       tokens: [{ error: "authorization_pending" }],
     });
     await controller.start("public_repo", "client-123");
+    const before = controller.getState();
+    expect(before.status).toBe("awaiting_user");
     await controller.open();
     expect(opened).toEqual(["https://github.com/login/device"]);
+    expect(controller.getState()).toEqual(before);
   });
 
   it("takes the larger of interval+5 and the response interval on slow_down", async () => {
@@ -228,6 +231,57 @@ describe("DeviceFlowController", () => {
     gates[1]?.();
     await flush();
     expect(tokenPolls).toBe(1);
+  });
+
+  it("resumes polling from the persisted session after a service worker restart", async () => {
+    const now = 1_000_000;
+    const session: DeviceFlowSession = {
+      state: {
+        status: "awaiting_user",
+        userCode: "ABCD-1234",
+        verificationUri: "https://github.com/login/device",
+        expiresAt: now + 900_000,
+        intervalSec: 5,
+      },
+      deviceCode: "dc",
+      clientId: "client-123",
+      scope: "repo",
+      expiresAt: now + 900_000,
+      interval: 5,
+    };
+    const { controller, signedIn, requests } = makeController(
+      { tokens: [{ access_token: "tok" }], user: { login: "octocat" } },
+      now,
+    );
+    controller.resume(session);
+    expect(controller.getState().status).toBe("awaiting_user");
+    await settle(controller);
+    expect(controller.getState()).toEqual({ status: "signed_in", login: "octocat" });
+    expect(signedIn[0]).toMatchObject({ access_token: "tok", login: "octocat" });
+    const tokenReq = requests.find((r) => r.url.includes("/login/oauth/access_token"));
+    expect(tokenReq?.body.device_code).toBe("dc");
+  });
+
+  it("does not resume polling when the persisted session has no device code", async () => {
+    const now = 1_000_000;
+    const { controller, requests } = makeController({ tokens: [{ access_token: "tok" }] }, now);
+    controller.resume({
+      state: {
+        status: "awaiting_user",
+        userCode: "ABCD-1234",
+        verificationUri: "https://github.com/login/device",
+        expiresAt: now + 900_000,
+        intervalSec: 5,
+      },
+      deviceCode: null,
+      clientId: "client-123",
+      scope: "repo",
+      expiresAt: now + 900_000,
+      interval: 5,
+    });
+    await settle(controller);
+    expect(controller.getState().status).toBe("awaiting_user");
+    expect(requests.some((r) => r.url.includes("/login/oauth/access_token"))).toBe(false);
   });
 
   it("expires when the device code lifetime elapses", async () => {
