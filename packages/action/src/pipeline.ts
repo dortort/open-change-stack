@@ -71,15 +71,21 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     parity: Parity | null,
   ): Promise<PipelineResult> => {
     const forceable = decision !== null && !decision.shouldRun && inputs.gate.forceLabel !== "";
-    await publishSkip(publisherDeps, {
-      prNumber: event.prNumber,
-      headSha: pr.headSha,
-      reason,
-      commentOnSkip: inputs.commentOnSkip,
-      forceLabel: inputs.gate.forceLabel,
-      forceable,
-    });
-    await writeStepSummary({ decision, skipReason: reason, outcome: null, report: null, mode: "skip", parity });
+    try {
+      await publishSkip(publisherDeps, {
+        prNumber: event.prNumber,
+        headSha: pr.headSha,
+        reason,
+        commentOnSkip: inputs.commentOnSkip,
+        forceLabel: inputs.gate.forceLabel,
+        forceable,
+      });
+      await writeStepSummary({ decision, skipReason: reason, outcome: null, report: null, mode: "skip", parity });
+    } catch (err) {
+      throw new PipelineError(err instanceof Error ? err.message : String(err), decision?.metrics ?? null, {
+        cause: err,
+      });
+    }
     return { skipped: true, skipReason: reason, metrics: decision?.metrics ?? null, outcome: null };
   };
 
