@@ -6,8 +6,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const WORKSPACE_DIR = resolve(PACKAGE_DIR, "..", "..");
 
 export const DIST_ENTRY = join(PACKAGE_DIR, "dist", "index.mjs");
+const DIST_GRAMMARS_ENTRY = join(PACKAGE_DIR, "dist", "grammars", "web-tree-sitter.wasm");
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -30,16 +32,15 @@ function newestMtimeMs(paths: string[]): number {
 }
 
 function bundleSources(): string[] {
-  const workspaceDir = resolve(PACKAGE_DIR, "..", "..");
   return [
     join(PACKAGE_DIR, "src"),
     join(PACKAGE_DIR, "package.json"),
     join(PACKAGE_DIR, "rollup.config.mjs"),
-    join(workspaceDir, "packages", "schema", "src"),
-    join(workspaceDir, "packages", "schema", "package.json"),
-    join(workspaceDir, "packages", "analyzer", "src"),
-    join(workspaceDir, "packages", "analyzer", "package.json"),
-    join(workspaceDir, "pnpm-lock.yaml"),
+    join(WORKSPACE_DIR, "packages", "schema", "src"),
+    join(WORKSPACE_DIR, "packages", "schema", "package.json"),
+    join(WORKSPACE_DIR, "packages", "analyzer", "src"),
+    join(WORKSPACE_DIR, "packages", "analyzer", "package.json"),
+    join(WORKSPACE_DIR, "pnpm-lock.yaml"),
   ];
 }
 
@@ -51,14 +52,22 @@ export function distFreshness(
   return newestSourceMtimeMs > distEntryMtimeMs ? "stale" : "fresh";
 }
 
+export function rebuildActionDist(opts: { workspaceDir?: string } = {}): void {
+  execFileSync("pnpm", ["--filter", "@open-changestack/action...", "run", "build"], {
+    cwd: opts.workspaceDir ?? WORKSPACE_DIR,
+    stdio: "inherit",
+  });
+}
+
 let distChecked = false;
 
 export function ensureFreshDist(): void {
   if (distChecked) return;
   distChecked = true;
-  const distMtimeMs = existsSync(DIST_ENTRY) ? statSync(DIST_ENTRY).mtimeMs : null;
+  const distPresent = existsSync(DIST_ENTRY) && existsSync(DIST_GRAMMARS_ENTRY);
+  const distMtimeMs = distPresent ? statSync(DIST_ENTRY).mtimeMs : null;
   if (distFreshness(distMtimeMs, newestMtimeMs(bundleSources())) === "fresh") return;
-  execFileSync("pnpm", ["run", "build"], { cwd: PACKAGE_DIR, stdio: "inherit" });
+  rebuildActionDist();
 }
 
 export function resolveExitCode(code: number | null, signal: NodeJS.Signals | null): number {
