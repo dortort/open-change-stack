@@ -129,17 +129,19 @@ export function Popup(): React.JSX.Element {
                 <option value="public_repo">public_repo (public only)</option>
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+            <label htmlFor="ocs-popup-clientid" className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               OAuth client id (optional override)
               <Input
+                id="ocs-popup-clientid"
                 value={clientId}
                 onChange={(e) => setClientId(e.target.value)}
                 onBlur={() => void saveConfig(scope)}
               />
             </label>
-            <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+            <label htmlFor="ocs-popup-pat" className="flex flex-col gap-1 text-[12px] text-muted-foreground">
               Personal access token
               <Input
+                id="ocs-popup-pat"
                 type="password"
                 value={pat}
                 placeholder="ghp_…"
@@ -177,9 +179,14 @@ export function Popup(): React.JSX.Element {
             <option value="ollama">Ollama (local)</option>
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+        <label htmlFor="ocs-popup-model" className="flex flex-col gap-1 text-[12px] text-muted-foreground">
           Model
-          <Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="model name" />
+          <Input
+            id="ocs-popup-model"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder="model name"
+          />
         </label>
         {provider === "ollama" ? (
           <div className="text-[12px] leading-snug text-muted-foreground">
@@ -187,9 +194,9 @@ export function Popup(): React.JSX.Element {
             <code className="font-mono">OLLAMA_ORIGINS=chrome-extension://{chrome.runtime.id}</code>.
           </div>
         ) : (
-          <label className="flex flex-col gap-1 text-[12px] text-muted-foreground">
+          <label htmlFor="ocs-popup-apikey" className="flex flex-col gap-1 text-[12px] text-muted-foreground">
             API key
-            <Input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
+            <Input id="ocs-popup-apikey" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
           </label>
         )}
         <div className="flex items-center gap-2">

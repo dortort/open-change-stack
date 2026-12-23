@@ -43,11 +43,14 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
             <span key={c.label} className="inline-flex items-baseline gap-1.5 text-[13px]">
               <strong
                 className="ocs-tnum font-semibold"
-                style={
-                  c.n > 0 && c.risk !== "low"
-                    ? { color: `var(--risk-${c.risk === "high" ? "high" : "med"}-fg)` }
-                    : undefined
-                }
+                style={{
+                  color:
+                    c.n === 0
+                      ? "var(--muted-foreground)"
+                      : c.risk === "low"
+                        ? undefined
+                        : `var(--risk-${c.risk === "high" ? "high" : "med"}-fg)`,
+                }}
               >
                 {c.n}
               </strong>
@@ -86,7 +89,9 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
               <span className="block truncate text-[13px] text-muted-foreground">{layer.rationale.split("\n")[0]}</span>
             </span>
             <RiskTag layer={layer} />
-            <span className="ocs-tnum shrink-0 text-[12px] text-muted-foreground">{layer.hunks.length} hunks</span>
+            <span className="ocs-tnum shrink-0 text-[12px] text-muted-foreground">
+              {layer.hunks.length} {layer.hunks.length === 1 ? "hunk" : "hunks"}
+            </span>
           </button>
         ))}
       </section>

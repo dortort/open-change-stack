@@ -83,15 +83,6 @@
   overflow: hidden;
 }
 
-.ocs-workspace[data-focus="1"] {
-  grid-template-columns: 1fr;
-}
-
-.ocs-workspace[data-focus="1"] .ocs-rail,
-.ocs-workspace[data-focus="1"] .ocs-panel {
-  display: none;
-}
-
 .ocs-region {
   min-height: 0;
   overflow-y: auto;
@@ -479,6 +470,16 @@
 .ocs-diagram svg {
   max-width: 100%;
   height: auto;
+}
+
+/* focus mode hides the rail and panel (declared after their base rules) */
+.ocs-workspace[data-focus="1"] {
+  grid-template-columns: 1fr;
+}
+
+.ocs-workspace[data-focus="1"] .ocs-rail,
+.ocs-workspace[data-focus="1"] .ocs-panel {
+  display: none;
 }
 
 /* narrow viewports: stack columns, hide nothing (AA32) */
