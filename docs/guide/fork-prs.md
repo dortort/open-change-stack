@@ -75,7 +75,9 @@ jobs:
 
 On a closed event the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. There is no checkout and no model call.
 
-If you also run the same-repository workflow, a same-repository close fires both workflows at the same moment, and both try to delete the same refs. Whichever run deletes a ref first wins; the other gets a 422 "Reference does not exist" and fails, even though the refs do end up deleted. To avoid that failed run, restrict this cleanup job to fork pull requests when the same-repository workflow is also installed. Add a job condition below the `cleanup` job; the rest of the workflow stays as above:
+Running this cleanup workflow next to the same-repository workflow is safe. A same-repository close fires both workflows at the same moment, and both try to delete the same refs. The Action counts a ref that is already gone as a successful deletion, whether GitHub answers 404 or 422 "Reference does not exist", so neither run fails the other.
+
+If you want to skip the redundant run (the same-repository workflow already cleans up its own closes), restrict this cleanup job to fork pull requests. This is an optimization, not a correctness requirement. Add a job condition below the `cleanup` job; the rest of the workflow stays as above:
 
 ```yaml
 jobs:
