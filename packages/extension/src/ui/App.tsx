@@ -472,15 +472,20 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     });
   }, []);
 
-  const onEscape = useCallback((): void => {
-    if (overlay !== null) {
-      setOverlay(null);
-      setComposerTarget(null);
-      setAskTarget(null);
-      return;
-    }
-    onExit();
-  }, [overlay, onExit]);
+  const onEscape = useCallback(
+    (fromEditable: boolean): boolean => {
+      if (overlay !== null) {
+        setOverlay(null);
+        setComposerTarget(null);
+        setAskTarget(null);
+        return true;
+      }
+      if (fromEditable) return false;
+      onExit();
+      return true;
+    },
+    [overlay, onExit],
+  );
 
   useShortcuts(
     useMemo(

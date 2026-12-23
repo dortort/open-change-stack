@@ -11,7 +11,7 @@ export interface ShortcutHandlers {
   openComposer: () => void;
   openSearch: () => void;
   toggleFocus: () => void;
-  escape: () => void;
+  escape: (fromEditable: boolean) => boolean;
 }
 
 function isEditable(target: EventTarget | undefined): boolean {
@@ -30,9 +30,12 @@ export function useShortcuts(handlers: ShortcutHandlers, enabled: boolean): void
         fn();
       };
 
-      // Esc closes the topmost overlay even from the text field an overlay autofocuses (AA31)
+      // Esc reaches the handler even from an editable element so it can close an open overlay (AA31)
       if (event.key === "Escape") {
-        handle(handlers.escape);
+        if (handlers.escape(isEditable(event.composedPath()[0]))) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
         return;
       }
 
