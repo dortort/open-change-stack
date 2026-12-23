@@ -107,7 +107,7 @@ export class PrController {
     this.opening = true;
     try {
       const authResult = await rpc({ type: "auth.status" });
-      if (this.disposed) return;
+      if (this.disposed || !isWorkspaceHash()) return;
       const auth: AuthStatus = authResult.ok
         ? authResult.data
         : { signedIn: false, login: null, scopes: [], kind: null };
@@ -137,7 +137,7 @@ export class PrController {
     this.opening = true;
     try {
       const authResult = await rpc({ type: "auth.status" });
-      if (this.disposed) return;
+      if (this.disposed || !isWorkspaceHash()) return;
       const auth: AuthStatus = authResult.ok
         ? authResult.data
         : { signedIn: false, login: null, scopes: [], kind: null };
