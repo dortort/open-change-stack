@@ -34,6 +34,8 @@ To avoid re-reading relocated code, the analyzer collapses a block that moved wi
 
 **Residual risk:** a move is accepted above a similarity threshold, so the summary can conceal a small amount of genuine change, up to the edit budget the threshold allows, from the model's view. The extension always offers **Show edits** to expand the move to its full lines, and the move banner states the similarity and the token-edit count, so you can confirm any move yourself. The moved lines are never removed from the diff; they are only summarized.
 
+Detection is also deliberately limited. A move candidate is a contiguous run of added or deleted lines inside a single hunk, not an AST block, so a relocated block that the diff splits across hunks or interleaves with unchanged context is not collapsed; it is read in full as ordinary added and deleted code. Reading order carries a matching limit: it follows the relative imports between changed files only for TypeScript, JavaScript, Python and Ruby, whose imports name files. Go, Rust, Java and C# name packages or modules rather than files, so their files carry no import edges and are ordered by path category alone. Both limits change only how much the model re-reads, and in what order; neither can drop a hunk, because coverage is enforced separately.
+
 ## Local versus GitHub diff parity
 
 In checkout mode the Action pins the options of its local `git diff` so that runner or repository configuration cannot change the paths or hunks it produces. It also fetches GitHub's own REST diff and compares the two hunk-id sets.
