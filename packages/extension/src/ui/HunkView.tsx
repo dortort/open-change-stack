@@ -1,8 +1,8 @@
-import type { ParsedLine, SemanticMove } from "@open-changestack/schema";
+import type { SemanticMove } from "@open-changestack/schema";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
 import { highlightToHtml, languageForPath } from "./highlight.ts";
-import type { DisplayHunk } from "./model.ts";
+import { type DisplayHunk, isMovedLine } from "./model.ts";
 
 interface HunkViewProps {
   hunk: DisplayHunk;
@@ -12,23 +12,15 @@ interface HunkViewProps {
   onComment: () => void;
 }
 
-function isMovedLine(line: ParsedLine, moves: SemanticMove[]): boolean {
-  for (const move of moves) {
-    if (line.kind === "del") {
-      if (line.oldLine !== null && line.oldLine >= move.from.start_line && line.oldLine <= move.from.end_line) {
-        return true;
-      }
-    } else if (line.newLine !== null && line.newLine >= move.to.start_line && line.newLine <= move.to.end_line) {
-      return true;
-    }
-  }
-  return false;
-}
-
 export function HunkView({ hunk, viewed, moves, onToggleViewed, onComment }: HunkViewProps): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null);
   const live = hunk.hunk;
-  const lines = live ? (moves.length > 0 ? live.lines.filter((l) => !isMovedLine(l, moves)) : live.lines) : [];
+  const oldSidePath = live ? (live.oldPath ?? live.path) : hunk.file;
+  const headPath = live ? live.path : hunk.file;
+  const lines =
+    live && moves.length > 0
+      ? live.lines.filter((l) => !isMovedLine(l, moves, oldSidePath, headPath))
+      : (live?.lines ?? []);
   const language = languageForPath(hunk.file);
   const focus = new Set(hunk.focusLines ?? []);
 
