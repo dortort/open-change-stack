@@ -2,7 +2,7 @@ import { mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
-import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
+import { expect, HEAD_SHA, PR_URL, routeGitHub, startDeviceFlow, test } from "./support.ts";
 
 const SHOT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "docs", "public", "screenshots");
 const CAPTURE = process.env.OCS_CAPTURE_SCREENSHOTS === "1";
@@ -46,7 +46,7 @@ test("@screenshot review submit bar", async ({ context, serviceWorker }) => {
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
-  await page.getByText("Sign in with GitHub").click();
+  await startDeviceFlow(page);
   await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 15_000 });
   await page.locator('[data-testid="ocs-queue-finding-burst"]').click();
   await expect(page.locator('[data-testid="ocs-draft-count"]')).toHaveText("Drafts: 1");

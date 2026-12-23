@@ -6,6 +6,7 @@ import {
   PR_URL,
   type ReviewThreadSeed,
   routeGitHub,
+  startDeviceFlow,
   test,
 } from "./support.ts";
 
@@ -30,7 +31,7 @@ async function signInWorkspace(
   );
   const page = await context.newPage();
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
-  await page.getByText("Sign in with GitHub").click();
+  await startDeviceFlow(page);
   await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 20_000 });
   return page;
 }
@@ -79,9 +80,9 @@ test("item 4: reply and resolve a review thread with the exact GraphQL requests"
 
   const page = await context.newPage();
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
-  await expect(page.locator('[data-testid="ocs-signin"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid="ocs-signin-open"]')).toBeVisible();
 
-  await page.getByText("Sign in with GitHub").click();
+  await startDeviceFlow(page);
   await expect(page.locator('[data-testid="ocs-user-code"]')).toHaveText("WDJB-MJHT");
   await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 20_000 });
 

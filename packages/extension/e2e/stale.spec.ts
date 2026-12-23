@@ -1,4 +1,4 @@
-import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
+import { expect, HEAD_SHA, PR_URL, routeGitHub, startDeviceFlow, test } from "./support.ts";
 
 const MOVED_HEAD = "0000000000000000000000000000000000000000";
 
@@ -15,7 +15,7 @@ test("I1/stale: a moved head disables an otherwise-enabled submit and shows the 
   const page = await context.newPage();
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
 
-  await page.getByText("Sign in with GitHub").click();
+  await startDeviceFlow(page);
   await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 20_000 });
 
   await page.locator('[data-testid="ocs-queue-finding-burst"]').click();

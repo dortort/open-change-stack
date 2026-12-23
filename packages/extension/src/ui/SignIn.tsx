@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import type { AuthScope, DeviceFlowState } from "../shared/rpc.ts";
 import { CONFIG_KEY } from "../shared/storage-keys.ts";
+import { Button } from "./components/ui/button.tsx";
 import { DeviceCodePanel } from "./DeviceCodePanel.tsx";
 
 interface SignInProps {
@@ -116,23 +117,23 @@ export function SignIn({ onSignedIn, showTokenHint = true }: SignInProps): React
   const inFlow = pending || state.status === "error";
 
   return (
-    <div className="ocs-stack" data-testid="ocs-signin">
+    <div className="flex flex-col gap-2" data-testid="ocs-signin">
       {inFlow ? (
         <DeviceCodePanel state={state} onOpen={open} onCancel={cancel} onRetry={start} />
       ) : (
         <>
-          <button type="button" className="btn btn-primary" onClick={start} disabled={!available}>
+          <Button onClick={start} disabled={!available} className="w-full">
             Sign in with GitHub
-          </button>
+          </Button>
           {!available ? (
-            <div style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>
+            <p className="text-[12px] leading-snug text-muted-foreground">
               No OAuth client id is configured. Open the extension popup to set one or paste a token.
-            </div>
+            </p>
           ) : null}
           {showTokenHint ? (
-            <div style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>
+            <p className="text-[12px] leading-snug text-muted-foreground">
               Prefer a personal access token? Open the extension popup to paste one.
-            </div>
+            </p>
           ) : null}
         </>
       )}

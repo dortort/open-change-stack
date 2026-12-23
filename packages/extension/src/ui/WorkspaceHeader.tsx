@@ -1,4 +1,9 @@
+import { X } from "lucide-react";
+import { useState } from "react";
 import type { AuthStatus } from "../shared/rpc.ts";
+import { Button } from "./components/ui/button.tsx";
+import { Kbd } from "./components/ui/kbd.tsx";
+import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover.tsx";
 import { SignIn } from "./SignIn.tsx";
 
 interface WorkspaceHeaderProps {
@@ -10,6 +15,28 @@ interface WorkspaceHeaderProps {
   onExit: () => void;
 }
 
+function SignInButton({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button size="sm" data-testid="ocs-signin-open">
+          Sign in
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" data-testid="ocs-signin-popover">
+        <SignIn
+          onSignedIn={() => {
+            setOpen(false);
+            onSignedIn();
+          }}
+          showTokenHint
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 export function WorkspaceHeader({
   auth,
   focusMode = false,
@@ -19,27 +46,31 @@ export function WorkspaceHeader({
   onExit,
 }: WorkspaceHeaderProps): React.JSX.Element {
   return (
-    <div className="ocs-header">
-      <span className="ocs-header-title">Change Stack</span>
+    <header className="ocs-header">
+      <span className="text-[14px] font-semibold text-foreground">Change Stack</span>
       {onOpenSearch ? (
-        <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onOpenSearch}>
+        <Button variant="secondary" size="sm" onClick={onOpenSearch} className="gap-2">
           Search
-        </button>
+          <Kbd>⌘K</Kbd>
+        </Button>
       ) : null}
       {onToggleFocus ? (
-        <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onToggleFocus}>
-          {focusMode ? "Exit focus" : "Focus mode"}
-        </button>
+        <Button variant="ghost" size="sm" onClick={onToggleFocus} aria-pressed={focusMode}>
+          {focusMode ? "Exit focus" : "Focus"}
+        </Button>
       ) : null}
-      <span className="ocs-header-spacer" />
-      {auth.signedIn ? (
-        <span style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>Signed in as {auth.login}</span>
-      ) : (
-        <SignIn onSignedIn={onSignedIn} showTokenHint />
-      )}
-      <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onExit}>
-        Close
-      </button>
-    </div>
+      <div className="ml-auto flex items-center gap-2">
+        {auth.signedIn ? (
+          <span className="text-[13px] text-muted-foreground" data-testid="ocs-account">
+            Signed in as {auth.login}
+          </span>
+        ) : (
+          <SignInButton onSignedIn={onSignedIn} />
+        )}
+        <Button variant="ghost" size="icon" aria-label="Close workspace" onClick={onExit}>
+          <X />
+        </Button>
+      </div>
+    </header>
   );
 }
