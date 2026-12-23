@@ -75,8 +75,8 @@ export async function setAi(ai: StoredAi): Promise<void> {
   await chrome.storage.local.set({ [AI_KEY]: ai });
 }
 
-export function aiStatus(ai: StoredAi | null): AiStatus {
+export function aiStatus(ai: StoredAi | null, granted: boolean): AiStatus {
   if (!ai) return { provider: null, model: null, enabled: false, hasKey: false };
   const hasKey = ai.provider === "ollama" ? true : Boolean(ai.keys[ai.provider as Exclude<AiProvider, "ollama">]);
-  return { provider: ai.provider, model: ai.model, enabled: true, hasKey };
+  return { provider: ai.provider, model: ai.model, enabled: granted, hasKey };
 }

@@ -36,6 +36,11 @@ const PROVIDER_ORIGIN: Record<AiProvider, string> = {
   ollama: "http://localhost:11434/*",
 };
 
+async function providerGranted(ai: { provider: AiProvider } | null): Promise<boolean> {
+  if (!ai) return false;
+  return chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[ai.provider]] });
+}
+
 const deviceFlow = new DeviceFlowController({
   fetchImpl: (...args) => fetch(...args),
   now: () => Date.now(),
@@ -178,14 +183,17 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
       return gql.replyThread({ fetchImpl: boundFetch, token: await requireToken() }, req.threadId, req.body);
     case "gh.setThreadResolved":
       return gql.setThreadResolved({ fetchImpl: boundFetch, token: await requireToken() }, req.threadId, req.resolved);
-    case "ai.status":
-      return aiStatus(await getAi());
+    case "ai.status": {
+      const ai = await getAi();
+      return aiStatus(ai, await providerGranted(ai));
+    }
     case "ai.config.set": {
       const existing = (await getAi()) ?? { provider: req.provider, model: req.model, keys: {} };
       const keys = { ...existing.keys };
       if (req.provider !== "ollama" && req.apiKey !== null) keys[req.provider] = req.apiKey;
       await setAi({ provider: req.provider, model: req.model, keys });
-      return aiStatus(await getAi());
+      const ai = await getAi();
+      return aiStatus(ai, await providerGranted(ai));
     }
     case "ai.ask": {
       const origin = PROVIDER_ORIGIN[req.provider];
