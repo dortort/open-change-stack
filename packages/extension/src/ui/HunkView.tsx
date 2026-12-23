@@ -2,7 +2,7 @@ import type { SemanticMove } from "@open-changestack/schema";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
 import { highlightToHtml, languageForPath } from "./highlight.ts";
-import { type DisplayHunk, isMovedLine } from "./model.ts";
+import { type DisplayHunk, isFocusLine, isMovedLine } from "./model.ts";
 
 interface HunkViewProps {
   hunk: DisplayHunk;
@@ -23,6 +23,7 @@ export function HunkView({ hunk, viewed, moves, onToggleViewed, onComment }: Hun
       : (live?.lines ?? []);
   const language = languageForPath(hunk.file);
   const focus = new Set(hunk.focusLines ?? []);
+  const focusNewLines = live ? live.coords.newLines : 0;
 
   const virtualizer = useVirtualizer({
     count: lines.length,
@@ -70,7 +71,7 @@ export function HunkView({ hunk, viewed, moves, onToggleViewed, onComment }: Hun
               if (!line) return null;
               const marker = line.kind === "add" ? "+" : line.kind === "del" ? "-" : " ";
               const lineNo = line.kind === "del" ? line.oldLine : line.newLine;
-              const focused = lineNo !== null && focus.has(lineNo);
+              const focused = isFocusLine(line, focus, focusNewLines);
               const cls = line.kind === "add" ? "ocs-line-add" : line.kind === "del" ? "ocs-line-del" : "";
               return (
                 <div
