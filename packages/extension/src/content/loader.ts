@@ -127,7 +127,10 @@ export async function loadWorkspace(
   }
   if (liveHeadSha === null) {
     const pull = await rpc({ type: "gh.pull", owner: coords.owner, repo: coords.repo, number: coords.number });
-    if (pull.ok) liveHeadSha = pull.data.headSha;
+    if (pull.ok) {
+      liveHeadSha = pull.data.headSha;
+      if (pullRequestId === null) pullRequestId = pull.data.nodeId;
+    }
   }
 
   const hydration = hydrate(artifact, manifest);
