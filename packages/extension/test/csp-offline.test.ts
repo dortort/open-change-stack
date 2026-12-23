@@ -29,11 +29,18 @@ function newestMtime(paths: string[]): number {
 
 beforeAll(() => {
   const distManifest = join(distDir, "manifest.json");
+  const workspaceDir = resolve(packageDir, "..", "..");
+  const schemaDir = join(workspaceDir, "packages", "schema");
   const sources = [
     join(packageDir, "src"),
     join(packageDir, "manifest.json"),
     join(packageDir, "vite.config.ts"),
     join(packageDir, "package.json"),
+    // the extension bundles @open-changestack/schema from source, so its sources affect dist
+    join(schemaDir, "src"),
+    join(schemaDir, "package.json"),
+    // a dependency bump rewrites the lockfile; a dist built before it is stale
+    join(workspaceDir, "pnpm-lock.yaml"),
   ];
   const stale = !existsSync(distManifest) || newestMtime(sources) > statSync(distManifest).mtimeMs;
   if (stale) {
