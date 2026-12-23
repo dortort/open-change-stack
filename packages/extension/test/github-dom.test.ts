@@ -97,9 +97,12 @@ describe("bot identity comes only from author metadata, never the comment body",
     expect(readEnvelopeFromDom(parse(botLinkInBody("badbad1")))).toBeNull();
   });
 
-  it("is not fooled by an absolute /apps link or bot login text inside the body", () => {
+  it("is not fooled by a hovercard author link GitHub adds to a body mention", () => {
+    // GitHub's renderer adds data-hovercard-type="user" (an AUTHOR_SELECTORS match) to body links
     const doc = parse(
-      humanComment(`<a href="https://github.com/apps/github-actions">github-actions[bot]</a>${details("badbad2")}`),
+      humanComment(
+        `<a data-hovercard-type="user" href="https://github.com/apps/github-actions">github-actions[bot]</a>${details("badbad2")}`,
+      ),
     );
     const human = doc.querySelector(".js-comment-container") as Element;
     expect(isBotContainer(human)).toBe(false);
