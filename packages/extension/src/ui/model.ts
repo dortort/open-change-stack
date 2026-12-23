@@ -103,6 +103,36 @@ export function askAiCode(hunk: Pick<ParsedHunk, "lines">): string {
   return hunk.lines.map((l) => `${l.kind === "add" ? "+" : l.kind === "del" ? "-" : " "}${l.content}`).join("\n");
 }
 
+export function editLinesFor(layer: DisplayLayer, move: SemanticMove): string[] {
+  const covered = new Set(move.covered_hunk_ids);
+  const lines: string[] = [];
+  for (const dh of layer.hunks) {
+    if (!covered.has(dh.hunkId) || !dh.hunk) continue;
+    const oldSidePath = dh.hunk.oldPath ?? dh.hunk.path;
+    const headPath = dh.hunk.path;
+    for (const line of dh.hunk.lines) {
+      if (line.kind === "del") {
+        if (
+          oldSidePath === move.from.file &&
+          line.oldLine !== null &&
+          line.oldLine >= move.from.start_line &&
+          line.oldLine <= move.from.end_line
+        ) {
+          lines.push(`- ${line.content}`);
+        }
+      } else if (
+        headPath === move.to.file &&
+        line.newLine !== null &&
+        line.newLine >= move.to.start_line &&
+        line.newLine <= move.to.end_line
+      ) {
+        lines.push(`${line.kind === "add" ? "+" : " "} ${line.content}`);
+      }
+    }
+  }
+  return lines;
+}
+
 export function buildModel(data: WorkspaceData): DisplayModel {
   const { artifact, hydration } = data;
   const findingsByLayer = new Map<string, Finding[]>();

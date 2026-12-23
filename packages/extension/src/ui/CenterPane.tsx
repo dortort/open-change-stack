@@ -1,9 +1,8 @@
-import type { SemanticMove } from "@open-changestack/schema";
 import type { RefObject } from "react";
 import { DiagramView } from "./DiagramView.tsx";
 import { HunkView } from "./HunkView.tsx";
 import { MoveBanner } from "./MoveBanner.tsx";
-import type { DisplayLayer } from "./model.ts";
+import { type DisplayLayer, editLinesFor } from "./model.ts";
 
 interface CenterPaneProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -14,23 +13,6 @@ interface CenterPaneProps {
   onCommentHunk: (hunkId: string) => void;
   onToggleMove: (moveId: string) => void;
   onNodeHunk: (hunkId: string) => void;
-}
-
-function editLinesFor(layer: DisplayLayer, move: SemanticMove): string[] {
-  const covered = new Set(move.covered_hunk_ids);
-  const lines: string[] = [];
-  for (const dh of layer.hunks) {
-    if (!covered.has(dh.hunkId) || !dh.hunk) continue;
-    for (const line of dh.hunk.lines) {
-      const n = line.kind === "del" ? line.oldLine : line.newLine;
-      if (line.kind === "del") {
-        if (n !== null && n >= move.from.start_line && n <= move.from.end_line) lines.push(`- ${line.content}`);
-      } else if (n !== null && n >= move.to.start_line && n <= move.to.end_line) {
-        lines.push(`${line.kind === "add" ? "+" : " "} ${line.content}`);
-      }
-    }
-  }
-  return lines;
 }
 
 export function CenterPane({
