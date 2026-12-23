@@ -29,7 +29,7 @@ export interface FakeGitHubSeed {
   files?: Record<string, Record<string, string>>;
   comments?: Record<number, IssueComment[]>;
   refs?: Record<string, string>;
-  failures?: Array<{ method: string; path: RegExp; status: number; times?: number }>;
+  failures?: Array<{ method: string; path: RegExp; status: number; times?: number; message?: string }>;
 }
 
 export interface FakeRequest {
@@ -153,7 +153,7 @@ export function createFakeGitHub(seed: FakeGitHubSeed): {
     for (const f of failures) {
       if (f.method === req.method && f.path.test(u.pathname) && f.remaining > 0) {
         f.remaining -= 1;
-        return jsonRes(f.status, { message: `Simulated failure ${f.status}` });
+        return jsonRes(f.status, { message: f.message ?? `Simulated failure ${f.status}` });
       }
     }
 
@@ -270,6 +270,9 @@ export function createFakeGitHub(seed: FakeGitHubSeed): {
         return jsonRes(200, { ref, object: { sha: body.sha } });
       }
       if (req.method === "DELETE") {
+        if (!state.refs.has(ref)) {
+          return jsonRes(422, { message: "Reference does not exist" });
+        }
         state.refs.delete(ref);
         return textRes(204, "");
       }

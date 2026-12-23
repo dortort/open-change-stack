@@ -286,6 +286,20 @@ describe("cleanupRefs", () => {
     expect(deleted.every((r) => r.startsWith(`refs/changestack/pr-${PR}/`))).toBe(true);
     expect([...fake.state.refs.keys()]).toEqual(["refs/changestack/pr-99/other"]);
   });
+
+  it("succeeds when a listed ref was already deleted by a concurrent cleanup", async () => {
+    const refs: Record<string, string> = {
+      [`refs/changestack/pr-${PR}/${"a".repeat(40)}`]: "c1",
+      [`refs/changestack/pr-${PR}/${"b".repeat(40)}`]: "c2",
+    };
+    const { deps, fake } = makeDeps({
+      refs,
+      failures: [{ method: "DELETE", path: /\/git\/refs\//, status: 404 }],
+    });
+    const deleted = await cleanupRefs(deps, PR);
+    expect(deleted).toHaveLength(2);
+    expect(fake.state.requests.filter((r) => r.method === "DELETE")).toHaveLength(2);
+  });
 });
 
 describe("publishSkip", () => {
