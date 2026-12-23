@@ -1,0 +1,13 @@
+name: Change Stack cleanup
+on:
+  pull_request_target:
+    types: [closed]
+permissions:
+  contents: write
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dortort/open-change-stack/packages/action@v1
+        with:
+          api-only: "true"

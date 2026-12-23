@@ -1,0 +1,24 @@
+name: Change Stack (Fork PRs)
+on:
+  pull_request_target:
+    types: [labeled]
+concurrency:
+  group: changestack-fork-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  analyze-fork:
+    if: |
+      github.event.pull_request.head.repo.full_name != github.repository &&
+      github.event.label.name == 'changestack:run'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: dortort/open-change-stack/packages/action@v1
+        with:
+          api-only: "true"
+          llm-provider: anthropic
+          llm-model: claude-sonnet-4-6
+          llm-api-key: ${{ secrets.LLM_API_KEY }}
+          force-label: "changestack:run"
