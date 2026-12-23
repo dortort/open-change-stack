@@ -21,16 +21,7 @@ test("T4: re-injects the tab after a React re-render removes it", async ({ conte
   await expect(page.locator(TAB)).toHaveCount(1);
 });
 
-// Isolating a single navigation event is subtle because the content script's MutationObserver
-// also re-runs the route check (debounced) on any DOM change, and reads location each tick.
-// Two facts (verified on this Chromium): replacing the <body> node detaches that observer from
-// the live tree, and history.pushState itself fires the Navigation API `navigatesuccess` event.
-// So:
-//  - Turbo: with no URL change (navigatesuccess cannot fire) and the observer quiesced, only
-//    turbo:load can re-run the check — proven by the re-injection it alone produces.
-//  - Navigation API: the observer is detached while still on the repo-home URL (so its pending
-//    tick sees a non-PR path and does nothing), then the URL changes and navigatesuccess fires,
-//    which is the only live path left to mount.
+// isolate each nav event: replacing <body> detaches the DOM observer, so only the fired event re-runs the route check (pushState itself fires navigatesuccess, so turbo:load is tested with no URL change)
 
 test("T4: turbo:load re-runs the route check (observer quiesced)", async ({ context }) => {
   await routeGitHub(context);
@@ -61,8 +52,7 @@ test("T4: a Navigation API soft navigation from the repo home mounts the tab", a
   await page.goto(`https://github.com/${OWNER}/${REPO}`);
   await expect(page.locator(TAB)).toHaveCount(0);
 
-  // swap in the PR document and detach the observer while still on the repo-home URL, so the
-  // observer's pending tick sees a non-PR path and cannot mount
+  // swap in the PR document and detach the observer while still on the repo-home URL so it cannot mount
   await page.evaluate((html) => {
     const parsed = new DOMParser().parseFromString(html, "text/html");
     document.documentElement.replaceChild(document.importNode(parsed.body, true), document.body);

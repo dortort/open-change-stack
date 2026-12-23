@@ -26,8 +26,7 @@ function details(sha: string): string {
   return `<details><summary>payload</summary><pre lang="changestack-v1"><code>${envJson(sha)}</code></pre></details>`;
 }
 
-// how GitHub renders a Markdown indented code block / a plain non-column-0 fence: a bare
-// <pre><code> with no changestack-v1 language and no surrounding <details>
+// GitHub renders an indented code block as a bare <pre><code>: no changestack-v1 lang, no <details>
 function indentedCode(sha: string): string {
   return `<pre><code>${envJson(sha)}</code></pre>`;
 }

@@ -2,8 +2,7 @@ import { expect, HEAD_SHA, PR_URL, pageWithArtifact, routeGitHub, sampleArtifact
 
 const XSS = '<img src=x onerror="globalThis.__ocsXss=true">';
 
-// a flowchart carrying every Mermaid attack vector: an init directive, a click directive with a
-// javascript: URL, and a node label with <script>/<img onerror> markup — plus a benign label
+// a flowchart with every Mermaid attack vector: init directive, click javascript: URL, and <script>/<img onerror> label markup
 const MALICIOUS_FLOWCHART = [
   '%%{init: {"theme":"base","securityLevel":"loose"}}%%',
   "flowchart TD",
