@@ -1,8 +1,8 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
+import { buildIfStale } from "../scripts/dist-freshness.ts";
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const distDir = join(packageDir, "dist");
@@ -17,35 +17,8 @@ function walk(dir: string): string[] {
   return out;
 }
 
-function newestMtime(paths: string[]): number {
-  let newest = 0;
-  for (const p of paths) {
-    if (!existsSync(p)) continue;
-    const files = statSync(p).isDirectory() ? walk(p) : [p];
-    for (const f of files) newest = Math.max(newest, statSync(f).mtimeMs);
-  }
-  return newest;
-}
-
 beforeAll(() => {
-  const distManifest = join(distDir, "manifest.json");
-  const workspaceDir = resolve(packageDir, "..", "..");
-  const schemaDir = join(workspaceDir, "packages", "schema");
-  const sources = [
-    join(packageDir, "src"),
-    join(packageDir, "manifest.json"),
-    join(packageDir, "vite.config.ts"),
-    join(packageDir, "package.json"),
-    // the extension bundles @open-changestack/schema from source, so its sources affect dist
-    join(schemaDir, "src"),
-    join(schemaDir, "package.json"),
-    // the extension also bundles node_modules deps, whose versions the lockfile pins
-    join(workspaceDir, "pnpm-lock.yaml"),
-  ];
-  const stale = !existsSync(distManifest) || newestMtime(sources) > statSync(distManifest).mtimeMs;
-  if (stale) {
-    execFileSync("pnpm", ["run", "build"], { cwd: packageDir, stdio: "inherit" });
-  }
+  buildIfStale();
 }, 180_000);
 
 describe("I3: built extension contains no remote code", () => {
