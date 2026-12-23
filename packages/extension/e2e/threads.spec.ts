@@ -1,4 +1,51 @@
-import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
+import type { Page } from "@playwright/test";
+import {
+  expect,
+  type GitHubRouteOptions,
+  HEAD_SHA,
+  PR_URL,
+  type ReviewThreadSeed,
+  routeGitHub,
+  test,
+} from "./support.ts";
+
+function outdatedThread(id: string, path: string): ReviewThreadSeed {
+  return {
+    id,
+    path,
+    line: null,
+    isOutdated: true,
+    comments: [{ id: `${id}-c`, body: `seed ${id}`, author: "reviewer", createdAt: "2026-01-01T00:00:00Z", url: "u" }],
+  };
+}
+
+async function signInWorkspace(
+  context: import("@playwright/test").BrowserContext,
+  serviceWorker: import("@playwright/test").Worker,
+  opts: GitHubRouteOptions,
+): Promise<Page> {
+  await routeGitHub(context, opts);
+  await serviceWorker.evaluate(() =>
+    chrome.storage.local.set({ config: { clientId: "Iv1.e2eclientid", scope: "repo" } }),
+  );
+  const page = await context.newPage();
+  await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
+  await page.getByText("Sign in with GitHub").click();
+  await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 20_000 });
+  return page;
+}
+
+async function selectThreadByPath(page: Page, path: string): Promise<void> {
+  const panel = page.locator('[data-testid="ocs-thread"]');
+  for (let i = 0; i < 20; i++) {
+    if (await panel.isVisible()) {
+      const text = (await panel.textContent()) ?? "";
+      if (text.includes(`Thread on ${path}`)) return;
+    }
+    await page.keyboard.press("Shift+J");
+  }
+  throw new Error(`could not select thread on ${path}`);
+}
 
 test("item 4: reply and resolve a review thread with the exact GraphQL requests", async ({
   context,
@@ -66,4 +113,24 @@ test("item 4: reply and resolve a review thread with the exact GraphQL requests"
   expect(resolves[0]?.variables).toEqual({ threadId: "RT_kwThread1" });
 
   expect(graphqlCalls.filter((c) => c.op === "UnresolveReviewThread")).toHaveLength(0);
+});
+
+test("fix 1: a confirmed reply survives navigating away from the thread and back", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await signInWorkspace(context, serviceWorker, { threads: [outdatedThread("RT_A", "src/a.ts")] });
+
+  await selectThreadByPath(page, "src/a.ts");
+  await page.locator('[data-testid="ocs-thread-reply"]').fill("my persisted reply");
+  await page.locator('[data-testid="ocs-thread-reply-submit"]').click();
+  await expect(page.getByTestId("ocs-thread-comment")).toHaveCount(2);
+
+  await page.keyboard.press("Shift+K");
+  await expect(page.locator('[data-testid="ocs-thread"]')).toHaveCount(0);
+
+  await page.keyboard.press("Shift+J");
+  await expect(page.locator('[data-testid="ocs-thread"]')).toBeVisible();
+  await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("my persisted reply");
+  await expect(page.getByTestId("ocs-thread-comment")).toHaveCount(2);
 });

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import type { ReviewThread } from "../shared/rpc.ts";
 
-interface ThreadComment {
+export interface ThreadComment {
   id: string;
   body: string;
   author: string | null;
@@ -15,9 +15,16 @@ interface ThreadPanelProps {
   resolved: boolean;
   viewerLogin: string | null;
   onResolvedChange: (threadId: string, isResolved: boolean) => void;
+  onReplyPosted: (threadId: string, comment: ThreadComment) => void;
 }
 
-export function ThreadPanel({ thread, resolved, viewerLogin, onResolvedChange }: ThreadPanelProps): React.JSX.Element {
+export function ThreadPanel({
+  thread,
+  resolved,
+  viewerLogin,
+  onResolvedChange,
+  onReplyPosted,
+}: ThreadPanelProps): React.JSX.Element {
   const [comments, setComments] = useState<ThreadComment[]>(thread.comments);
   const [replyBody, setReplyBody] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,9 +48,9 @@ export function ThreadPanel({ thread, resolved, viewerLogin, onResolvedChange }:
     const res = await rpc({ type: "gh.replyThread", threadId: thread.id, body });
     setBusy(false);
     if (res.ok) {
-      setComments((prev) =>
-        prev.map((c) => (c.id === optimisticId ? { ...c, id: res.data.commentId, url: res.data.url } : c)),
-      );
+      const confirmed: ThreadComment = { ...optimistic, id: res.data.commentId, url: res.data.url };
+      setComments((prev) => prev.map((c) => (c.id === optimisticId ? confirmed : c)));
+      onReplyPosted(thread.id, confirmed);
     } else {
       setComments((prev) => prev.filter((c) => c.id !== optimisticId));
       setReplyBody(body);
