@@ -39,12 +39,12 @@ For the git-ref tier the Action writes the ref **before** the comment: it create
 
 Tier 2 refs are the only per-commit history Open Change Stack keeps. Each analyzed head gets its own ref, so the refs accumulate as a pull request gains commits.
 
-By default the same-repository workflow listens for the `closed` event, and on close the Action deletes every ref under `refs/changestack/pr-<number>/`. After that:
+By default the same-repository workflow listens for the `closed` event, and on close the Action deletes every ref under `refs/changestack/pr-<number>/`. It deletes only those refs. It does not edit or remove the sticky comment, and an inline payload was never a ref, so cleanup leaves it in place. What the extension shows for the closed pull request afterwards depends on the tier:
 
-- the pointer in the sticky comment no longer resolves, and
-- the extension shows nothing for that closed pull request.
+- **Inline payload.** The analysis sits in the comment, not in a ref, so cleanup removes nothing it depends on. The extension decodes the payload from the comment as before and opens the full workspace for the closed pull request.
+- **Git ref.** The comment keeps a pointer that addresses the blob by its SHA, and the extension fetches the blob by that SHA rather than by the deleted ref name. Deleting the ref leaves the blob unreferenced, but Git does not drop an unreferenced blob right away; GitHub keeps serving it until it garbage-collects, and while it does the workspace still loads in full. Once the blob is gone the fetch fails, and the extension injects the tab and shows an error panel with a Retry control, plus a sign-in prompt when you are signed out. It never shows a blank page.
 
-This is a deliberate fail-closed behavior: once the data is gone, nothing pretends it is still there.
+Cleanup therefore reclaims the git storage a pull request used; it is not a privacy switch. It does not retract an analysis the extension can still read. To take the analysis out of view, edit or delete the sticky comment too.
 
 If you want to keep the snapshots forever, to browse the analysis of a merged pull request later for instance, **remove `closed` from the workflow's trigger types**. The refs are then never deleted and remain in your repository's git database. The cost is storage: one small gzipped blob per analyzed commit, kept indefinitely. This is the only knob; there is no separate retention input. Fork pull requests are cleaned up by a separate workflow, because the same-repository workflow skips fork closes; see [Fork pull request setup](/guide/fork-prs#cleaning-up-refs-for-fork-pull-requests).
 

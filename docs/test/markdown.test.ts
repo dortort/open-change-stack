@@ -331,6 +331,41 @@ describe("README quick start", () => {
   });
 });
 
+describe("closed pull request retention is described accurately", () => {
+  const storage = readFileSync(join(docsDir, "guide", "storage.md"), "utf8");
+  const start = storage.indexOf("## Retention");
+  const end = storage.indexOf("## What is stored", start);
+  const retention = storage.slice(start, end);
+
+  const publisher = readFileSync(join(repoRoot, "packages", "action", "src", "publisher.ts"), "utf8");
+  const pipeline = readFileSync(join(repoRoot, "packages", "action", "src", "pipeline.ts"), "utf8");
+
+  it("matches the code: cleanup deletes refs only and never touches the comment", () => {
+    const cleanup = publisher.slice(publisher.indexOf("export async function cleanupRefs"));
+    const cleanupBody = cleanup.slice(0, cleanup.indexOf("\n}"));
+    expect(cleanupBody).toContain("deleteRef");
+    expect(cleanupBody).not.toMatch(/comment/i);
+    const closed = pipeline.slice(pipeline.indexOf('event.action === "closed"'));
+    const closedBody = closed.slice(0, closed.indexOf("return {"));
+    expect(closedBody).toContain("cleanupRefs");
+    expect(closedBody).not.toMatch(/publishSkip|deleteComment|deleteIssueComment|removeComment|upsertComment/);
+  });
+
+  it("no longer claims the extension shows nothing for a closed pull request", () => {
+    expect(retention).not.toMatch(/shows nothing for that closed pull request/i);
+    expect(retention).not.toMatch(/the pointer in the sticky comment no longer resolves/i);
+  });
+
+  it("describes what each tier shows after cleanup", () => {
+    expect(retention).toContain("deletes only those refs");
+    expect(retention).toContain("does not edit or remove the sticky comment");
+    expect(retention).toContain("Inline payload");
+    expect(retention).toContain("Git ref");
+    expect(retention).toMatch(/opens the full workspace for the closed pull request/);
+    expect(retention).toMatch(/Retry control/);
+  });
+});
+
 describe("commercial product name", () => {
   // Built from two parts so the literal name never appears in this test.
   const needle = ["Code", "Rabbit"].join("").toLowerCase();
