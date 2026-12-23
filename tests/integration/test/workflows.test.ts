@@ -34,13 +34,20 @@ function steps(wf: Workflow, job: string): Step[] {
   return wf.jobs?.[job]?.steps ?? [];
 }
 
+const DOLLAR = "$";
+const EXPR_OPEN = `${DOLLAR}{{`;
+
+function ghExpr(inner: string): string {
+  return `${DOLLAR}{{ ${inner} }}`;
+}
+
 const SAME_REPO_IF = collapse(
   "github.event.pull_request.head.repo.full_name == github.repository && (github.event.action != 'labeled' || github.event.label.name == 'changestack:force')",
 );
 const FORK_IF = collapse(
   "github.event.pull_request.head.repo.full_name != github.repository && github.event.label.name == 'changestack:run'",
 );
-const CLOSED_REF = collapse("${{ github.event.action == 'closed' && github.event.repository.default_branch || '' }}");
+const CLOSED_REF = collapse(ghExpr("github.event.action == 'closed' && github.event.repository.default_branch || ''"));
 
 describe("example consumer workflows (7.3)", () => {
   test("changestack.yml", () => {
@@ -49,7 +56,7 @@ describe("example consumer workflows (7.3)", () => {
     expect(Object.keys(on(wf))).toEqual(["pull_request"]);
     expect(pr.types).toEqual(["opened", "synchronize", "reopened", "labeled", "closed"]);
     expect(collapse(wf.jobs?.analyze?.if ?? "")).toBe(SAME_REPO_IF);
-    expect(wf.concurrency?.group).toBe("changestack-${{ github.event.pull_request.number }}");
+    expect(wf.concurrency?.group).toBe(`changestack-${ghExpr("github.event.pull_request.number")}`);
     expect(wf.concurrency?.["cancel-in-progress"]).toBe(true);
 
     const checkout = steps(wf, "analyze").find((s) => s.uses?.startsWith("actions/checkout"));
@@ -66,7 +73,7 @@ describe("example consumer workflows (7.3)", () => {
     expect(Object.keys(on(wf))).toEqual(["pull_request_target"]);
     expect((on(wf).pull_request_target as { types: string[] }).types).toEqual(["labeled"]);
     expect(collapse(wf.jobs?.["analyze-fork"]?.if ?? "")).toBe(FORK_IF);
-    expect(wf.concurrency?.group).toBe("changestack-fork-${{ github.event.pull_request.number }}");
+    expect(wf.concurrency?.group).toBe(`changestack-fork-${ghExpr("github.event.pull_request.number")}`);
     expect(wf.concurrency?.["cancel-in-progress"]).toBe(true);
 
     const all = steps(wf, "analyze-fork");
@@ -102,7 +109,7 @@ describe("repository workflows (7.2)", () => {
   test("ci.yml", () => {
     const wf = load(join(githubWorkflows, "ci.yml"));
     expect(wf.jobs?.ci).toBeDefined();
-    expect(collapse(wf.jobs?.ci?.if ?? "")).toBe("${{ always() }}");
+    expect(collapse(wf.jobs?.ci?.if ?? "")).toBe(ghExpr("always()"));
     expect(wf.concurrency?.["cancel-in-progress"]).toBe(true);
   });
 
@@ -110,5 +117,19 @@ describe("repository workflows (7.2)", () => {
     const wf = load(join(githubWorkflows, "release.yml"));
     expect(Object.keys(on(wf))).toEqual(["workflow_dispatch"]);
     expect(collapse(wf.jobs?.release?.if ?? "")).toBe("github.ref == 'refs/heads/main'");
+  });
+
+  test("release.yml has no workflow expression inside any run: block", () => {
+    const wf = load(join(githubWorkflows, "release.yml"));
+    const runScripts: string[] = [];
+    for (const job of Object.values(wf.jobs ?? {})) {
+      for (const step of job.steps ?? []) {
+        if (typeof step.run === "string") runScripts.push(step.run);
+      }
+    }
+    expect(runScripts.length).toBeGreaterThan(0);
+    for (const script of runScripts) {
+      expect(script, `run block must not interpolate a workflow expression: ${script}`).not.toContain(EXPR_OPEN);
+    }
   });
 });
