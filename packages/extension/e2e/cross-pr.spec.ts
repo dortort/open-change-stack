@@ -82,6 +82,18 @@ async function settleDom(page: import("@playwright/test").Page, html: string): P
   }, html);
 }
 
+async function traverse(
+  page: import("@playwright/test").Page,
+  direction: "back" | "forward",
+  expectedPath: string,
+): Promise<void> {
+  await page.evaluate((dir) => {
+    if (dir === "back") history.back();
+    else history.forward();
+  }, direction);
+  await page.waitForFunction((p) => location.pathname === p, expectedPath);
+}
+
 test("AA20: a soft navigation between two pull requests never shows the previous PR's payload", async ({ context }) => {
   const pageA = await pageWithArtifact(artifactFor(PR_A, "ALPHA pull request headline"));
   const pageB = await pageWithArtifact(artifactFor(PR_B, "BETA pull request headline"));
@@ -96,17 +108,17 @@ test("AA20: a soft navigation between two pull requests never shows the previous
   await expect(page.locator(OVERVIEW)).toContainText("BETA pull request headline");
   await expect(page.locator(OVERVIEW)).not.toContainText("ALPHA");
 
-  // PR B's DOM settles, then the user presses Back to PR A while the DOM holds PR B
+  // PR B's DOM settles, then a real Back traversal returns to PR A while the DOM still holds PR B
   await settleDom(page, pageB);
-  await page.evaluate(
-    ({ path }) => {
-      history.pushState({}, "", path);
-      window.dispatchEvent(new PopStateEvent("popstate"));
-    },
-    { path: `/${OWNER}/${REPO}/pull/${PR_A}#changestack/overview?sha=${HEAD_SHA}` },
-  );
+  await traverse(page, "back", `/${OWNER}/${REPO}/pull/${PR_A}`);
   await expect(page.locator(OVERVIEW)).toContainText("ALPHA pull request headline");
   await expect(page.locator(OVERVIEW)).not.toContainText("BETA");
+
+  // PR A's DOM settles, then a real Forward traversal returns to PR B while the DOM still holds PR A
+  await settleDom(page, pageA);
+  await traverse(page, "forward", `/${OWNER}/${REPO}/pull/${PR_B}`);
+  await expect(page.locator(OVERVIEW)).toContainText("BETA pull request headline");
+  await expect(page.locator(OVERVIEW)).not.toContainText("ALPHA");
 });
 
 test("AA20: a new PR with no payload gets no tab, even while the stale DOM holds a blob comment whose fetch fails", async ({
