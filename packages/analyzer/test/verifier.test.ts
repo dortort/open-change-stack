@@ -220,6 +220,33 @@ describe("Stage D step 6: node_links", () => {
     const d = artifact.layers.find((l) => l.diagram !== null)?.diagram;
     expect(d?.node_links).toEqual({ A: [POLICY] });
   });
+
+  test("node names that are Object.prototype keys do not crash or pollute", async () => {
+    const llm = baseLlm();
+    llm.layers = [
+      layer({
+        diagram: {
+          type: "flowchart",
+          title: "D",
+          mermaid: "flowchart TD\n  A --> B",
+          node_links: [
+            { node: "constructor", hunk_ids: [POLICY] },
+            { node: "toString", hunk_ids: [POLICY] },
+            { node: "hasOwnProperty", hunk_ids: [POLICY] },
+            { node: "__proto__", hunk_ids: [POLICY] },
+          ],
+        },
+        hunks: [{ hunk_id: POLICY, note: null, focus_lines: null }],
+      }),
+    ];
+    const { artifact } = await verify(llm, realMermaid);
+    const links = artifact.layers.find((l) => l.diagram !== null)?.diagram?.node_links ?? {};
+    expect(Object.hasOwn(links, "constructor")).toBe(true);
+    expect(Object.hasOwn(links, "toString")).toBe(true);
+    expect(Object.hasOwn(links, "hasOwnProperty")).toBe(true);
+    expect(links["constructor"]).toEqual([POLICY]);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
 });
 
 describe("Stage D step 8: mermaid", () => {

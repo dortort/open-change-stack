@@ -67,6 +67,7 @@ const MERMAIDS = [
   "not a diagram at all",
 ];
 const FILES = ["src/limiter/policy.ts", "src/limiter/store.ts", "src/middleware/auth.ts", "nonexistent.ts"];
+const NODE_NAMES = ["A", "B", "constructor", "toString", "hasOwnProperty", "__proto__", "valueOf"];
 
 function pick<T>(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)] as T;
@@ -96,7 +97,10 @@ function randomLlm(rng: () => number): LlmOutput {
               type: pick(rng, ["flowchart", "sequence", "state", "er"] as const),
               title: "D",
               mermaid: pick(rng, MERMAIDS),
-              node_links: [{ node: "A", hunk_ids: [pick(rng, HUNK_IDS)] }],
+              node_links: [
+                { node: pick(rng, NODE_NAMES), hunk_ids: [pick(rng, HUNK_IDS)] },
+                { node: pick(rng, NODE_NAMES), hunk_ids: [pick(rng, HUNK_IDS)] },
+              ],
             }
           : null,
       hunks: Array.from({ length: hunkCount }, () => ({

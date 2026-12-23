@@ -394,15 +394,15 @@ export async function verifyArtifact(
   for (const layer of survivingLlmLayers) {
     if (layer.diagram === null) continue;
     const ownHunks = new Set(layer.hunks.map((h) => h.hunk_id));
-    const record: Record<string, string[]> = {};
+    const links = new Map<string, string[]>();
     for (const pair of layer.diagram.pairs) {
       const ids = pair.hunk_ids.filter((id) => ownHunks.has(id) && manifest.has(id));
       if (ids.length === 0) continue;
-      const existing = record[pair.node] ?? [];
+      const existing = links.get(pair.node) ?? [];
       for (const id of ids) if (!existing.includes(id)) existing.push(id);
-      record[pair.node] = existing;
+      links.set(pair.node, existing);
     }
-    layer.diagram.nodeLinks = record;
+    layer.diagram.nodeLinks = Object.fromEntries(links);
   }
 
   // ---- Step 7: anchors ----
