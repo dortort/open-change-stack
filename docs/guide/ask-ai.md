@@ -4,12 +4,15 @@ The workspace can ask a language model about the layer you are reading. This is 
 
 ## Enabling a provider
 
+Setup uses two buttons, and you need both. **Save provider** stores the provider, model and key; **Enable** grants the browser permission to reach that provider.
+
 1. Open the extension popup and go to the Ask AI section.
 2. Choose a provider: OpenAI, Anthropic, Gemini or Ollama.
 3. Enter the model identifier, and the API key for the hosted providers.
-4. Click **Enable**.
+4. Click **Save provider** to store them. Nothing is saved until you do, so if you close the popup first, the key you typed is gone.
+5. Click **Enable** to grant the host permission for the provider's origin.
 
-**Enable** does one thing that matters: it requests the browser host permission for that provider's origin, from inside the click handler. A content script cannot request permissions, so this has to happen in the popup. Until you grant the permission, Ask AI shows "Enable this provider in the extension popup first." rather than silently failing. The provider origins are optional host permissions in the manifest, so the extension holds none of them until you opt in.
+**Save provider** sends the provider, model and key to the service worker, which writes them under the `ai` key; skip it and the workspace has no provider to use. **Enable** does one thing that matters: it requests the browser host permission for that provider's origin, from inside the click handler. A content script cannot request permissions, so this has to happen in the popup. Until you grant the permission, Ask AI shows "Enable this provider in the extension popup first." rather than silently failing. The provider origins are optional host permissions in the manifest, so the extension holds none of them until you opt in.
 
 Your key is stored locally under the `ai` key and is read only in the service worker. It is never sent anywhere except to the provider you chose.
 
@@ -43,7 +46,7 @@ Ollama rejects cross-origin requests by default, and a browser extension is a cr
 
    The popup shows the exact value to use, filled in with your extension id.
 3. Make sure the model you named is pulled, for example `ollama pull llama3.1`.
-4. In the popup, choose Ollama, enter the model name, and click **Enable** to grant the `http://localhost:11434/*` permission.
+4. In the popup, choose Ollama, enter the model name, click **Save provider**, then click **Enable** to grant the `http://localhost:11434/*` permission.
 
 If you set `OLLAMA_ORIGINS` through a service manager (systemd, launchd or the Windows service), set it there and restart the service, rather than only in an interactive shell.
 
