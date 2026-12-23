@@ -69,21 +69,6 @@ jobs:
               - 'README.md'
               - 'packages/action/src/**'
               - 'packages/extension/src/**'
-
-  lint:
-    needs: changes
-    if: ${{ needs.changes.outputs.packages != '[]' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm typecheck
       - name: Commercial product name appears exactly twice across tracked files
         run: |
           node --input-type=module -e '
@@ -105,6 +90,21 @@ jobs:
           }
           console.log("Commercial product name appears exactly twice, as required.");
           '
+
+  lint:
+    needs: changes
+    if: ${{ needs.changes.outputs.packages != '[]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
 
   unit:
     needs: changes
