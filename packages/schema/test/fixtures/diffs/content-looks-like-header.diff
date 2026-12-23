@@ -1,0 +1,9 @@
+diff --git a/clh.ts b/clh.ts
+index 1111111..2222222 100644
+--- a/clh.ts
++++ b/clh.ts
+@@ -1,2 +1,4 @@
+ first
++@@ -1 +1 @@
++diff --git a/x b/x
+ second

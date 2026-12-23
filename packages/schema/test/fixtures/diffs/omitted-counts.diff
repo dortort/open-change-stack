@@ -1,0 +1,7 @@
+diff --git a/o.ts b/o.ts
+index 1111111..2222222 100644
+--- a/o.ts
++++ b/o.ts
+@@ -5 +5 @@
+-five
++FIVE

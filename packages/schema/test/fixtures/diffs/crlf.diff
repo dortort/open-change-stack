@@ -1,0 +1,8 @@
+diff --git a/crlf.ts b/crlf.ts
+index 1111111..2222222 100644
+--- a/crlf.ts
++++ b/crlf.ts
+@@ -1,2 +1,2 @@
+ keep
+-drop
++add

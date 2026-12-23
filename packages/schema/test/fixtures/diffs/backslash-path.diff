@@ -1,0 +1,7 @@
+diff --git a/we\ird.txt b/we\ird.txt
+index 1111111..2222222 100644
+--- a/we\ird.txt
++++ b/we\ird.txt
+@@ -1 +1,2 @@
+ ctx
++add
