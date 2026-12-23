@@ -152,9 +152,9 @@ jobs:
           path: ~/.cache/ms-playwright
           key: pw-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - if: ${{ steps.pw-cache.outputs.cache-hit != 'true' }}
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm --filter @open-changestack/schema exec playwright install --with-deps chromium
       - if: ${{ steps.pw-cache.outputs.cache-hit == 'true' }}
-        run: pnpm exec playwright install-deps chromium
+        run: pnpm --filter @open-changestack/schema exec playwright install-deps chromium
       - if: ${{ hashFiles('packages/extension/vite.config.ts') != '' }}
         run: pnpm --filter @open-changestack/extension build
       - if: ${{ hashFiles('packages/extension/playwright.config.ts') != '' }}
