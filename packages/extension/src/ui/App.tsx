@@ -19,6 +19,7 @@ import { OverviewView } from "./OverviewView.tsx";
 import { SearchPalette } from "./SearchPalette.tsx";
 import { StaleBanner } from "./StaleBanner.tsx";
 import { type ReviewEvent, SubmitBar } from "./SubmitBar.tsx";
+import { ThreadPanel } from "./ThreadPanel.tsx";
 import { useShortcuts } from "./useShortcuts.ts";
 import { WorkspaceHeader } from "./WorkspaceHeader.tsx";
 
@@ -99,6 +100,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
   const [activeHunkId, setActiveHunkId] = useState<string | null>(null);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
   const [selectedThread, setSelectedThread] = useState<ReviewThread | null>(null);
+  const [resolvedOverrides, setResolvedOverrides] = useState<Record<string, boolean>>({});
 
   const centerRef = useRef<HTMLDivElement>(null);
 
@@ -356,8 +358,9 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
         item: { kind: "finding", finding: f },
       });
     }
+    const isResolved = (t: ReviewThread): boolean => resolvedOverrides[t.id] ?? t.isResolved;
     for (const mt of data.mappedThreads) {
-      if (mt.layerId === null || mt.thread.isResolved || mt.thread.line === null) continue;
+      if (mt.layerId === null || isResolved(mt.thread) || mt.thread.line === null) continue;
       primary.push({
         sortLayer: orderOf(mt.layerId),
         path: mt.thread.path,
@@ -371,7 +374,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
         a.sortLayer - b.sortLayer || a.path.localeCompare(b.path) || a.line - b.line || a.findingFirst - b.findingFirst,
     );
     const outdated: Array<{ item: Item }> = data.mappedThreads
-      .filter((mt) => mt.layerId === null && !mt.thread.isResolved)
+      .filter((mt) => mt.layerId === null && !isResolved(mt.thread))
       .sort(
         (a, b) =>
           a.thread.path.localeCompare(b.thread.path) ||
@@ -379,7 +382,11 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       )
       .map((mt) => ({ item: { kind: "thread", thread: mt.thread, layerId: "" } as Item }));
     return [...primary.map((p) => p.item), ...outdated.map((o) => o.item)];
-  }, [artifact.findings, data.mappedThreads, model]);
+  }, [artifact.findings, data.mappedThreads, model, resolvedOverrides]);
+
+  const onResolvedChange = useCallback((threadId: string, isResolved: boolean): void => {
+    setResolvedOverrides((prev) => ({ ...prev, [threadId]: isResolved }));
+  }, []);
 
   const [itemCursor, setItemCursor] = useState(-1);
   const moveItem = useCallback(
@@ -523,18 +530,13 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
           onQueue={queueFinding}
         />
         {selectedThread ? (
-          <div className="ocs-finding" data-testid="ocs-thread">
-            <strong style={{ fontSize: 12 }}>
-              Thread on {selectedThread.path}
-              {selectedThread.line !== null ? `:${selectedThread.line}` : " (outdated)"}
-            </strong>
-            {selectedThread.comments.map((c) => (
-              <div key={c.id} style={{ fontSize: 12.5, marginTop: 4 }}>
-                <span style={{ color: "var(--ocs-text-muted)" }}>{c.author ?? "unknown"}: </span>
-                {c.body}
-              </div>
-            ))}
-          </div>
+          <ThreadPanel
+            key={selectedThread.id}
+            thread={selectedThread}
+            resolved={resolvedOverrides[selectedThread.id] ?? selectedThread.isResolved}
+            viewerLogin={auth.login}
+            onResolvedChange={onResolvedChange}
+          />
         ) : null}
         <button type="button" className="btn" style={{ fontSize: 12 }} onClick={openAskAi} disabled={!activeLayer}>
           Ask AI about this hunk

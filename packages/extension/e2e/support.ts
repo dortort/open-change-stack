@@ -244,6 +244,31 @@ export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOpti
         await route.fulfill(json({ data: { addPullRequestReview: { pullRequestReview: result } } }));
         return;
       }
+      if (query.includes("ReplyToReviewThread")) {
+        opts.onGraphql?.("ReplyToReviewThread", payload.variables, token);
+        await route.fulfill(
+          json({
+            data: {
+              addPullRequestReviewThreadReply: { comment: { id: "RC_reply1", url: "https://github.com/reply1" } },
+            },
+          }),
+        );
+        return;
+      }
+      if (query.includes("ResolveReviewThread")) {
+        opts.onGraphql?.("ResolveReviewThread", payload.variables, token);
+        await route.fulfill(
+          json({ data: { resolveReviewThread: { thread: { id: payload.variables.threadId, isResolved: true } } } }),
+        );
+        return;
+      }
+      if (query.includes("UnresolveReviewThread")) {
+        opts.onGraphql?.("UnresolveReviewThread", payload.variables, token);
+        await route.fulfill(
+          json({ data: { unresolveReviewThread: { thread: { id: payload.variables.threadId, isResolved: false } } } }),
+        );
+        return;
+      }
       await route.fulfill(json({ data: {} }));
       return;
     }
