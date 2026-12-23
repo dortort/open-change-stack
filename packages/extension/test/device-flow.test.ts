@@ -188,6 +188,49 @@ describe("DeviceFlowController", () => {
     expect(controller.getState()).toMatchObject({ status: "error", code: "access_denied" });
   });
 
+  it("does not run two concurrent poll loops after cancel and restart", async () => {
+    const gates: Array<() => void> = [];
+    let tokenPolls = 0;
+    const deps: DeviceFlowDeps = {
+      fetchImpl: (async (url: string | URL | Request) => {
+        const u = String(url);
+        const headers = new Headers();
+        let body: unknown = {};
+        if (u.includes("/login/device/code")) body = DEVICE_CODE;
+        else if (u.includes("/login/oauth/access_token")) {
+          tokenPolls++;
+          body = { error: "authorization_pending" };
+        } else if (u.includes("/user")) {
+          body = { login: "octocat" };
+          headers.set("x-oauth-scopes", "repo, read:user");
+        }
+        return { ok: true, headers, json: async () => body } as Response;
+      }) as unknown as typeof fetch,
+      now: () => 1_000_000,
+      sleep: () => new Promise<void>((resolve) => gates.push(resolve)),
+      persist: async () => {},
+      onSignedIn: async () => {},
+      openUrl: async () => {},
+    };
+    const controller = new DeviceFlowController(deps);
+    const flush = async (): Promise<void> => {
+      for (let i = 0; i < 30; i++) await Promise.resolve();
+    };
+
+    await controller.start("repo", "client-123"); // loop A parks at gates[0]
+    await controller.cancel();
+    await controller.start("repo", "client-123"); // loop B parks at gates[1]
+    expect(gates).toHaveLength(2);
+
+    gates[0]?.(); // wake the stale loop A: it must notice it is stale and not poll
+    await flush();
+    expect(tokenPolls).toBe(0);
+
+    gates[1]?.(); // wake loop B: exactly one poll
+    await flush();
+    expect(tokenPolls).toBe(1);
+  });
+
   it("expires when the device code lifetime elapses", async () => {
     const { controller } = makeController({
       deviceCode: { ...DEVICE_CODE, expires_in: 0 },
