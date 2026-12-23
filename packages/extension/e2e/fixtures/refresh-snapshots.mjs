@@ -100,7 +100,14 @@ function strip(dom) {
   for (const input of document.querySelectorAll('input[name="authenticity_token"], input[type="hidden"]')) {
     if (input.getAttribute("value")) input.setAttribute("value", "");
   }
-  for (const el of document.querySelectorAll("[data-csrf-token]")) el.removeAttribute("data-csrf-token");
+  const isTracking = (name) =>
+    /^data-(hydro|octo|ga|analytics)/.test(name) || name.endsWith("-hmac") || name === "data-csrf-token";
+  for (const el of document.querySelectorAll("*")) {
+    for (const attr of [...el.attributes]) {
+      if (isTracking(attr.name)) el.removeAttribute(attr.name);
+      else if (attr.name === "data-nonce" || attr.name.endsWith("-nonce")) el.setAttribute(attr.name, "");
+    }
+  }
 }
 
 function synthesizeBotComment(document, renderedHtml) {
