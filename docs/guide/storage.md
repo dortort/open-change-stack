@@ -46,7 +46,7 @@ By default the same-repository workflow listens for the `closed` event, and on c
 
 This is a deliberate fail-closed behavior: once the data is gone, nothing pretends it is still there.
 
-If you want to keep the snapshots forever, to browse the analysis of a merged pull request later for instance, **remove `closed` from the workflow's trigger types**. The refs are then never deleted and remain in your repository's git database. The cost is storage: one small gzipped blob per analyzed commit, kept indefinitely. This is the only knob; there is no separate retention input. For fork-only repositories the cleanup is a separate workflow, described in [Fork pull request setup](/guide/fork-prs#cleaning-up-refs-for-fork-only-repositories).
+If you want to keep the snapshots forever, to browse the analysis of a merged pull request later for instance, **remove `closed` from the workflow's trigger types**. The refs are then never deleted and remain in your repository's git database. The cost is storage: one small gzipped blob per analyzed commit, kept indefinitely. This is the only knob; there is no separate retention input. Fork pull requests are cleaned up by a separate workflow, because the same-repository workflow skips fork closes; see [Fork pull request setup](/guide/fork-prs#cleaning-up-refs-for-fork-pull-requests).
 
 ## What is stored
 

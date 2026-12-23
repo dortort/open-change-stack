@@ -53,9 +53,9 @@ After a maintainer reviews a fork pull request's changes and decides it is safe 
 
 The fork workflow triggers only on `labeled`, so a later push to the fork does not re-run the analysis, and re-applying a label that is already on the pull request emits no new `labeled` event. After each new push to a fork pull request, review the new commits, then **remove the `changestack:run` label and add it again** to analyze the new head. Until you do, the previous analysis stays in place, and the extension shows it as stale and disables submission. This differs from the same-repository workflow, where the force label persists across pushes and does not need to be cycled.
 
-## Cleaning up refs for fork-only repositories
+## Cleaning up refs for fork pull requests
 
-If a repository uses **only** the fork workflow, the fork workflow never sees the `closed` event (it triggers on `labeled`), so the refs the Action writes are never deleted. Add a cleanup workflow:
+The same-repository workflow deletes a pull request's refs on its `closed` event, but its job `if` requires `head.repo.full_name == github.repository`, so it skips the `closed` event of a fork pull request. The fork workflow listens only to `labeled`, so it never sees a close either. **Whenever you install the fork workflow, install this cleanup workflow as well**, whether or not you also run the same-repository workflow. Without it, the Tier 2 refs of closed fork pull requests are never deleted.
 
 ```yaml
 name: Change Stack cleanup
@@ -73,7 +73,18 @@ jobs:
           api-only: "true"
 ```
 
-On a closed event the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. There is no checkout and no model call. If you want to keep the per-commit snapshots forever instead, leave this workflow out; the trade-off is explained in [Payload storage](/guide/storage#retention).
+On a closed event the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. There is no checkout and no model call.
+
+If you also run the same-repository workflow, this cleanup workflow fires on same-repository closes too, which that workflow already cleans up. The duplicate delete is harmless. To limit the cleanup to fork pull requests in that setup, add a job condition below the `cleanup` job; the rest of the workflow stays as above:
+
+```yaml
+jobs:
+  cleanup:
+    if: github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+```
+
+If you want to keep the per-commit snapshots forever instead, leave the cleanup workflow out; the trade-off is explained in [Payload storage](/guide/storage#retention).
 
 ## A note on head movement
 

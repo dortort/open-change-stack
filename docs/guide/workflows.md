@@ -1,6 +1,6 @@
 # Workflows
 
-This page shows the three workflow files a consuming repository uses and explains each one line by line. Same-repository pull requests use the first; fork pull requests use the second; a repository that uses only the fork path adds the third for cleanup.
+This page shows the three workflow files a consuming repository uses and explains each one line by line. Same-repository pull requests use the first; fork pull requests use the second; any repository that installs the fork workflow also installs the third to clean up the refs of closed fork pull requests.
 
 ::: info Example files
 The example files live at `docs/examples/workflows/` in this repository. Copy them from there rather than retyping; the blocks below reproduce them for reference.
@@ -99,9 +99,9 @@ jobs:
 
 Because this workflow triggers only on `labeled`, a later push to the fork does not re-run the analysis, and re-applying a label already on the pull request emits no new `labeled` event. After each new push, review the new commits, then **remove the `changestack:run` label and add it again** to analyze the new head. Until you do, the previous analysis stays and the extension shows it as stale. Unlike the same-repository force label, the fork label must be cycled on every push.
 
-## Cleanup for fork-only repositories
+## Cleanup for fork pull requests
 
-A repository that uses only the fork workflow never receives a `closed` event there, so it adds `changestack-cleanup.yml` to delete refs when a pull request closes.
+The same-repository workflow deletes a pull request's refs on its `closed` event, but its job `if` requires the head to be this repository, so it skips fork closes, and the fork workflow triggers only on `labeled`. Neither one cleans up a closed fork pull request, so `changestack-cleanup.yml` does. Install it whenever you install the fork workflow, whether or not you also run the same-repository workflow.
 
 ```yaml
 name: Change Stack cleanup
@@ -119,7 +119,7 @@ jobs:
           api-only: "true"
 ```
 
-On close the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. Leaving this workflow out keeps the snapshots forever; see [the retention trade-off](/guide/storage#retention).
+On close the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. With both this and the same-repository workflow installed, it also fires on same-repository closes, which the same-repository workflow already handles; the duplicate delete is harmless, and [Fork pull request setup](/guide/fork-prs#cleaning-up-refs-for-fork-pull-requests) shows an optional job condition that limits it to forks. Leaving this workflow out keeps the snapshots forever; see [the retention trade-off](/guide/storage#retention).
 
 ## API-only mode
 
