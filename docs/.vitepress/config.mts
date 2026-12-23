@@ -1,7 +1,25 @@
+import { execFileSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { withMermaid } from "vitepress-plugin-mermaid";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const schemaDir = join(repoRoot, "packages", "schema", "generated");
+const genScript = join(repoRoot, "packages", "schema", "scripts", "gen-json-schema.ts");
+const PUBLISHED_SCHEMAS = ["changestack-artifact-v1.schema.json"];
 
 export default withMermaid({
   base: "/open-change-stack/",
+  async buildEnd(siteConfig) {
+    if (PUBLISHED_SCHEMAS.some((name) => !existsSync(join(schemaDir, name)))) {
+      execFileSync(process.execPath, [genScript], { stdio: "inherit" });
+    }
+    mkdirSync(siteConfig.outDir, { recursive: true });
+    for (const name of PUBLISHED_SCHEMAS) {
+      cpSync(join(schemaDir, name), join(siteConfig.outDir, name));
+    }
+  },
   lang: "en-US",
   title: "Open Change Stack",
   description: "Zero-hosting layered code review for GitHub pull requests: a GitHub Action and a Chrome extension.",

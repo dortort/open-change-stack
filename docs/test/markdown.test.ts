@@ -1,7 +1,9 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import docsConfig from "../.vitepress/config.mts";
 
 const testFile = fileURLToPath(import.meta.url);
 const docsDir = resolve(dirname(testFile), "..");
@@ -277,6 +279,28 @@ describe("quoted UI and error strings match the source", () => {
       expect(source.includes(quote), `extension/action source should contain: ${quote}`).toBe(true);
     });
   }
+});
+
+describe("published artifact JSON Schema", () => {
+  const schemaName = "changestack-artifact-v1.schema.json";
+  const base = (docsConfig as { base?: string }).base ?? "/";
+  const buildEnd = (docsConfig as { buildEnd?: (c: { outDir: string }) => Promise<void> }).buildEnd;
+
+  it("is produced by the build and copied into the VitePress output", async () => {
+    expect(buildEnd, "config.mts must define a buildEnd hook").toBeTypeOf("function");
+    const outDir = mkdtempSync(join(tmpdir(), "ocs-docs-schema-"));
+    await buildEnd?.({ outDir });
+    const published = join(outDir, schemaName);
+    expect(fileExists(published)).toBe(true);
+    const schema = JSON.parse(readFileSync(published, "utf8"));
+    expect(schema.$schema).toBeTruthy();
+    expect(schema.properties?.schema_version).toBeTruthy();
+  });
+
+  it("is linked from the artifact-format page at its published path", () => {
+    const page = readFileSync(join(docsDir, "architecture", "artifact-schema.md"), "utf8");
+    expect(page.includes(`${base}${schemaName}`)).toBe(true);
+  });
 });
 
 describe("README quick start", () => {
