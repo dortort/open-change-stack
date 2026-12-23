@@ -88,7 +88,7 @@ function randomLlm(rng: () => number): LlmOutput {
       cohort_id: pick(rng, COHORT_IDS),
       order: Math.floor(rng() * 7),
       title: rng() < 0.2 ? "x".repeat(300) : `Layer ${i}`,
-      rationale: "rationale " + "word ".repeat(Math.floor(rng() * 40)),
+      rationale: `rationale ${"word ".repeat(Math.floor(rng() * 40))}`,
       risk: pick(rng, RISKS),
       diagram:
         rng() < 0.25
