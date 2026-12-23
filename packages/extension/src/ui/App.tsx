@@ -19,6 +19,7 @@ import { OverviewView } from "./OverviewView.tsx";
 import { SearchPalette } from "./SearchPalette.tsx";
 import { StaleBanner } from "./StaleBanner.tsx";
 import { type ReviewEvent, SubmitBar } from "./SubmitBar.tsx";
+import { ThreadList } from "./ThreadList.tsx";
 import { type ThreadComment, ThreadPanel } from "./ThreadPanel.tsx";
 import { useShortcuts } from "./useShortcuts.ts";
 import { WorkspaceHeader } from "./WorkspaceHeader.tsx";
@@ -390,6 +391,28 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     return [...primary.map((p) => p.item), ...outdated.map((o) => o.item)];
   }, [artifact.findings, data.mappedThreads, model, resolvedOverrides]);
 
+  const panelThreads = useMemo(() => {
+    const isResolved = (t: ReviewThread): boolean => resolvedOverrides[t.id] ?? t.isResolved;
+    const onLayer = data.mappedThreads
+      .filter(
+        (mt) => mt.layerId !== null && activeLayer !== null && mt.layerId === activeLayer.id && !isResolved(mt.thread),
+      )
+      .sort((a, b) => a.thread.path.localeCompare(b.thread.path) || (a.thread.line ?? 0) - (b.thread.line ?? 0));
+    const outdated = data.mappedThreads
+      .filter((mt) => mt.layerId === null && !isResolved(mt.thread))
+      .sort(
+        (a, b) =>
+          a.thread.path.localeCompare(b.thread.path) ||
+          (a.thread.comments[0]?.createdAt ?? "").localeCompare(b.thread.comments[0]?.createdAt ?? ""),
+      );
+    return [...onLayer, ...outdated];
+  }, [data.mappedThreads, resolvedOverrides, activeLayer]);
+
+  const selectThread = useCallback((thread: ReviewThread): void => {
+    setSelectedFindingId(null);
+    setSelectedThread(thread);
+  }, []);
+
   const onResolvedChange = useCallback((threadId: string, isResolved: boolean): void => {
     setResolvedOverrides((prev) => ({ ...prev, [threadId]: isResolved }));
   }, []);
@@ -561,6 +584,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
           selectedFindingId={selectedFindingId}
           onQueue={queueFinding}
         />
+        <ThreadList items={panelThreads} selectedId={selectedThread?.id ?? null} onSelect={selectThread} />
         {selectedThread ? (
           <ThreadPanel
             key={selectedThread.id}

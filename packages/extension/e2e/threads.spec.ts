@@ -165,3 +165,38 @@ test("fix 2: Shift+K after resolving the selected thread lands on the preceding 
   await page.keyboard.press("Shift+K");
   await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("Thread on p1.ts");
 });
+
+test("item 7: review threads are reachable by pointer, including the outdated bucket", async ({
+  context,
+  serviceWorker,
+}) => {
+  const page = await signInWorkspace(context, serviceWorker, {
+    threads: [
+      {
+        id: "RT_live",
+        path: "src/limiter/store.ts",
+        line: 10,
+        diffSide: "RIGHT",
+        comments: [
+          { id: "RT_live-c", body: "please recheck", author: "reviewer", createdAt: "2026-01-01T00:00:00Z", url: "u" },
+        ],
+      },
+      outdatedThread("RT_old", "src/gone.ts"),
+    ],
+  });
+
+  // open the layer the live thread maps to; the thread list offers it without any keyboard use
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+  await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 20_000 });
+
+  const liveEntry = page.locator('[data-testid="ocs-thread-entry-RT_live"]');
+  await expect(liveEntry).toBeVisible();
+  await liveEntry.click();
+  await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("Thread on src/limiter/store.ts:10");
+
+  // the outdated bucket is reachable by pointer too
+  const oldEntry = page.locator('[data-testid="ocs-thread-entry-RT_old"]');
+  await expect(oldEntry).toBeVisible();
+  await oldEntry.click();
+  await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("Thread on src/gone.ts (outdated)");
+});
