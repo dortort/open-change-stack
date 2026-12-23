@@ -156,4 +156,18 @@ describe("createGitHubClient", () => {
     expect(result).toHaveLength(120);
     expect(result.every((r) => r.startsWith("refs/changestack/pr-1/"))).toBe(true);
   });
+
+  it("follows Link pagination over a real localhost server (port preserved)", async () => {
+    const refs: Record<string, string> = {};
+    for (let i = 0; i < 120; i++) refs[`refs/changestack/pr-1/sha${String(i).padStart(3, "0")}`] = `commit${i}`;
+    const server = createFakeGitHub(baseSeed({ refs }));
+    const { url, close } = await server.listen();
+    try {
+      const httpClient = createGitHubClient({ token: "t", apiUrl: url, owner: "acme", repo: "gateway" });
+      const result = await httpClient.listMatchingRefs("refs/changestack/pr-1/");
+      expect(result).toHaveLength(120);
+    } finally {
+      await close();
+    }
+  });
 });

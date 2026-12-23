@@ -335,7 +335,9 @@ export function createFakeGitHub(seed: FakeGitHubSeed): {
         const headers: Record<string, string> = {};
         for (const [k, v] of Object.entries(req.headers))
           headers[k.toLowerCase()] = Array.isArray(v) ? v.join(", ") : (v ?? "");
-        const result = handle({ method: req.method ?? "GET", url: req.url ?? "/", headers, body });
+        const host = headers.host ?? "127.0.0.1";
+        const url = `http://${host}${req.url ?? "/"}`;
+        const result = handle({ method: req.method ?? "GET", url, headers, body });
         res.writeHead(result.status, result.headers);
         res.end(result.body);
       });
