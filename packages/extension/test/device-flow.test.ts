@@ -119,7 +119,6 @@ describe("DeviceFlowController", () => {
   });
 
   it("takes the larger of interval+5 and the response interval on slow_down", async () => {
-    // DEVICE_CODE.interval is 5; a response interval of 30 exceeds 5 + 5, so max() must pick 30.
     const h: Handlers = {
       deviceCode: DEVICE_CODE,
       tokens: [{ error: "slow_down", interval: 30 }, { access_token: "tok" }],
@@ -217,16 +216,16 @@ describe("DeviceFlowController", () => {
       for (let i = 0; i < 30; i++) await Promise.resolve();
     };
 
-    await controller.start("repo", "client-123"); // loop A parks at gates[0]
+    await controller.start("repo", "client-123");
     await controller.cancel();
-    await controller.start("repo", "client-123"); // loop B parks at gates[1]
+    await controller.start("repo", "client-123");
     expect(gates).toHaveLength(2);
 
-    gates[0]?.(); // wake the stale loop A: it must notice it is stale and not poll
+    gates[0]?.();
     await flush();
     expect(tokenPolls).toBe(0);
 
-    gates[1]?.(); // wake loop B: exactly one poll
+    gates[1]?.();
     await flush();
     expect(tokenPolls).toBe(1);
   });

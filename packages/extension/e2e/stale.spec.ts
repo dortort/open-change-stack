@@ -46,7 +46,6 @@ test("a diff that fails to load shows the error panel with sign-in", async ({ co
   await expect(page.locator('[data-testid="ocs-error"]')).toBeVisible();
   await expect(page.locator('[data-testid="ocs-signin"]').first()).toBeVisible();
 
-  // the error host must cover the native PR content, not sit transparent over it (contract 5.4)
   const hostBg = await page.evaluate(() => {
     const host = document.getElementById("ocs-root");
     return host ? getComputedStyle(host).backgroundColor : "";

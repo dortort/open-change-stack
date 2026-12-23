@@ -185,7 +185,6 @@ test("item 7: review threads are reachable by pointer, including the outdated bu
     ],
   });
 
-  // open the layer the live thread maps to; the thread list offers it without any keyboard use
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
   await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 20_000 });
 
@@ -194,7 +193,6 @@ test("item 7: review threads are reachable by pointer, including the outdated bu
   await liveEntry.click();
   await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("Thread on src/limiter/store.ts:10");
 
-  // the outdated bucket is reachable by pointer too
   const oldEntry = page.locator('[data-testid="ocs-thread-entry-RT_old"]');
   await expect(oldEntry).toBeVisible();
   await oldEntry.click();
