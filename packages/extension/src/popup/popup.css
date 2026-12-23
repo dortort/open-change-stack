@@ -1,0 +1,142 @@
+:root {
+  --p-bg: #ffffff;
+  --p-border: #e2e8f0;
+  --p-text: #0f172a;
+  --p-muted: #64748b;
+  --p-accent: #4f46e5;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  width: 340px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  color: var(--p-text);
+  background: var(--p-bg);
+}
+
+.p-wrap {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.p-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.p-section {
+  border: 1px solid var(--p-border);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.p-section h3 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--p-muted);
+}
+
+.p-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.p-input,
+.p-select {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--p-border);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.p-btn {
+  padding: 6px 10px;
+  border: 1px solid var(--p-border);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.p-btn-primary {
+  background: var(--p-accent);
+  border-color: var(--p-accent);
+  color: #fff;
+}
+
+.p-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.p-muted {
+  color: var(--p-muted);
+  font-size: 12px;
+}
+
+.ocs-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ocs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn {
+  padding: 6px 10px;
+  border: 1px solid var(--p-border);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--p-accent);
+  border-color: var(--p-accent);
+  color: #fff;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ocs-usercode {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 26px;
+  letter-spacing: 0.16em;
+  font-weight: 700;
+  text-align: center;
+  padding: 8px;
+}
+
+.ocs-banner {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.ocs-banner-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}

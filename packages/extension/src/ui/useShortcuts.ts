@@ -1,0 +1,78 @@
+import { useEffect } from "react";
+
+export interface ShortcutHandlers {
+  nextHunk: () => void;
+  prevHunk: () => void;
+  nextLayer: () => void;
+  prevLayer: () => void;
+  nextItem: () => void;
+  prevItem: () => void;
+  toggleViewed: () => void;
+  openComposer: () => void;
+  openSearch: () => void;
+  toggleFocus: () => void;
+  escape: () => void;
+}
+
+function isEditable(target: EventTarget | undefined): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+}
+
+export function useShortcuts(handlers: ShortcutHandlers, enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const handle = (fn: () => void): void => {
+        event.preventDefault();
+        event.stopPropagation();
+        fn();
+      };
+
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        handle(handlers.openSearch);
+        return;
+      }
+      if (event.key === "Escape") {
+        handle(handlers.escape);
+        return;
+      }
+
+      if (isEditable(event.composedPath()[0])) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+      switch (event.key) {
+        case "J":
+          if (event.shiftKey) handle(handlers.nextItem);
+          break;
+        case "K":
+          if (event.shiftKey) handle(handlers.prevItem);
+          break;
+        case "j":
+          handle(handlers.nextHunk);
+          break;
+        case "k":
+          handle(handlers.prevHunk);
+          break;
+        case "[":
+          handle(handlers.prevLayer);
+          break;
+        case "]":
+          handle(handlers.nextLayer);
+          break;
+        case "v":
+          handle(handlers.toggleViewed);
+          break;
+        case "c":
+          handle(handlers.openComposer);
+          break;
+        case "f":
+          handle(handlers.toggleFocus);
+          break;
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [handlers, enabled]);
+}

@@ -1,0 +1,101 @@
+import { useEffect, useRef, useState } from "react";
+import { rpc } from "../content/rpc-client.ts";
+import type { AuthScope, DeviceFlowState } from "../shared/rpc.ts";
+import { DeviceCodePanel } from "./DeviceCodePanel.tsx";
+
+interface SignInProps {
+  onSignedIn: () => void;
+  showTokenHint?: boolean;
+}
+
+export function SignIn({ onSignedIn, showTokenHint = true }: SignInProps): React.JSX.Element {
+  const [state, setState] = useState<DeviceFlowState>({ status: "idle" });
+  const [scope, setScope] = useState<AuthScope>("repo");
+  const [available, setAvailable] = useState(true);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopPolling = (): void => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+  };
+
+  const apply = (next: DeviceFlowState): void => {
+    setState(next);
+    if (next.status === "signed_in") {
+      stopPolling();
+      onSignedIn();
+    } else if (next.status === "error" || next.status === "idle") {
+      stopPolling();
+    }
+  };
+
+  const startPolling = (): void => {
+    if (pollRef.current) return;
+    pollRef.current = setInterval(async () => {
+      const res = await rpc({ type: "auth.deviceFlow.state" });
+      if (res.ok) apply(res.data);
+    }, 2000);
+  };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount; polling helpers are stable for this component instance
+  useEffect(() => {
+    (async () => {
+      const config = await rpc({ type: "config.get" });
+      if (config.ok) {
+        setScope(config.data.scope);
+        setAvailable(config.data.deviceFlowAvailable);
+      }
+      const current = await rpc({ type: "auth.deviceFlow.state" });
+      if (current.ok && (current.data.status === "awaiting_user" || current.data.status === "requesting")) {
+        apply(current.data);
+        startPolling();
+      }
+    })();
+    return stopPolling;
+  }, []);
+
+  const start = async (): Promise<void> => {
+    const res = await rpc({ type: "auth.deviceFlow.start", scope });
+    if (res.ok) {
+      apply(res.data);
+      if (res.data.status === "awaiting_user" || res.data.status === "requesting") startPolling();
+    }
+  };
+
+  const open = (): void => {
+    void rpc({ type: "auth.deviceFlow.open" });
+  };
+
+  const cancel = async (): Promise<void> => {
+    const res = await rpc({ type: "auth.deviceFlow.cancel" });
+    if (res.ok) apply(res.data);
+  };
+
+  const inFlow = state.status === "awaiting_user" || state.status === "requesting" || state.status === "error";
+
+  return (
+    <div className="ocs-stack" data-testid="ocs-signin">
+      {inFlow ? (
+        <DeviceCodePanel state={state} onOpen={open} onCancel={cancel} onRetry={start} />
+      ) : (
+        <>
+          <button type="button" className="btn btn-primary" onClick={start} disabled={!available}>
+            Sign in with GitHub
+          </button>
+          {!available ? (
+            <div style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>
+              No OAuth client id is configured. Open the extension popup to set one or paste a token.
+            </div>
+          ) : null}
+          {showTokenHint ? (
+            <div style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>
+              Prefer a personal access token? Open the extension popup to paste one.
+            </div>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}
