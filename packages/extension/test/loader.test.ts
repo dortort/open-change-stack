@@ -121,6 +121,12 @@ describe("decodeEnvelope rejects an artifact that belongs to another pull reques
     expect(res.kind).toBe("ok");
   });
 
+  it("accepts the artifact when the route owner and repo differ only in case", async () => {
+    const env = await inlineEnvelope();
+    const res = await decodeEnvelope({ owner: "Acme", repo: "GateWay", number: 42 }, env);
+    expect(res.kind).toBe("ok");
+  });
+
   it("rejects the artifact when the route pull-request number differs", async () => {
     const env = await inlineEnvelope();
     const res = await decodeEnvelope({ owner: "acme", repo: "gateway", number: 43 }, env);

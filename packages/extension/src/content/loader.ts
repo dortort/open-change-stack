@@ -92,9 +92,8 @@ export async function decodeEnvelope(coords: PrCoords, envelope: TransportEnvelo
     return { kind: "invalid" };
   }
   if (artifact.snapshot.head_sha !== envelope.sha) return { kind: "invalid" };
-  if (artifact.snapshot.repo !== `${coords.owner}/${coords.repo}` || artifact.snapshot.pr_number !== coords.number) {
-    return { kind: "invalid" };
-  }
+  const sameRepo = artifact.snapshot.repo.toLowerCase() === `${coords.owner}/${coords.repo}`.toLowerCase();
+  if (!sameRepo || artifact.snapshot.pr_number !== coords.number) return { kind: "invalid" };
   return { kind: "ok", artifact };
 }
 
