@@ -1,0 +1,45 @@
+name: Smoke Live
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+concurrency:
+  group: smoke-live-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.action == 'closed' && github.event.repository.default_branch || '' }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @open-changestack/analyzer build && pnpm --filter @open-changestack/action build
+      - name: Start fake LLM
+        if: github.event.action != 'closed'
+        run: |
+          nohup node smoke/fake-llm-server.mjs > fake-llm.log 2>&1 &
+          for _ in $(seq 1 100); do
+            if [ -f smoke/.fake-llm-url ]; then break; fi
+            sleep 0.2
+          done
+          echo "FAKE_LLM_URL=$(cat smoke/.fake-llm-url)" >> "$GITHUB_ENV"
+          cat fake-llm.log || true
+      - uses: ./packages/action
+        with:
+          llm-provider: openai-compatible
+          llm-model: fake-model
+          llm-api-key: dummy-key
+          llm-base-url: ${{ env.FAKE_LLM_URL }}
+          storage-mode: auto
+          min-changed-lines: "0"
+          min-files: "0"
+          min-hunks: "0"
