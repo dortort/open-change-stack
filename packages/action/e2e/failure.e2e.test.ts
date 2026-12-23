@@ -53,6 +53,10 @@ describe("action e2e: failure", () => {
       const comments = gh.state.comments.get(42) ?? [];
       expect(comments).toHaveLength(1);
       expect(comments[0]?.body).toBe(existingBody);
+
+      expect(Number(result.outputs["effective-files"])).toBe(5);
+      expect(Number(result.outputs["effective-lines"])).toBeGreaterThan(0);
+      expect(Number(result.outputs["effective-hunks"])).toBeGreaterThan(0);
     } finally {
       await server.close();
       await llmServer.close();

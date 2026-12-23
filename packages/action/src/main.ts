@@ -5,10 +5,10 @@ import { readEventContext } from "./event.ts";
 import { createGitHubClient } from "./github-client.ts";
 import { readInputs } from "./inputs.ts";
 import { createActionLogger } from "./logger.ts";
-import { type PipelineResult, runPipeline } from "./pipeline.ts";
+import { PipelineError, type PipelineResult, runPipeline } from "./pipeline.ts";
 
-function setOutputs(result: PipelineResult | null): void {
-  const metrics = result?.metrics ?? null;
+function setOutputs(result: PipelineResult | null, metricsOverride: PipelineResult["metrics"] = null): void {
+  const metrics = result?.metrics ?? metricsOverride;
   core.setOutput("skipped", result?.skipped ? "true" : "false");
   core.setOutput("skip-reason", result?.skipReason ?? "");
   core.setOutput("effective-lines", String(metrics?.effectiveLines ?? 0));
@@ -33,7 +33,7 @@ async function main(): Promise<void> {
     result = await runPipeline({ inputs, event, gh, env, logger, grammarsDir });
     setOutputs(result);
   } catch (err) {
-    setOutputs(result);
+    setOutputs(result, err instanceof PipelineError ? err.metrics : null);
     core.setFailed(err instanceof Error ? err.message : String(err));
   }
 }

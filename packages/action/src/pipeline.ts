@@ -33,6 +33,15 @@ export interface PipelineResult {
   outcome: PublishOutcome | null;
 }
 
+export class PipelineError extends Error {
+  readonly metrics: GateDecision["metrics"] | null;
+  constructor(message: string, metrics: GateDecision["metrics"] | null, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "PipelineError";
+    this.metrics = metrics;
+  }
+}
+
 type Parity = { onlyLocal: number; onlyGitHub: number };
 
 export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
@@ -134,43 +143,47 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
     return skip(decision.reason, decision, parity);
   }
 
-  const generatedAt = env.OCS_NOW ?? deps.now?.();
-  const analysis = await analyze({
-    diff,
-    snapshot: {
-      repo: `${event.owner}/${event.repo}`,
+  try {
+    const generatedAt = env.OCS_NOW ?? deps.now?.();
+    const analysis = await analyze({
+      diff,
+      snapshot: {
+        repo: `${event.owner}/${event.repo}`,
+        prNumber: event.prNumber,
+        baseSha: pr.baseSha,
+        headSha: pr.headSha,
+        generatorVersion: GENERATOR_VERSION,
+        ...(generatedAt !== undefined ? { generatedAt } : {}),
+      },
+      contents: source.contents,
+      callers: source.callers,
+      llm: inputs.llm,
+      prContext: { title: pr.title, body: pr.body },
+      grammarsDir,
+      ...(deps.fetchImpl !== undefined ? { fetchImpl: deps.fetchImpl } : {}),
+      logger,
+    });
+
+    const artifact: ChangeStackArtifactV1 = analysis.artifact;
+    const outcome = await publishArtifact(publisherDeps, {
       prNumber: event.prNumber,
-      baseSha: pr.baseSha,
-      headSha: pr.headSha,
-      generatorVersion: GENERATOR_VERSION,
-      ...(generatedAt !== undefined ? { generatedAt } : {}),
-    },
-    contents: source.contents,
-    callers: source.callers,
-    llm: inputs.llm,
-    prContext: { title: pr.title, body: pr.body },
-    grammarsDir,
-    ...(deps.fetchImpl !== undefined ? { fetchImpl: deps.fetchImpl } : {}),
-    logger,
-  });
+      artifact,
+      storageMode: inputs.storageMode,
+    });
+    for (const w of outcome.warnings) logger.warn(w);
 
-  const artifact: ChangeStackArtifactV1 = analysis.artifact;
-  const outcome = await publishArtifact(publisherDeps, {
-    prNumber: event.prNumber,
-    artifact,
-    storageMode: inputs.storageMode,
-  });
-  for (const w of outcome.warnings) logger.warn(w);
+    const report: VerifierReport = analysis.report;
+    await writeStepSummary({
+      decision,
+      skipReason: null,
+      outcome,
+      report,
+      mode: analysis.mode,
+      parity,
+    });
 
-  const report: VerifierReport = analysis.report;
-  await writeStepSummary({
-    decision,
-    skipReason: null,
-    outcome,
-    report,
-    mode: analysis.mode,
-    parity,
-  });
-
-  return { skipped: false, skipReason: "", metrics: decision.metrics, outcome };
+    return { skipped: false, skipReason: "", metrics: decision.metrics, outcome };
+  } catch (err) {
+    throw new PipelineError(err instanceof Error ? err.message : String(err), decision.metrics, { cause: err });
+  }
 }
