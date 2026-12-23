@@ -89,13 +89,17 @@ jobs:
       matrix:
         package: [schema, analyzer, action, extension, test-support, docs]
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - if: ${{ contains(fromJSON(needs.changes.outputs.packages), matrix.package) }}
+        uses: actions/checkout@v7
+      - if: ${{ contains(fromJSON(needs.changes.outputs.packages), matrix.package) }}
+        uses: pnpm/action-setup@v6
+      - if: ${{ contains(fromJSON(needs.changes.outputs.packages), matrix.package) }}
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - if: ${{ contains(fromJSON(needs.changes.outputs.packages), matrix.package) }}
+        run: pnpm install --frozen-lockfile
       - if: ${{ contains(fromJSON(needs.changes.outputs.packages), matrix.package) }}
         run: pnpm --filter @open-changestack/${{ matrix.package }} test
 
