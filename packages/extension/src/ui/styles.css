@@ -492,23 +492,31 @@
   display: none;
 }
 
-/* narrow viewports: stack columns, hide nothing (AA32) */
+/* narrow viewports: stack the three regions full width, hide nothing (AA32) */
 @media (max-width: 900px) {
   .ocs-workspace:not([data-focus="1"]) {
     grid-template-columns: 1fr;
     grid-template-rows: 48px auto auto auto;
     overflow-y: auto;
   }
-  .ocs-workspace:not([data-focus="1"]) .ocs-region {
-    overflow-y: visible;
-  }
   .ocs-workspace:not([data-focus="1"]) .ocs-rail {
+    grid-row: 2;
+    grid-column: 1;
     border-right: none;
     border-bottom: 1px solid var(--border);
+    overflow-y: visible;
+  }
+  .ocs-workspace:not([data-focus="1"]) .ocs-center {
+    grid-row: 3;
+    grid-column: 1;
+    overflow-y: visible;
   }
   .ocs-workspace:not([data-focus="1"]) .ocs-panel {
+    grid-row: 4;
+    grid-column: 1;
     border-left: none;
     border-top: 1px solid var(--border);
+    overflow-y: visible;
   }
 }
 
