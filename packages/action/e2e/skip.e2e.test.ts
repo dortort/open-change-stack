@@ -1,6 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { STICKY_MARKER } from "@open-changestack/schema";
-import { createFakeGitHub, createFakeLlm, fixturePath, readFixture } from "@open-changestack/test-support";
+import { createFakeGitHub, createFakeLlm, readFixture } from "@open-changestack/test-support";
 import { describe, expect, test } from "vitest";
 import { classifySticky } from "../src/publisher.ts";
 import { BASE_INPUTS, llmInputs, runAction } from "./harness.ts";
