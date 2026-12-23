@@ -179,22 +179,40 @@ export function renderStickyComment(input: StickyRenderInput): string {
   return assemble(artifact, input, narrative, tableBody, form === "full", fullBlast);
 }
 
-export function renderSkipNotice(a: { headSha: string; reason: string; forceLabel: string }): string {
+function skipRemedyLine(a: { reason: string; forceLabel: string; forceable: boolean }): string | null {
+  if (a.forceable) return `Add the \`${a.forceLabel}\` label to run the analysis anyway.`;
+  if (a.reason.includes("above max-files")) return "Raise `max-files` or split the pull request to analyze it.";
+  return null;
+}
+
+export function renderSkipNotice(a: {
+  headSha: string;
+  reason: string;
+  forceLabel: string;
+  forceable: boolean;
+}): string {
   const sha7 = a.headSha.slice(0, 7);
+  const remedy = skipRemedyLine(a);
   return [
     STICKY_MARKER,
     "### Change Stack skipped",
     `No walkthrough was generated for \`${sha7}\`: ${a.reason}.`,
-    `Add the \`${a.forceLabel}\` label to run the analysis anyway.`,
+    ...(remedy !== null ? [remedy] : []),
   ].join("\n");
 }
 
-export function renderSupersededNotice(a: { headSha: string; reason: string; forceLabel: string }): string {
+export function renderSupersededNotice(a: {
+  headSha: string;
+  reason: string;
+  forceLabel: string;
+  forceable: boolean;
+}): string {
   const sha7 = a.headSha.slice(0, 7);
+  const remedy = skipRemedyLine(a);
   return [
     STICKY_MARKER,
     "### Change Stack superseded",
     `An earlier walkthrough was posted here, but at \`${sha7}\` the pull request no longer qualifies for analysis: ${a.reason}.`,
-    `Add the \`${a.forceLabel}\` label to run the analysis anyway.`,
+    ...(remedy !== null ? [remedy] : []),
   ].join("\n");
 }

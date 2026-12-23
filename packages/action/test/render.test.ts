@@ -185,27 +185,63 @@ describe("renderStickyComment", () => {
 });
 
 describe("notices", () => {
-  it("renders a skip notice whose second line classifies it", () => {
+  it("keeps the force-label sentence for a forceable gate skip", () => {
     const body = renderSkipNotice({
       headSha: "abcdef1234567",
       reason: "Below configured lower bound (0/2 files)",
       forceLabel: "changestack:force",
+      forceable: true,
     });
     const lines = body.split("\n");
     expect(lines[0]).toBe("<!-- open-changestack:sticky-v1 -->");
     expect(lines[1]).toBe("### Change Stack skipped");
     expect(body).toContain("No walkthrough was generated for `abcdef1`");
-    expect(body).toContain("Add the `changestack:force` label");
+    expect(body).toContain("Add the `changestack:force` label to run the analysis anyway.");
   });
 
-  it("renders a superseded notice whose second line classifies it", () => {
-    const body = renderSupersededNotice({
+  it("does not tell the user to add the force label for a max-files skip", () => {
+    const body = renderSkipNotice({
+      headSha: "abcdef1234567",
+      reason: "Pull request changes 300 files, above max-files (250)",
+      forceLabel: "changestack:force",
+      forceable: false,
+    });
+    expect(body).not.toContain("label to run the analysis anyway");
+    expect(body).toContain("Raise `max-files` or split the pull request to analyze it.");
+  });
+
+  it("omits the remedy entirely for a non-forceable skip with no specific remedy", () => {
+    const body = renderSkipNotice({
       headSha: "abcdef1234567",
       reason: "No diff hunks to analyze",
+      forceLabel: "changestack:force",
+      forceable: false,
+    });
+    expect(body).not.toContain("label to run the analysis anyway");
+    expect(body).not.toContain("Raise `max-files`");
+    expect(body.split("\n")).toHaveLength(3);
+  });
+
+  it("keeps the force-label sentence for a forceable superseded notice", () => {
+    const body = renderSupersededNotice({
+      headSha: "abcdef1234567",
+      reason: "Below configured lower bound (0/2 files)",
       forceLabel: "ship",
+      forceable: true,
     });
     const lines = body.split("\n");
     expect(lines[1]).toBe("### Change Stack superseded");
-    expect(body).toContain("Add the `ship` label");
+    expect(body).toContain("Add the `ship` label to run the analysis anyway.");
+  });
+
+  it("drops the force-label sentence for a non-forceable superseded notice", () => {
+    const body = renderSupersededNotice({
+      headSha: "abcdef1234567",
+      reason: "Pull request changes 300 files, above max-files (250)",
+      forceLabel: "ship",
+      forceable: false,
+    });
+    expect(body).not.toContain("label to run the analysis anyway");
+    expect(body).toContain("Raise `max-files` or split the pull request to analyze it.");
   });
 });
