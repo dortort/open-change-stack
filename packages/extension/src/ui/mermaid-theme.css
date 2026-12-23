@@ -1,0 +1,32 @@
+.ocs-diagram :where(.node rect, .node circle, .node polygon, .node path) {
+  fill: var(--ocs-surface);
+  stroke: var(--ocs-accent);
+  stroke-width: 1px;
+}
+
+.ocs-diagram :where(.node .label, .nodeLabel, text) {
+  fill: var(--ocs-text);
+  color: var(--ocs-text);
+  font-family: var(--ocs-font);
+  font-size: 12px;
+}
+
+.ocs-diagram :where(.edgePath path, .flowchart-link, line) {
+  stroke: var(--ocs-border-strong);
+  stroke-width: 1px;
+  fill: none;
+}
+
+.ocs-diagram :where(.edgeLabel) {
+  fill: var(--ocs-text-muted);
+  background: var(--ocs-surface);
+}
+
+.ocs-diagram :where(.marker, marker path) {
+  fill: var(--ocs-border-strong);
+  stroke: var(--ocs-border-strong);
+}
+
+.ocs-diagram :where([data-ocs-node]) {
+  cursor: pointer;
+}
