@@ -54,9 +54,11 @@ Line by line:
 - **`actions/checkout@v7` with `if: github.event.action != 'closed'`.** The checkout is skipped on close, because a closed pull request's merge ref may no longer exist and the only work left is deleting refs. `fetch-depth: 0` fetches full history so the Action can compute the merge base and diff locally.
 - **The Action step** passes the provider, model and key, and sets a small gate: skip pull requests under 40 changed lines or 2 files unless a path in `always-run-paths` is touched. See [the Stage 0 gate](/guide/stage-0).
 
-### Re-labelling after a push
+### Re-labelling after a push (same-repository)
 
-The force label is honored on the `labeled` event and whenever the label is present on a later `synchronize`. If you apply the force label and then push more commits, the new commits re-run the analysis because the label is still on the pull request and the gate sees it. You do not need to remove and re-apply the label after each push. Removing the label stops forcing; the gate then decides each later run on its thresholds again.
+For the same-repository workflow, the force label is honored on the `labeled` event and whenever the label is present on a later `synchronize`. If you apply the force label and then push more commits, the new commits re-run the analysis because the label is still on the pull request and the gate sees it. You do not need to remove and re-apply the label after each push. Removing the label stops forcing; the gate then decides each later run on its thresholds again.
+
+The fork workflow behaves differently, because it listens only to `labeled`. See below.
 
 ## Fork pull requests
 
@@ -94,6 +96,8 @@ jobs:
 - **There is no checkout step.** Fork code is never written to disk or executed.
 - **`api-only: "true"`** reads the diff and file contents through the REST API and spawns no process.
 - **`force-label: "changestack:run"`** makes the gate treat that label as a force.
+
+Because this workflow triggers only on `labeled`, a later push to the fork does not re-run the analysis, and re-applying a label already on the pull request emits no new `labeled` event. After each new push, review the new commits, then **remove the `changestack:run` label and add it again** to analyze the new head. Until you do, the previous analysis stays and the extension shows it as stale. Unlike the same-repository force label, the fork label must be cycled on every push.
 
 ## Cleanup for fork-only repositories
 
