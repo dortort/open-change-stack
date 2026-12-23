@@ -173,7 +173,6 @@ export async function publishArtifact(
       : `Payload of ${payloadChars} chars exceeds 48000; published the walkthrough without a payload (storage-mode: comment-only)`;
     const warnings = [warning];
     if (form === "trimmed") warnings.push(`Comment trimmed to fit ${COMMENT_MAX_CHARS} characters`);
-    d.logger.warn(warning);
     return finish("markdown-only", body, form, null, warnings);
   }
 

@@ -238,7 +238,8 @@ describe("publishArtifact", () => {
     expect(fake.state.refs.size).toBe(0);
     const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
     expect(body).not.toContain("```changestack-v1");
-    expect(warnings.some((w) => w.includes("65536"))).toBe(true);
+    expect(outcome.warnings.some((w) => w.includes("65536"))).toBe(true);
+    expect(warnings).toEqual([]);
   });
 
   it("comment-only + payload over 48000 → markdown-only, warning about the payload size", async () => {
@@ -246,7 +247,8 @@ describe("publishArtifact", () => {
     const artifact = syntheticArtifact(120, 500, 3);
     const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "comment-only" });
     expect(outcome.tier).toBe("markdown-only");
-    expect(warnings.some((w) => w.includes("exceeds 48000"))).toBe(true);
+    expect(outcome.warnings.some((w) => w.includes("exceeds 48000"))).toBe(true);
+    expect(warnings).toEqual([]);
   });
 
   it("updates an existing sticky instead of creating a new one", async () => {
