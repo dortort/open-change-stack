@@ -1,0 +1,53 @@
+# Testing
+
+The test suite runs offline. No test needs a secret or the network: the GitHub API and the model providers are replaced by in-process fakes, and the browser tests route every request to committed fixtures. Each system invariant has at least one named test.
+
+## Layers of tests
+
+- **Unit tests** (Vitest) live in each package under `test/`. They cover the schema codec and diff parser, the analyzer's stages, the action's gate, inputs and publisher, and the extension's pure modules.
+- **Integration tests** (`tests/integration`) run cross-package flows: a fixture diff through the analyzer, the publisher and back through the extension's hydration, asserting the round trip and the no-source-duplication rule.
+- **End-to-end tests** (Playwright) run the built action as a child process against fake servers, and the built extension in Chromium against snapshot pages.
+
+Run them with `pnpm test` (unit and integration) and `pnpm test:e2e` (end-to-end), or filter to one package.
+
+## Schema parity
+
+The hunk id and the artifact codec must behave identically in Node and in the browser, because the Action computes ids in Node and the extension recomputes them in Chromium. A Playwright test bundles the schema source, loads it in a plain Chromium page, and asserts that the hunk ids and a round-tripped artifact match the Node results. The page is served over `https` first, because `crypto.subtle` is unavailable on `about:blank`.
+
+## Extension end-to-end snapshots
+
+The extension's end-to-end tests do not use hand-written HTML. They run against committed snapshots of real GitHub pages, so a change to GitHub's markup shows up as a failing test after the next refresh rather than passing silently against a stale hand-made fixture.
+
+The snapshots are:
+
+- `pr-page.html`, a real pull request page,
+- `pr-page.diff`, its REST diff,
+- `repo-home.html`, a repository home page,
+
+with the capture date recorded in `e2e/fixtures/SNAPSHOTS.md`. The pages are stripped of scripts, external stylesheets and markup the tests do not touch, so the committed files stay small, and they are routed at a fixed origin during the test.
+
+### Refreshing the snapshots
+
+Snapshots are refreshed by hand with the refresh script; it is never run in CI because it needs the network:
+
+```bash
+node packages/extension/e2e/fixtures/refresh-snapshots.mjs <public-pr-url>
+```
+
+The script saves the public pull request page and its diff and a repository home page. Until a real bot-authored sticky comment exists on a public pull request, it synthesizes the comment from real markup (rendering the publisher's Markdown through GitHub's markdown API and placing it in a clone of a real comment container authored by `github-actions[bot]`) and records in `SNAPSHOTS.md` which parts are synthesized. Once the Action has run on a public pull request of this repository, the snapshot is refreshed from the real bot comment.
+
+Because the selectors the extension relies on all live in one module, selector drift surfaces as a failing mount test right after a refresh.
+
+## Screenshots
+
+The screenshots used on the [extension pages](/guide/extension) are produced by the extension's end-to-end suite, not taken by hand. The screenshot test writes them to `docs/public/screenshots/` when run with the capture flag:
+
+```bash
+OCS_CAPTURE_SCREENSHOTS=1 pnpm --filter @open-changestack/extension screenshots
+```
+
+This keeps the images in step with the real UI.
+
+## Documentation tests
+
+The docs package has its own Vitest tests (`docs/test/`). They check that internal links resolve, that no published page contains unfinished-marker text, that double-brace expressions are wrapped so VitePress does not evaluate them, and that the one commercial product name the site is allowed to mention appears exactly where it should and nowhere else. Run them with `pnpm --filter @open-changestack/docs test`, and build the site with `pnpm --filter @open-changestack/docs build` before committing docs changes.

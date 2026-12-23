@@ -1,0 +1,125 @@
+# Install and review
+
+The extension adds a review workspace to the GitHub pull request page. It reads the walkthrough the Action posted, maps it onto the current diff, and lets you review layer by layer and submit a single native review.
+
+## Loading the extension
+
+The extension is not in the Chrome Web Store. You build it from source and load the unpacked build. This is the only supported way to install it today.
+
+1. Clone the repository and install dependencies with pnpm (see [Contributing](/development/contributing) for the toolchain).
+2. Build the extension:
+
+   ```bash
+   pnpm --filter @open-changestack/extension build
+   ```
+
+   This writes an unpacked extension to `packages/extension/dist`.
+3. Open `chrome://extensions` in a Chromium-based browser.
+4. Turn on **Developer mode** (top right).
+5. Click **Load unpacked** and select `packages/extension/dist`.
+
+The extension's action icon appears in the toolbar. A build without an embedded OAuth client id still works; you sign in with a personal access token, or with Device Flow after setting a client id in the popup. See [Authentication](/guide/authentication).
+
+When the extension updates, rebuild and press the reload button on the card in `chrome://extensions`.
+
+## The Change Stack tab
+
+Open a pull request that has a Change Stack comment. The content script adds a **Change Stack** tab to the pull request's tab bar, next to Conversation, Commits and Files changed.
+
+![The Change Stack workspace showing the overview with the cohort and layer rail](/screenshots/workspace-overview.png)
+
+The tab appears only on pull request pages, and only when a walkthrough payload is present on the page. On a skipped or superseded pull request, which has no payload, no tab appears. The extension adds exactly two nodes to the page (the tab link and the workspace container) and never moves, removes or restyles GitHub's own nodes. The native pull request page keeps working underneath.
+
+Clicking the tab opens the workspace. It overlays the area below the tab bar; closing it (the `Esc` key, or navigating away) removes the overlay and returns you to the native page.
+
+## How it loads a pull request
+
+When you open a pull request route, the content script runs a fixed sequence to find and hydrate the analysis:
+
+```mermaid
+flowchart TD
+  Route[PR route detected] --> Find[Find the payload]
+  Find --> FDom[Read the page DOM]
+  FDom -->|none| FFetch[Fetch the PR page HTML]
+  FFetch -->|none| FRest[REST: earliest bot sticky comment]
+  FRest -->|none| Nothing[No payload: inject nothing]
+  FDom --> Decode
+  FFetch --> Decode
+  FRest --> Decode{Decode artifact}
+  Decode -->|inline| Dec[gunzip + parse]
+  Decode -->|git ref| Blob[Fetch blob via service worker] --> Dec
+  Dec --> Live[Fetch live diff via service worker]
+  Live -->|error 401/403/404/429| Err[Show error with sign-in]
+  Live --> Parse[Parse unified diff]
+  Parse -->|duplicate or bad hunk| Err2[Show error, no layers]
+  Parse --> Head[Read live PR head]
+  Head -->|moved| Stale[Show stale banner, disable submit]
+  Head --> Hydrate[Map layers onto live hunks]
+  Hydrate --> Ready[Workspace ready]
+```
+
+The payload is found in a fixed fallback order: the page DOM, then a fetch of the same-origin pull request page, then a REST lookup of the earliest `github-actions[bot]` sticky comment. The live diff and the pull request head always come through the extension's service worker, which fetches the REST diff from `api.github.com`, with your token when signed in and anonymously otherwise. The content script never fetches the `.diff` URL itself, because GitHub redirects it to a host that sends no CORS headers.
+
+The loader fails closed. If no payload is found, it injects nothing (this is the normal case for skipped and superseded pull requests). If the diff cannot be fetched or cannot be parsed safely, it shows an error instead of a partial workspace, so nothing is ever shown as complete while hunks are hidden.
+
+## Reviewing layer by layer
+
+The workspace has three regions: a left rail of cohorts and layers, a center pane with the active layer's diff, and a right panel of findings.
+
+![A single layer selected, with its hunks in the center pane and findings on the right](/screenshots/workspace-layer.png)
+
+- The **left rail** lists each cohort and its layers in review order, foundation first. Each layer shows its order, title and a risk pill. A per-layer checkbox marks every hunk in the layer as viewed. The footer shows how many layers you have reviewed.
+- The **center pane** shows the active layer's title and rationale, its diagram if it has one, and the hunks that belong to it. Code is syntax-highlighted and the hunk list is virtualized, so large layers stay responsive.
+- The **right panel** shows the findings for the active layer: severity, location, title, explanation and, where the model provided one, a suggested change you can queue as a GitHub suggestion.
+
+A layer that the model attached a diagram to shows it above the hunks. Clicking a node in the diagram that is linked to a hunk scrolls that hunk into view and pulses it briefly.
+
+### Moved code
+
+When the analyzer detects that a block of lines moved from one place to another with only small edits, it collapses the moved lines into a banner so you are not re-reading relocated code.
+
+![A move banner summarizing relocated lines, collapsed by default](/screenshots/move-banner.png)
+
+The banner names where the code came from and went to, the similarity and the number of token edits. It is collapsed by default; **Show edits** expands it to the full lines so you can confirm the move for yourself. Because the move summary is based on a similarity threshold, a move can hide a small amount of real change; expanding it is how you check. This is noted in the [security model](/architecture/security#moved-code).
+
+### Search
+
+Press `Cmd+K` (or `Ctrl+K`) to open the search palette. It searches layers, findings and file paths and jumps to the match.
+
+![The search palette open over the workspace](/screenshots/search-palette.png)
+
+## Keyboard shortcuts
+
+The workspace captures these keys while it is open and your focus is not in a text field:
+
+| Key | Action |
+|---|---|
+| `j` / `k` | Next / previous hunk in the active layer |
+| `[` / `]` | Previous / next layer |
+| `Shift+J` / `Shift+K` | Next / previous item in the merged list of findings and unresolved review threads |
+| `v` | Toggle viewed on the active hunk, then move to the next unviewed hunk |
+| `c` | Open the comment composer on the active hunk |
+| `f` | Toggle Focus Mode, which hides the left rail and right panel |
+| `Cmd+K` / `Ctrl+K` | Open the search palette |
+| `Esc` | Close the topmost overlay, or exit the workspace if none is open |
+
+## Submitting a review
+
+Sign in first (see [Authentication](/guide/authentication)). Signing in is what enables writing back to GitHub; without it the workspace is read-only.
+
+![The submit bar with queued comments and the review event selector](/screenshots/review-submit.png)
+
+As you review, queue comments on hunks and GitHub suggestions from findings. They collect as drafts, keyed to the pull request and the exact head commit. When you are ready, the submit bar sends all of them through GitHub's GraphQL API in a **single** native review (comments, suggestions and your verdict: comment, approve or request changes), as you, on the commit the analysis describes.
+
+Submit is disabled when there are no drafts, when you are signed out, or when the snapshot is stale. A snapshot is stale when the pull request head has moved since the analysis was produced; the workspace shows a banner and blocks submission so you never attach a review to the wrong commit. Push a new commit and let the Action re-run, then review the fresh analysis.
+
+On success the drafts clear and the workspace reports how many threads were submitted. On failure the drafts are kept and the error is shown, so nothing is lost.
+
+## Remaining and stale hunks
+
+The extension always recomputes the diff from GitHub and compares it against the artifact:
+
+- A live hunk that no layer claims appears in a **Remaining changes** group, so nothing in the diff is hidden from you.
+- An artifact hunk that is no longer in the live diff is flagged stale on its reference.
+
+This is how the extension keeps its promise that every change is visible even when the analysis and the live diff disagree.

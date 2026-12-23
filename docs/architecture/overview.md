@@ -1,0 +1,67 @@
+# System overview
+
+Open Change Stack is two programs that share one data structure. The Action produces it; the extension consumes it. Neither keeps state anywhere except the pull request and your repository.
+
+```mermaid
+flowchart TB
+  subgraph CI[GitHub Actions]
+    Act[Action] --> An[Analyzer]
+    An --> LLM[Model provider]
+  end
+  subgraph GH[Your repository on GitHub]
+    Cmt[Sticky comment]
+    Ref[(refs/changestack/)]
+    PR[Pull request + diff]
+  end
+  subgraph Browser[Your browser]
+    Ext[Extension content script]
+    SW[Service worker]
+  end
+  PR --> Act
+  Act -->|artifact inline| Cmt
+  Act -->|large artifact| Ref
+  Cmt --> Ext
+  Ref --> SW --> Ext
+  Ext -->|live diff, PR state| SW
+  SW --> PR
+  Ext -->|review, comments, approval| SW
+```
+
+## The artifact
+
+The one thing the two halves share is the **artifact**: a versioned JSON document describing the change as ordered cohorts and layers of hunks, with findings, a per-layer diagram and a deterministic snapshot of the diff's statistics. It stores coordinates, ids and prose, never file bodies. Its shape is the [artifact format](/architecture/artifact-schema).
+
+The Action serializes the artifact, compresses it and either embeds it in the sticky comment or writes it to a git ref; see [Payload storage](/guide/storage). The extension finds it, decodes it, and maps it onto the live diff it fetches from GitHub.
+
+## The Action side
+
+The Action runs in CI on each pull request. It:
+
+1. reads the live pull request and decides whether to analyze it ([the Stage 0 gate](/guide/stage-0));
+2. gets the diff: from a local `git diff` when checked out, or from the REST API in [API-only mode](/guide/workflows#api-only-mode);
+3. runs the analyzer, which builds structure deterministically, asks the model for the narrative grouping, and verifies the merged result;
+4. publishes the artifact as a sticky comment and, when needed, a git ref.
+
+The full flow is the [analysis pipeline](/architecture/pipeline).
+
+## The extension side
+
+The extension is a Manifest V3 Chrome extension with three parts:
+
+- a **content script** that detects pull request routes, injects the Change Stack tab, and renders the workspace in a shadow root;
+- a **service worker** that holds the token, talks to GitHub's REST and GraphQL APIs, and makes the optional model calls for Ask AI;
+- a **popup** for sign-in and Ask AI configuration.
+
+Everything the extension renders from the model is plain text; the only HTML it injects is a sanitized Mermaid diagram. It loads no remote images or scripts. See the [security model](/architecture/security) and [the invariants](/architecture/invariants).
+
+## What runs where
+
+| Concern | Action (CI) | Extension (browser) |
+|---|---|---|
+| Diff source | `git diff` or REST | REST, via the service worker |
+| Hunk ids | computed from coordinates | recomputed and compared |
+| Model call | yes, to build the artifact | only for optional Ask AI |
+| Token | the workflow `GITHUB_TOKEN` | your token, stored locally |
+| Output | sticky comment + git ref | a native GitHub review |
+
+The hunk-id computation is identical on both sides, which is what lets the extension map the artifact onto a freshly parsed diff. That identity is tested in both Node and the browser.
