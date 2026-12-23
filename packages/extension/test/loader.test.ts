@@ -78,6 +78,24 @@ describe("loadWorkspace submit gating (contract 5.8)", () => {
   });
 });
 
+describe("loadWorkspace fails closed on an unmappable live diff (I1)", () => {
+  const DUP_DIFF =
+    "diff --git a/d.ts b/d.ts\n--- a/d.ts\n+++ b/d.ts\n@@ -1,1 +1,1 @@\n-a\n+b\n@@ -1,1 +1,1 @@\n-a\n+b\n";
+
+  it("I1: a live diff with a duplicate hunk id shows the error panel and no layers", async () => {
+    rpcMock.mockImplementation(async (req: { type: string }) => {
+      if (req.type === "gh.diff") return { ok: true, data: { text: DUP_DIFF } };
+      return { ok: true, data: {} };
+    });
+    const outcome = await loadWorkspace(COORDS, ENVELOPE, ARTIFACT, SIGNED_IN);
+    expect(outcome.kind).toBe("error");
+    if (outcome.kind !== "error") return;
+    expect(outcome.message).toBe("This diff cannot be mapped safely.");
+    expect(outcome.signIn).toBe(false);
+    expect("data" in outcome).toBe(false);
+  });
+});
+
 describe("decodeEnvelope distinguishes an unfetchable git-ref blob from a bad payload", () => {
   it("returns unavailable when gh.blob fails for a git-ref envelope", async () => {
     rpcMock.mockImplementation(async (req: { type: string }) => {
