@@ -1,0 +1,257 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const testFile = fileURLToPath(import.meta.url);
+const docsDir = resolve(dirname(testFile), "..");
+const repoRoot = resolve(docsDir, "..");
+
+const SKIP_DIRS = new Set([
+  "node_modules",
+  ".git",
+  "dist",
+  "generated",
+  "grammars",
+  "cache",
+  ".omc",
+  "test-results",
+  "playwright-report",
+]);
+
+const BINARY_EXT = new Set([
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".ico",
+  ".webp",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".zip",
+  ".gz",
+  ".wasm",
+  ".pdf",
+]);
+
+function walk(dir: string, keep: (path: string) => boolean): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (SKIP_DIRS.has(entry.name)) continue;
+      out.push(...walk(join(dir, entry.name), keep));
+    } else if (entry.isFile() && keep(join(dir, entry.name))) {
+      out.push(join(dir, entry.name));
+    }
+  }
+  return out;
+}
+
+function isUnderDesign(path: string): boolean {
+  const rel = relative(docsDir, path);
+  return rel === "design" || rel.startsWith(`design${"/"}`);
+}
+
+function publishedPages(): string[] {
+  return walk(docsDir, (p) => p.endsWith(".md"))
+    .filter((p) => !isUnderDesign(p))
+    .filter((p) => !relative(docsDir, p).startsWith(".vitepress"))
+    .sort();
+}
+
+function routeFor(page: string): string {
+  const rel = relative(docsDir, page).replace(/\\/g, "/").replace(/\.md$/, "");
+  if (rel === "index") return "/";
+  if (rel.endsWith("/index")) return `/${rel.slice(0, -"index".length)}`;
+  return `/${rel}`;
+}
+
+function stripFrontmatter(text: string): string {
+  if (!text.startsWith("---\n")) return text;
+  const end = text.indexOf("\n---", 4);
+  if (end === -1) return text;
+  const after = text.indexOf("\n", end + 1);
+  return after === -1 ? "" : text.slice(after + 1);
+}
+
+function stripFences(text: string): string {
+  const lines = text.split("\n");
+  const kept: string[] = [];
+  let inFence = false;
+  for (const line of lines) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      kept.push("");
+      continue;
+    }
+    kept.push(inFence ? "" : line);
+  }
+  return kept.join("\n");
+}
+
+// Matches the slugify used by VitePress (@mdit-vue/shared).
+function slugify(str: string): string {
+  return str
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/[\s-]+/g, "-")
+    .toLowerCase();
+}
+
+function headingSlugs(body: string): Set<string> {
+  const slugs = new Set<string>();
+  for (const line of body.split("\n")) {
+    const m = /^#{1,6}\s+(.*?)\s*$/.exec(line);
+    if (!m) continue;
+    const raw = m[1] ?? "";
+    const custom = /\{#([\w-]+)\}\s*$/.exec(raw);
+    if (custom?.[1]) {
+      slugs.add(custom[1]);
+    } else {
+      slugs.add(slugify(raw));
+    }
+  }
+  return slugs;
+}
+
+interface Page {
+  file: string;
+  route: string;
+  raw: string;
+  body: string;
+  slugs: Set<string>;
+}
+
+const pages: Page[] = publishedPages().map((file) => {
+  const raw = readFileSync(file, "utf8");
+  const body = stripFences(stripFrontmatter(raw));
+  return { file, route: routeFor(file), raw, body, slugs: headingSlugs(body) };
+});
+
+const routeToSlugs = new Map<string, Set<string>>(pages.map((p) => [p.route, p.slugs]));
+
+function extractLinks(page: Page): string[] {
+  const targets: string[] = [];
+  const linkRe = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+  for (const m of page.body.matchAll(linkRe)) {
+    if (m[1]) targets.push(m[1]);
+  }
+  // Home-page hero / sidebar style `link:` entries in frontmatter.
+  for (const m of page.raw.matchAll(/^\s*link:\s*(\/\S+)\s*$/gm)) {
+    if (m[1]) targets.push(m[1]);
+  }
+  return targets;
+}
+
+function fileExists(path: string): boolean {
+  try {
+    statSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe("documentation site markdown", () => {
+  it("finds the expected pages", () => {
+    expect(pages.length).toBeGreaterThanOrEqual(20);
+    expect(routeToSlugs.has("/")).toBe(true);
+  });
+
+  it("has no double-brace expression outside a ::: v-pre container", () => {
+    const offenders: string[] = [];
+    for (const page of pages) {
+      let inVpre = false;
+      page.body.split("\n").forEach((line, index) => {
+        const trimmed = line.trim();
+        if (trimmed.startsWith("::: v-pre")) inVpre = true;
+        else if (trimmed === ":::") inVpre = false;
+        if (!inVpre && line.includes("{{")) {
+          offenders.push(`${relative(repoRoot, page.file)}:${index + 1}`);
+        }
+      });
+    }
+    expect(offenders, `double braces must be wrapped in ::: v-pre:\n${offenders.join("\n")}`).toEqual([]);
+  });
+
+  it("has no broken internal links", () => {
+    const broken: string[] = [];
+    for (const page of pages) {
+      for (const target of extractLinks(page)) {
+        if (/^(https?:|mailto:|tel:)/.test(target)) continue;
+        const [pathPart = "", frag] = target.split("#");
+        let targetRoute = page.route;
+        if (pathPart !== "") {
+          const ext = /\.[a-z0-9]+$/i.exec(pathPart)?.[0] ?? "";
+          if (ext && ext !== ".md") {
+            const asset = join(docsDir, "public", pathPart.replace(/^\//, ""));
+            if (!fileExists(asset)) broken.push(`${relative(repoRoot, page.file)} -> ${target} (missing asset)`);
+            continue;
+          }
+          let resolved: string;
+          if (pathPart.startsWith("/")) {
+            const clean = pathPart.endsWith("/") ? `${pathPart}index` : pathPart;
+            resolved = join(docsDir, `${clean}.md`);
+            targetRoute = pathPart.endsWith("/") ? pathPart : pathPart;
+          } else {
+            resolved = resolve(dirname(page.file), `${pathPart.replace(/\.md$/, "")}.md`);
+            targetRoute = routeFor(resolved);
+          }
+          if (!fileExists(resolved)) {
+            broken.push(`${relative(repoRoot, page.file)} -> ${target} (missing page)`);
+            continue;
+          }
+        }
+        if (frag) {
+          const slugs = routeToSlugs.get(targetRoute);
+          if (!slugs?.has(frag)) {
+            broken.push(`${relative(repoRoot, page.file)} -> ${target} (missing anchor #${frag})`);
+          }
+        }
+      }
+    }
+    expect(broken, `broken internal links:\n${broken.join("\n")}`).toEqual([]);
+  });
+
+  it("has no unfinished-marker text", () => {
+    const markers = [/\bTODO\b/, /\bFIXME\b/, /\bTBD\b/, /coming soon/i];
+    const offenders: string[] = [];
+    for (const page of pages) {
+      page.raw.split("\n").forEach((line, index) => {
+        if (markers.some((re) => re.test(line))) {
+          offenders.push(`${relative(repoRoot, page.file)}:${index + 1}`);
+        }
+      });
+    }
+    expect(offenders, `unfinished markers:\n${offenders.join("\n")}`).toEqual([]);
+  });
+});
+
+describe("commercial product name", () => {
+  // Built from two parts so the literal name never appears in this test.
+  const name = ["Code", "Rabbit"].join("");
+
+  function countIn(path: string): number {
+    const text = readFileSync(path, "utf8");
+    return text.split(name).length - 1;
+  }
+
+  it("appears exactly twice in the repository, once in the README and once on the home page", () => {
+    const files = walk(repoRoot, (p) => !BINARY_EXT.has((/\.[a-z0-9]+$/i.exec(p)?.[0] ?? "").toLowerCase()));
+    const hits: Array<{ file: string; count: number }> = [];
+    let total = 0;
+    for (const file of files) {
+      const count = countIn(file);
+      if (count > 0) hits.push({ file: relative(repoRoot, file), count });
+      total += count;
+    }
+    const readme = hits.find((h) => h.file === "README.md");
+    const home = hits.find((h) => h.file === join("docs", "index.md"));
+    expect(total, `name found in:\n${hits.map((h) => `${h.file} (${h.count})`).join("\n")}`).toBe(2);
+    expect(readme?.count).toBe(1);
+    expect(home?.count).toBe(1);
+  });
+});

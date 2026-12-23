@@ -1,0 +1,69 @@
+# Analysis pipeline
+
+The Action turns a pull request into an artifact in a fixed sequence of stages. Everything except the single model call is deterministic, so the same diff and the same model output always produce the same artifact, byte for byte.
+
+```mermaid
+flowchart TD
+  Live[Read live PR: head, base, labels, title, body] --> Gate{Stage 0 gate}
+  Gate -->|skip| Skip[Publish skip or superseded notice]
+  Gate -->|run| Diff[Get diff: git or REST]
+  Diff --> Parse[Parse unified diff into hunks]
+  Parse --> Split{Any analyzable hunks?}
+  Split -->|only generated| Gen[Generated-only artifact, no model]
+  Split -->|yes| B[Stage B: structure]
+  B --> C[Stage C: synthesis]
+  C --> M[Merge deterministic + model parts]
+  Gen --> M
+  M --> D[Stage D: verify and repair]
+  D --> Pub[Publish artifact]
+```
+
+## Read the live pull request
+
+The live pull request is authoritative for the head and base commits, the labels, and the title and body. The workflow event can be stale on a re-run, so the Action re-reads the pull request rather than trusting the event payload.
+
+A `closed` event short-circuits everything: the Action deletes the pull request's refs and exits. A pull request above `max-files` is skipped here, before any diff is fetched.
+
+## Stage 0: the gate
+
+The gate decides whether to analyze the change, from the diff, the labels and your thresholds. This is covered in full in [the Stage 0 gate](/guide/stage-0). A skip publishes a notice (or nothing) and stops; the model is never called and no grammar is loaded.
+
+## Get and parse the diff
+
+With a checkout, the Action runs a pinned `git diff`: the options are fixed so that runner or repository configuration cannot change the paths or hunks. In API-only mode it fetches the REST diff instead. The diff is parsed into a manifest of hunks, each with a stable id computed from its path and coordinates.
+
+In checkout mode the Action also fetches GitHub's REST diff and compares the two hunk-id sets. Any disagreement is reported in a warning and the step summary; it never changes the artifact. This parity probe is how local-versus-GitHub differences are surfaced rather than hidden.
+
+If the diff has no analyzable hunks (only lockfiles and generated files), the Action takes the generated-only path: it builds a single generated layer, calls no model, and publishes. See [lockfile-only pull requests](/guide/stage-0#lockfile-only-pull-requests).
+
+## Stage B: structure
+
+Stage B builds everything that does not need a model, from the file contents:
+
+- **Symbols.** Tree-sitter grammars (for the supported languages) find the top-level symbols each hunk touches.
+- **Reading order.** Files are ordered foundation-first using their relative imports and a path-category ranking, so the model sees schema and core code before UI and tests.
+- **Moves.** Contiguous runs of deleted and added lines are compared; a close match becomes a semantic move, so relocated code is summarized instead of re-read.
+- **Upstream callers.** For exported symbols that changed, a repository search finds callers outside the diff (checkout mode only).
+
+Stage B is fail-soft: a file it cannot parse is skipped with no symbols or moves, and a runtime failure never aborts the run. Files whose language has no bundled grammar skip symbol and move analysis.
+
+## Stage C: synthesis
+
+Stage C is the one model call. It builds a prompt from the reading order, a hunk registry, the moves and the diff bodies, all wrapped so that nothing in the untrusted diff can be read as an instruction. The model returns only the narrative parts: the overview, cohorts, ordered layers, per-layer diagrams and findings. It never returns the statistics, snapshot, moves or upstream callers; those are computed deterministically.
+
+Small diffs go in a single pass. A diff over the token budget is split into directory batches that are mapped and then reduced into one result. An unusable response (cut off, refused, or not valid against the shape-only schema) is retried once for a single pass or the reduce call; a second failure fails the step. Map calls are never retried.
+
+## Merge and Stage D: verify
+
+Merge combines the model's narrative with the deterministic layers, the snapshot and the computed statistics. Stage D then verifies and repairs the merged whole so the final artifact is always valid:
+
+- out-of-range line numbers, over-long strings and invented ids are repaired, not rejected;
+- every hunk is placed in at least one layer, so anything the model left out lands in a fallback "Remaining Changes" layer;
+- findings are anchored to a real hunk on the stated side, or dropped;
+- each diagram is parsed and sanitized, and a diagram that fails or contains unsafe markup is dropped.
+
+Stage D never asks the model to try again. It is total: every shape-valid model output becomes a valid artifact. Because it is deterministic, the artifact is reproducible. The exact repairs are enforced by the [invariants](/architecture/invariants).
+
+## Publish
+
+Finally the Action serializes the artifact and publishes it as a sticky comment, with a git ref when the payload is too large for a comment. See [Payload storage](/guide/storage). A run that fails at any step leaves an existing walkthrough comment untouched.
