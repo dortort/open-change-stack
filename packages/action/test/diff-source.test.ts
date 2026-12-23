@@ -193,6 +193,27 @@ describe("createApiDiffSource", () => {
     expect(await source.getGitattributes()).toContain("linguist-generated");
   });
 
+  it("returns null for a file over 1 MiB or with a NUL byte, like the git source", async () => {
+    const seed = {
+      ...baseSeed,
+      files: {
+        mb42: {
+          ".gitattributes": "",
+          "vendor/bundle.js": "x".repeat(1024 * 1024 + 1),
+          "assets/logo.png": "PNG\u0000\u0000binary",
+        },
+        head42: {
+          "vendor/bundle.js": "x".repeat(1024 * 1024 + 1),
+          "assets/logo.png": "PNG\u0000\u0000binary",
+        },
+      },
+    };
+    const source = createApiDiffSource({ gh: client(seed), prNumber: 42, baseSha: "base42", headSha: "head42" });
+    expect(await source.contents.read("vendor/bundle.js", "base")).toBeNull();
+    expect(await source.contents.read("vendor/bundle.js", "head")).toBeNull();
+    expect(await source.contents.read("assets/logo.png", "head")).toBeNull();
+  });
+
   it("maps a 406 diff to the max-files guidance error", async () => {
     const seed = { ...baseSeed, pulls: { 42: { ...baseSeed.pulls[42], diff: { status: 406 } } } };
     const source = createApiDiffSource({ gh: client(seed), prNumber: 42, baseSha: "base42", headSha: "head42" });

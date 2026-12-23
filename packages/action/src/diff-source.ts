@@ -44,6 +44,12 @@ const DIFF_ARGS = [
   "--no-color",
 ];
 
+function clampFileContent(text: string): string | null {
+  if (Buffer.byteLength(text, "utf8") > MAX_FILE_BYTES) return null;
+  if (text.slice(0, 8000).includes("\u0000")) return null;
+  return text;
+}
+
 const execFileAsync = promisify(execFile);
 
 const defaultExec: Exec = async (cmd, args, opts) => {
@@ -87,9 +93,7 @@ export function createGitDiffSource(o: { cwd: string; baseSha: string; headSha: 
   async function show(ref: string, path: string): Promise<string | null> {
     try {
       const { stdout } = await run(["show", `${ref}:${path}`], SHOW_MAX_BUFFER);
-      if (Buffer.byteLength(stdout, "utf8") > MAX_FILE_BYTES) return null;
-      if (stdout.slice(0, 8000).includes("\u0000")) return null;
-      return stdout;
+      return clampFileContent(stdout);
     } catch {
       return null;
     }
@@ -161,7 +165,8 @@ export function createApiDiffSource(o: {
   const contents: FileContentReader = {
     async read(path: string, side: "base" | "head"): Promise<string | null> {
       const ref = side === "base" ? await getMergeBase() : headSha;
-      return gh.getFileContent(path, ref);
+      const text = await gh.getFileContent(path, ref);
+      return text === null ? null : clampFileContent(text);
     },
   };
 
