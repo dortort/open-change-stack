@@ -129,6 +129,17 @@ describe("Stage D step 2: reserved and duplicate ids", () => {
     const { artifact, report } = await verify(llm);
     expect(artifact.layers.some((l) => l.id === "layer-llm-1")).toBe(true);
     expect(report.renamedIds).toContainEqual({ from: "layer-generated", to: "layer-llm-1" });
+    expect(artifact.cohorts.some((c) => c.id === "cohort-llm-1")).toBe(true);
+    expect(report.renamedIds).toContainEqual({ from: "cohort-other", to: "cohort-llm-1" });
+  });
+
+  test("a reserved client-remaining layer id is renamed to layer-llm-1", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({ id: "client-remaining" })];
+    const { artifact, report } = await verify(llm);
+    expect(artifact.layers.some((l) => l.id === "client-remaining")).toBe(false);
+    expect(artifact.layers.some((l) => l.id === "layer-llm-1")).toBe(true);
+    expect(report.renamedIds).toContainEqual({ from: "client-remaining", to: "layer-llm-1" });
   });
 
   test("duplicate layer ids are suffixed", async () => {
@@ -141,6 +152,27 @@ describe("Stage D step 2: reserved and duplicate ids", () => {
     const ids = artifact.layers.map((l) => l.id);
     expect(ids).toContain("dup");
     expect(ids).toContain("dup-2");
+  });
+
+  test("duplicate cohort ids are suffixed", async () => {
+    const llm = baseLlm();
+    llm.cohorts = [
+      { id: "dup", order: 1, title: "A", intent: "intent" },
+      { id: "dup", order: 2, title: "B", intent: "intent" },
+    ];
+    llm.layers = [layer({ cohort_id: "dup" })];
+    const { report } = await verify(llm);
+    expect(report.renamedIds).toContainEqual({ from: "dup", to: "dup-2" });
+  });
+
+  test("duplicate finding ids are suffixed", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({})];
+    llm.findings = [finding({ id: "F" }), finding({ id: "F" })];
+    const { artifact } = await verify(llm);
+    const ids = artifact.findings.map((f) => f.id);
+    expect(ids).toContain("F");
+    expect(ids).toContain("F-2");
   });
 });
 
