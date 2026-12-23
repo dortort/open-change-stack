@@ -1,4 +1,4 @@
-function extractedCompute(items, factor, threshold, skipped) {
+export function process(items, factor, threshold, skipped) {
   const results = [];
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
@@ -9,7 +9,5 @@ function extractedCompute(items, factor, threshold, skipped) {
       skipped.push(item.id);
     }
   }
-  const total = results.reduce((acc, r) => acc + r.weight, 0);
-  const average = total / Math.max(results.length, 1);
-  return { results, total, average, skipped };
+  return results;
 }

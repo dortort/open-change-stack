@@ -1,12 +1,14 @@
+import { execFileSync } from "node:child_process";
 import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { SemanticMove } from "@open-changestack/schema";
+import { parseUnifiedDiff } from "@open-changestack/schema";
 import { describe, expect, test } from "vitest";
+import type { Node } from "web-tree-sitter";
 import { grammarForPath } from "../src/ast/languages.ts";
-import { detectMoves, type MoveCandidate } from "../src/ast/move-detector.ts";
+import { detectMoves, type MoveCandidate, moveCandidates } from "../src/ast/move-detector.ts";
 import { leafTokens } from "../src/ast/tokens.ts";
-import { parseRoot } from "./helpers.ts";
+import { sharedRuntime } from "./helpers.ts";
 
 const MOVES_DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "moves");
 
@@ -14,46 +16,64 @@ interface Expected {
   expectMove: boolean;
 }
 
-async function tokensForFile(path: string): Promise<string[]> {
-  const grammar = grammarForPath(path);
-  if (grammar === null) throw new Error(`no grammar for ${path}`);
-  const source = await readFile(path, "utf8");
-  const root = await parseRoot(grammar, source);
-  const lineCount = source.split("\n").length;
-  return leafTokens(grammar, root, 1, lineCount);
+function gitDiff(caseDir: string): string {
+  try {
+    return execFileSync("git", ["diff", "--no-index", "--no-color", "--no-ext-diff", "before", "after"], {
+      cwd: caseDir,
+      encoding: "utf8",
+      maxBuffer: 1 << 24,
+    });
+  } catch (err) {
+    const stdout = (err as { stdout?: string }).stdout;
+    if (typeof stdout === "string") return stdout;
+    throw err;
+  }
 }
 
-async function runCase(dir: string): Promise<{ moves: SemanticMove[]; expected: Expected }> {
-  const entries = await readdir(dir);
-  const beforeName = entries.find((e) => e.startsWith("before."));
-  const afterName = entries.find((e) => e.startsWith("after."));
-  if (beforeName === undefined || afterName === undefined) throw new Error(`missing before/after in ${dir}`);
-  const expected = JSON.parse(await readFile(join(dir, "expected.json"), "utf8")) as Expected;
-  const delTokens = await tokensForFile(join(dir, beforeName));
-  const addTokens = await tokensForFile(join(dir, afterName));
-  const del: MoveCandidate = {
-    side: "del",
-    path: beforeName,
-    startLine: 1,
-    endLine: delTokens.length,
-    hunkId: "h_0000000000a1",
-    tokens: delTokens,
-    nonTriviaLines: 10,
-  };
-  const add: MoveCandidate = {
-    side: "add",
-    path: afterName,
-    startLine: 1,
-    endLine: addTokens.length,
-    hunkId: "h_0000000000a2",
-    tokens: addTokens,
-    nonTriviaLines: 10,
-  };
-  return { moves: detectMoves([del, add]), expected };
+async function rootFor(
+  caseDir: string,
+  gitPath: string,
+  side: "del" | "add",
+  cache: Map<string, Node | null>,
+): Promise<Node | null> {
+  const rel = side === "del" ? gitPath.replace(/^after\//, "before/") : gitPath;
+  const abs = join(caseDir, rel);
+  const cached = cache.get(abs);
+  if (cached !== undefined) return cached;
+  let root: Node | null = null;
+  const grammar = grammarForPath(abs);
+  if (grammar !== null) {
+    try {
+      const source = await readFile(abs, "utf8");
+      const runtime = await sharedRuntime();
+      const handle = await runtime.parse(grammar, source);
+      root = handle?.root ?? null;
+    } catch {
+      root = null;
+    }
+  }
+  cache.set(abs, root);
+  return root;
 }
 
-describe("T2: move-detector benchmark corpus", () => {
-  test("recall >= 0.90 over positive cases, near-miss cases produce no move, no pair below 0.85", async () => {
+async function runCase(
+  caseDir: string,
+): Promise<{ candidates: MoveCandidate[]; moves: ReturnType<typeof detectMoves> }> {
+  const diff = await parseUnifiedDiff(gitDiff(caseDir), { isLinguistGenerated: () => false });
+  const cache = new Map<string, Node | null>();
+  const tokensFor = async (c: Omit<MoveCandidate, "tokens">): Promise<string[] | null> => {
+    const grammar = grammarForPath(c.path);
+    if (grammar === null) return null;
+    const root = await rootFor(caseDir, c.path, c.side, cache);
+    if (root === null) return null;
+    return leafTokens(grammar, root, c.startLine, c.endLine);
+  };
+  const candidates = await moveCandidates(diff.files, tokensFor);
+  return { candidates, moves: detectMoves(candidates) };
+}
+
+describe("T2: move-detector benchmark over real diffs", () => {
+  test("recall >= 0.90, no accepted pair below 0.85, near-miss cases produce no move", async () => {
     const caseDirs = (await readdir(MOVES_DIR, { withFileTypes: true }))
       .filter((d) => d.isDirectory())
       .map((d) => join(MOVES_DIR, d.name))
@@ -63,7 +83,9 @@ describe("T2: move-detector benchmark corpus", () => {
     let positives = 0;
     let recalled = 0;
     for (const dir of caseDirs) {
-      const { moves, expected } = await runCase(dir);
+      const expected = JSON.parse(await readFile(join(dir, "expected.json"), "utf8")) as Expected;
+      const { candidates, moves } = await runCase(dir);
+      expect(candidates.length, `real moveCandidates must extract runs for ${dir}`).toBeGreaterThanOrEqual(2);
       for (const move of moves) expect(move.similarity).toBeGreaterThanOrEqual(0.85);
       if (expected.expectMove) {
         positives += 1;

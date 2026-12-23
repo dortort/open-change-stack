@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "same tokens, only indentation changed" }
+{ "expectMove": true, "note": "same function body re-indented inside a class" }

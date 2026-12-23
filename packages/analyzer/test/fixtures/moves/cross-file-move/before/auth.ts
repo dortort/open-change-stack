@@ -9,6 +9,5 @@ export function validateSession(session, now) {
     return false;
   }
   const remaining = session.expiresAt - now;
-  const fresh = remaining > session.minRemaining;
-  return fresh;
+  return remaining > session.minRemaining;
 }

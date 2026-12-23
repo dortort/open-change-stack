@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "items->entries, item->entry: a handful of token edits" }
+{ "expectMove": true, "note": "transform relocated to pipeline.ts with entry->row renamed inside" }

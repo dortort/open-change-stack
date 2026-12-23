@@ -8,5 +8,4 @@ def compute(items, factor, threshold):
         else:
             skipped.append(item.id)
     total = sum(w for _, w in results)
-    average = total / max(len(results), 1)
-    return results, total, average, skipped
+    return results, total, skipped
