@@ -176,6 +176,14 @@ describe("T3: Stage D fuzzing", () => {
       const { artifact } = await verify(llm);
       expect(ChangeStackArtifactV1Schema.safeParse(artifact).success).toBe(true);
       expect(coveredIds(artifact)).toEqual(manifestIds);
+
+      const layerIds = artifact.layers.map((l) => l.id);
+      expect(new Set(layerIds).size, `duplicate layer id in seed ${seed}`).toBe(layerIds.length);
+      expect(layerIds, `reserved client-remaining survived in seed ${seed}`).not.toContain("client-remaining");
+      const cohortIds = artifact.cohorts.map((c) => c.id);
+      expect(new Set(cohortIds).size, `duplicate cohort id in seed ${seed}`).toBe(cohortIds.length);
+      const findingIds = artifact.findings.map((f) => f.id);
+      expect(new Set(findingIds).size, `duplicate finding id in seed ${seed}`).toBe(findingIds.length);
     }
   });
 
