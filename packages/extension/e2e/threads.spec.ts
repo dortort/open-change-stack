@@ -134,3 +134,34 @@ test("fix 1: a confirmed reply survives navigating away from the thread and back
   await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("my persisted reply");
   await expect(page.getByTestId("ocs-thread-comment")).toHaveCount(2);
 });
+
+test("fix 2: Shift+J after resolving the selected thread lands on the next thread, not the one after it", async ({
+  context,
+  serviceWorker,
+}) => {
+  const threads = ["p1.ts", "p2.ts", "p3.ts", "p4.ts"].map((p, i) => outdatedThread(`RT_${i}`, p));
+  const page = await signInWorkspace(context, serviceWorker, { threads });
+
+  await selectThreadByPath(page, "p2.ts");
+  await page.locator('[data-testid="ocs-thread-resolve"]').click();
+  await expect(page.locator('[data-testid="ocs-thread-resolve"]')).toHaveText("Unresolve");
+
+  await page.keyboard.press("Shift+J");
+  await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("Thread on p3.ts");
+  await expect(page.locator('[data-testid="ocs-thread"]')).not.toContainText("Thread on p4.ts");
+});
+
+test("fix 2: Shift+K after resolving the selected thread lands on the preceding thread", async ({
+  context,
+  serviceWorker,
+}) => {
+  const threads = ["p1.ts", "p2.ts", "p3.ts", "p4.ts"].map((p, i) => outdatedThread(`RT_${i}`, p));
+  const page = await signInWorkspace(context, serviceWorker, { threads });
+
+  await selectThreadByPath(page, "p2.ts");
+  await page.locator('[data-testid="ocs-thread-resolve"]').click();
+  await expect(page.locator('[data-testid="ocs-thread-resolve"]')).toHaveText("Unresolve");
+
+  await page.keyboard.press("Shift+K");
+  await expect(page.locator('[data-testid="ocs-thread"]')).toContainText("Thread on p1.ts");
+});

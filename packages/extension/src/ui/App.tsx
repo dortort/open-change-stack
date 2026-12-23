@@ -23,6 +23,12 @@ import { type ThreadComment, ThreadPanel } from "./ThreadPanel.tsx";
 import { useShortcuts } from "./useShortcuts.ts";
 import { WorkspaceHeader } from "./WorkspaceHeader.tsx";
 
+type MergedItem = { kind: "finding"; finding: Finding } | { kind: "thread"; thread: ReviewThread; layerId: string };
+
+function mergedItemKey(item: MergedItem): string {
+  return item.kind === "finding" ? `finding:${item.finding.id}` : `thread:${item.thread.id}`;
+}
+
 interface AppProps {
   coords: PrCoords;
   envelope: TransportEnvelope;
@@ -346,9 +352,9 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     }
   }, [activeLayer, activeHunkId, toggleHunkViewed, model, viewed, goToLayer, scrollToHunk]);
 
-  const mergedItems = useMemo(() => {
+  const mergedItems = useMemo<MergedItem[]>(() => {
     const orderOf = (layerId: string): number => model.layers.find((l) => l.id === layerId)?.order ?? 1e9;
-    type Item = { kind: "finding"; finding: Finding } | { kind: "thread"; thread: ReviewThread; layerId: string };
+    type Item = MergedItem;
     const primary: Array<{ sortLayer: number; path: string; line: number; findingFirst: number; item: Item }> = [];
     for (const f of artifact.findings) {
       primary.push({
@@ -393,14 +399,36 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     setPostedReplies((prev) => ({ ...prev, [threadId]: [...(prev[threadId] ?? []), comment] }));
   }, []);
 
-  const [itemCursor, setItemCursor] = useState(-1);
+  const selectedItemKey =
+    selectedFindingId !== null
+      ? `finding:${selectedFindingId}`
+      : selectedThread !== null
+        ? `thread:${selectedThread.id}`
+        : null;
+  const selectedAnchorRef = useRef(-1);
+
+  useEffect(() => {
+    if (selectedItemKey === null) return;
+    const idx = mergedItems.findIndex((i) => mergedItemKey(i) === selectedItemKey);
+    if (idx >= 0) selectedAnchorRef.current = idx;
+  }, [mergedItems, selectedItemKey]);
+
   const moveItem = useCallback(
     (delta: number): void => {
       if (mergedItems.length === 0) return;
-      const next = Math.min(Math.max(itemCursor + delta, 0), mergedItems.length - 1);
-      setItemCursor(next);
-      const item = mergedItems[next];
+      const idx = selectedItemKey !== null ? mergedItems.findIndex((i) => mergedItemKey(i) === selectedItemKey) : -1;
+      let target: number;
+      if (idx >= 0) {
+        target = Math.min(Math.max(idx + delta, 0), mergedItems.length - 1);
+      } else if (selectedAnchorRef.current >= 0) {
+        const anchor = selectedAnchorRef.current;
+        target = delta > 0 ? Math.min(anchor, mergedItems.length - 1) : Math.max(anchor - 1, 0);
+      } else {
+        target = delta > 0 ? 0 : mergedItems.length - 1;
+      }
+      const item = mergedItems[target];
       if (!item) return;
+      selectedAnchorRef.current = target;
       if (item.kind === "finding") {
         setSelectedThread(null);
         setSelectedFindingId(item.finding.id);
@@ -411,7 +439,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
         if (item.layerId) goToLayer(item.layerId);
       }
     },
-    [mergedItems, itemCursor, goToLayer],
+    [mergedItems, selectedItemKey, goToLayer],
   );
 
   const toggleFocus = useCallback((): void => {
