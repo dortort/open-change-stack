@@ -61,9 +61,12 @@ export class CodecError extends Error {
 
 async function runStream(stream: CompressionStream | DecompressionStream, bytes: Uint8Array): Promise<Uint8Array> {
   const writer = stream.writable.getWriter();
-  void writer.write(bytes as Uint8Array<ArrayBuffer>);
-  void writer.close();
-  const buffer = await new Response(stream.readable).arrayBuffer();
+  const pump = (async () => {
+    await writer.write(bytes as Uint8Array<ArrayBuffer>);
+    await writer.close();
+  })();
+  const read = new Response(stream.readable).arrayBuffer();
+  const [, buffer] = await Promise.all([pump, read]);
   return new Uint8Array(buffer);
 }
 
