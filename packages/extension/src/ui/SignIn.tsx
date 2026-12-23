@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import type { AuthScope, DeviceFlowState } from "../shared/rpc.ts";
+import { CONFIG_KEY } from "../shared/storage-keys.ts";
 import { DeviceCodePanel } from "./DeviceCodePanel.tsx";
 
 interface SignInProps {
@@ -38,6 +39,24 @@ export function SignIn({ onSignedIn, showTokenHint = true }: SignInProps): React
       if (res.ok) apply(res.data);
     }, 2000);
   };
+
+  const refreshConfig = useCallback(async (): Promise<void> => {
+    const config = await rpc({ type: "config.get" });
+    if (config.ok) {
+      setScope(config.data.scope);
+      setAvailable(config.data.deviceFlowAvailable);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onChanged = typeof chrome !== "undefined" ? chrome.storage?.onChanged : undefined;
+    if (!onChanged) return;
+    const listener = (changes: Record<string, unknown>, area: string): void => {
+      if (area === "local" && CONFIG_KEY in changes) void refreshConfig();
+    };
+    onChanged.addListener(listener);
+    return () => onChanged.removeListener(listener);
+  }, [refreshConfig]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once on mount; polling helpers are stable for this component instance
   useEffect(() => {
