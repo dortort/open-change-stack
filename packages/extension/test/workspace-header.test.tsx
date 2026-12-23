@@ -9,6 +9,7 @@ const rpcMock = vi.fn(async (_req: unknown) => ({
 }));
 vi.mock("../src/content/rpc-client.ts", () => ({ rpc: (req: unknown) => rpcMock(req) }));
 
+import { PortalContainerContext } from "../src/ui/components/shadow-portal.tsx";
 import { WorkspaceHeader } from "../src/ui/WorkspaceHeader.tsx";
 
 const auth: AuthStatus = { signedIn: true, login: "octocat", scopes: [], kind: "pat" };
@@ -16,13 +17,17 @@ const signedOut: AuthStatus = { signedIn: false, login: null, scopes: [], kind: 
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
+let portal: HTMLElement | null = null;
 
+// Mirror production: the popover renders into an explicit container, not the document.body fallback.
 function render(element: React.JSX.Element): void {
   container = document.createElement("div");
   document.body.appendChild(container);
+  portal = document.createElement("div");
+  container.appendChild(portal);
   root = createRoot(container);
   act(() => {
-    root?.render(element);
+    root?.render(createElement(PortalContainerContext.Provider, { value: portal }, element));
   });
 }
 
@@ -41,6 +46,7 @@ afterEach(() => {
   root = null;
   container?.remove();
   container = null;
+  portal = null;
   document.body.innerHTML = "";
 });
 
@@ -81,7 +87,8 @@ describe("WorkspaceHeader Search/Focus controls (item 6)", () => {
     await act(async () => {
       await new Promise((r) => setTimeout(r, 0));
     });
-    expect(document.body.textContent ?? "").toContain("Open the extension popup to paste one.");
+    // the popover content renders inside the provided portal container, not via the document.body fallback
+    expect(portal?.textContent ?? "").toContain("Open the extension popup to paste one.");
   });
 
   it("omits Search and Focus buttons when no handlers are provided (error-state header)", () => {

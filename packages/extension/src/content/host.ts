@@ -63,8 +63,7 @@ export function createHost(): HostHandle {
   mount.style.position = "relative";
   shadow.appendChild(mount);
 
-  // Radix portals (popover, tooltip) render into this container, inside the
-  // shadow root, so the page still gains only #ocs-root and the tab link (I4).
+  // Radix portals render into this shadow-root container, so the page still gains only #ocs-root and the tab link (I4).
   const portal = document.createElement("div");
   shadow.appendChild(portal);
 
