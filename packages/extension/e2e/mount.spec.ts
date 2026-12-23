@@ -101,7 +101,7 @@ test("T4: the content script is inert on a non-pull-request route", async ({ con
   });
 
   const page = await context.newPage();
-  // (a) snapshot the document at DOMContentLoaded, before the content script boots at document_idle
+  // the content script boots at document_idle, so baseline the DOM at DOMContentLoaded before it runs
   await page.addInitScript(() => {
     document.addEventListener(
       "DOMContentLoaded",
