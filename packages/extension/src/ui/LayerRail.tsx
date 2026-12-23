@@ -46,45 +46,46 @@ export function LayerRail({
   return (
     <div className="ocs-rail" data-testid="ocs-rail">
       <div className="ocs-rail-list">
-        <div className="ocs-spine" aria-hidden="true" />
         {cohorts.map((cohort) => (
           <div key={`${cohort.order}-${cohort.title}`}>
             <div className="ocs-cohort-head">{cohort.title}</div>
-            {cohort.layers.map((layer) => {
-              const layerViewed = isLayerViewed(
-                layer.hunks.map((h) => h.hunkId),
-                viewed,
-              );
-              const active = activeLayerId === layer.id;
-              return (
-                <div key={layer.id} className="ocs-layer-row" data-active={active ? "1" : undefined}>
-                  <CheckboxPrimitive.Root
-                    className="ocs-node ocs-focus"
-                    data-testid={`ocs-layer-check-${layer.id}`}
-                    data-reviewed={layerViewed ? "1" : undefined}
-                    data-active={active ? "1" : undefined}
-                    checked={layerViewed}
-                    onClick={(e) => e.stopPropagation()}
-                    onCheckedChange={() => onToggleLayerViewed(layer.id)}
-                    aria-label={`Mark layer ${layer.title} reviewed`}
-                  >
-                    <span className="ocs-node-num">{layer.order}</span>
-                    <CheckboxPrimitive.Indicator className="ocs-node-check" forceMount>
-                      <Check className="size-3" strokeWidth={3} />
-                    </CheckboxPrimitive.Indicator>
-                  </CheckboxPrimitive.Root>
-                  <button
-                    type="button"
-                    className="ocs-layer-select ocs-focus flex flex-col gap-1"
-                    data-testid={`ocs-layer-${layer.id}`}
-                    onClick={() => onSelectLayer(layer.id)}
-                  >
-                    <span className="text-[14px] font-medium leading-tight text-foreground">{layer.title}</span>
-                    <RiskRow layer={layer} />
-                  </button>
-                </div>
-              );
-            })}
+            <div className="ocs-cohort-layers">
+              {cohort.layers.map((layer) => {
+                const layerViewed = isLayerViewed(
+                  layer.hunks.map((h) => h.hunkId),
+                  viewed,
+                );
+                const active = activeLayerId === layer.id;
+                return (
+                  <div key={layer.id} className="ocs-layer-row" data-active={active ? "1" : undefined}>
+                    <CheckboxPrimitive.Root
+                      className="ocs-node ocs-focus"
+                      data-testid={`ocs-layer-check-${layer.id}`}
+                      data-reviewed={layerViewed ? "1" : undefined}
+                      data-active={active ? "1" : undefined}
+                      checked={layerViewed}
+                      onClick={(e) => e.stopPropagation()}
+                      onCheckedChange={() => onToggleLayerViewed(layer.id)}
+                      aria-label={`Mark layer ${layer.title} reviewed`}
+                    >
+                      <span className="ocs-node-num">{layer.order}</span>
+                      <CheckboxPrimitive.Indicator className="ocs-node-check" forceMount>
+                        <Check className="size-3" strokeWidth={3} />
+                      </CheckboxPrimitive.Indicator>
+                    </CheckboxPrimitive.Root>
+                    <button
+                      type="button"
+                      className="ocs-layer-select ocs-focus flex flex-col gap-1"
+                      data-testid={`ocs-layer-${layer.id}`}
+                      onClick={() => onSelectLayer(layer.id)}
+                    >
+                      <span className="text-[14px] font-medium leading-tight text-foreground">{layer.title}</span>
+                      <RiskRow layer={layer} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ))}
       </div>
