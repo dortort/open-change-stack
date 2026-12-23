@@ -49,7 +49,9 @@ What makes this safe:
 - **`api-only: "true"`** keeps the Action on the REST path: it reads the diff and contents through the API and spawns no process.
 - **`force-label: "changestack:run"`** tells the gate to treat that label as a force, so the analysis runs even for a change that would otherwise fall below your thresholds.
 
-After a maintainer reviews a fork pull request's changes and decides it is safe to analyze, they apply the label. Re-applying or re-pushing follows the same path.
+After a maintainer reviews a fork pull request's changes and decides it is safe to analyze, they apply the label.
+
+The fork workflow triggers only on `labeled`, so a later push to the fork does not re-run the analysis, and re-applying a label that is already on the pull request emits no new `labeled` event. After each new push to a fork pull request, review the new commits, then **remove the `changestack:run` label and add it again** to analyze the new head. Until you do, the previous analysis stays in place, and the extension shows it as stale and disables submission. This differs from the same-repository workflow, where the force label persists across pushes and does not need to be cycled.
 
 ## Cleaning up refs for fork-only repositories
 
