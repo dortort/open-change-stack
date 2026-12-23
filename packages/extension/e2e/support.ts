@@ -1,0 +1,249 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  buildInlineEnvelope,
+  type ChangeStackArtifactV1,
+  encodeArtifact,
+  serializeEnvelope,
+} from "@open-changestack/schema";
+import { type BrowserContext, test as base, chromium, type Worker } from "@playwright/test";
+
+const here = dirname(fileURLToPath(import.meta.url));
+export const DIST = join(here, "..", "dist");
+export const FIXTURES = join(here, "fixtures");
+
+export const OWNER = "acme";
+export const REPO = "gateway";
+export const PR_NUMBER = 42;
+export const HEAD_SHA = "dde9381055164da0323a2dcd872ca96396f009b8";
+export const BASE_SHA = "e2f790679693cb6039c395f5bd1ccd994900416e";
+export const PR_URL = `https://github.com/${OWNER}/${REPO}/pull/${PR_NUMBER}`;
+export const PR_NODE_ID = "PR_kwDOtest42";
+
+export function fixture(name: string): string {
+  return readFileSync(join(FIXTURES, name), "utf8");
+}
+
+const TEST_SUPPORT_FIXTURES = join(here, "..", "..", "test-support", "fixtures");
+
+export function sampleArtifact(): ChangeStackArtifactV1 {
+  return JSON.parse(readFileSync(join(TEST_SUPPORT_FIXTURES, "sample.artifact.json"), "utf8")) as ChangeStackArtifactV1;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export async function pageWithArtifact(artifact: ChangeStackArtifactV1): Promise<string> {
+  const enc = await encodeArtifact(artifact);
+  const envelope = serializeEnvelope(buildInlineEnvelope(artifact.snapshot.head_sha, enc.data));
+  const base = fixture("pr-page.html");
+  return base.replace(
+    /(<pre lang="changestack-v1"[^>]*><code[^>]*>)[\s\S]*?(<\/code><\/pre>)/,
+    `$1${escapeHtml(envelope)}$2`,
+  );
+}
+
+export const test = base.extend<{
+  context: BrowserContext;
+  serviceWorker: Worker;
+  extensionId: string;
+}>({
+  context: async ({ headless }, use) => {
+    const context = await chromium.launchPersistentContext("", {
+      channel: "chromium",
+      headless,
+      args: [
+        `--disable-extensions-except=${DIST}`,
+        `--load-extension=${DIST}`,
+        "--no-first-run",
+        "--no-default-browser-check",
+      ],
+    });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://github.com" });
+    await use(context);
+    await context.close();
+  },
+  serviceWorker: async ({ context }, use) => {
+    let [worker] = context.serviceWorkers();
+    if (!worker) worker = await context.waitForEvent("serviceworker");
+    await use(worker);
+  },
+  extensionId: async ({ serviceWorker }, use) => {
+    await use(new URL(serviceWorker.url()).host);
+  },
+});
+
+export const expect = test.expect;
+
+export interface ReviewThreadSeed {
+  id: string;
+  isResolved?: boolean;
+  isOutdated?: boolean;
+  path: string;
+  line: number | null;
+  startLine?: number | null;
+  diffSide?: "LEFT" | "RIGHT";
+  comments?: Array<{ id: string; body: string; author: string; createdAt: string; url: string }>;
+}
+
+export interface GitHubRouteOptions {
+  headSha?: string;
+  diffStatus?: number;
+  threads?: ReviewThreadSeed[];
+  recordHosts?: Set<string>;
+  onGraphql?: (operation: string, variables: Record<string, unknown>, token: string | null) => void;
+  submitResult?: { id: string; state: string; url: string; submittedAt: string | null };
+  prPageHtml?: string;
+}
+
+function json(body: unknown, status = 200) {
+  return { status, contentType: "application/json", body: JSON.stringify(body) };
+}
+
+export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOptions = {}): Promise<void> {
+  const headSha = opts.headSha ?? HEAD_SHA;
+  const prPageHtml = opts.prPageHtml ?? fixture("pr-page.html");
+  const repoHtml = fixture("repo-home.html");
+  const diff = fixture("pr-page.diff");
+
+  await context.route(`https://github.com/${OWNER}/${REPO}`, async (route) => {
+    await route.fulfill({ status: 200, contentType: "text/html", body: repoHtml });
+  });
+
+  await context.route(`https://github.com/${OWNER}/${REPO}/pull/${PR_NUMBER}*`, async (route) => {
+    if (route.request().resourceType() !== "document") {
+      await route.fulfill({ status: 200, contentType: "text/html", body: prPageHtml });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "text/html", body: prPageHtml });
+  });
+
+  await context.route("https://github.com/login/device/code", async (route) => {
+    await route.fulfill(
+      json({
+        device_code: "device-code-xyz",
+        user_code: "WDJB-MJHT",
+        verification_uri: "https://github.com/login/device",
+        expires_in: 900,
+        interval: 1,
+      }),
+    );
+  });
+
+  await context.route("https://github.com/login/oauth/access_token", async (route) => {
+    await route.fulfill(json({ access_token: "gho_test_token", token_type: "bearer", scope: "repo,read:user" }));
+  });
+
+  await context.route("https://api.github.com/**", async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const accept = req.headers().accept ?? "";
+    const auth = req.headers().authorization ?? null;
+    const token = auth ? auth.replace(/^Bearer\s+/i, "") : null;
+
+    if (path === "/user") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "x-oauth-scopes": "repo, read:user" },
+        body: JSON.stringify({ login: "octocat", avatar_url: "https://example.invalid/a.png" }),
+      });
+      return;
+    }
+
+    if (path === `/repos/${OWNER}/${REPO}/pulls/${PR_NUMBER}`) {
+      if (accept.includes("diff")) {
+        if (opts.diffStatus && opts.diffStatus !== 200) {
+          await route.fulfill({ status: opts.diffStatus, contentType: "application/json", body: "{}" });
+          return;
+        }
+        await route.fulfill({ status: 200, contentType: "text/plain", body: diff });
+        return;
+      }
+      await route.fulfill(
+        json({ number: PR_NUMBER, head: { sha: headSha }, base: { sha: BASE_SHA }, node_id: PR_NODE_ID }),
+      );
+      return;
+    }
+
+    if (path === "/graphql") {
+      const payload = JSON.parse(req.postData() ?? "{}") as { query: string; variables: Record<string, unknown> };
+      const query = payload.query;
+      if (query.includes("PullRequestState")) {
+        opts.onGraphql?.("PullRequestState", payload.variables, token);
+        await route.fulfill(
+          json({
+            data: {
+              repository: {
+                pullRequest: {
+                  id: PR_NODE_ID,
+                  headRefOid: headSha,
+                  reviewThreads: {
+                    pageInfo: { hasNextPage: false, endCursor: null },
+                    nodes: (opts.threads ?? []).map((t) => ({
+                      id: t.id,
+                      isResolved: t.isResolved ?? false,
+                      isOutdated: t.isOutdated ?? false,
+                      path: t.path,
+                      line: t.line,
+                      startLine: t.startLine ?? null,
+                      diffSide: t.diffSide ?? "RIGHT",
+                      startDiffSide: null,
+                      comments: {
+                        nodes: t.comments ?? [
+                          {
+                            id: `${t.id}-c`,
+                            body: "existing",
+                            createdAt: "2026-01-01T00:00:00Z",
+                            url: "https://github.com/x",
+                            author: { login: "octocat" },
+                          },
+                        ],
+                      },
+                    })),
+                  },
+                },
+              },
+            },
+          }),
+        );
+        return;
+      }
+      if (query.includes("SubmitChangeStackReview")) {
+        opts.onGraphql?.("SubmitChangeStackReview", payload.variables, token);
+        const result = opts.submitResult ?? {
+          id: "PRR_test",
+          state: "COMMENTED",
+          url: "https://github.com/x#review",
+          submittedAt: "2026-02-01T00:00:00Z",
+        };
+        await route.fulfill(json({ data: { addPullRequestReview: { pullRequestReview: result } } }));
+        return;
+      }
+      await route.fulfill(json({ data: {} }));
+      return;
+    }
+
+    if (path.startsWith(`/repos/${OWNER}/${REPO}/issues/${PR_NUMBER}/comments`)) {
+      await route.fulfill(json([]));
+      return;
+    }
+
+    await route.fulfill(json({}, 404));
+  });
+
+  if (opts.recordHosts) {
+    await context.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.protocol === "https:" || url.protocol === "http:") opts.recordHosts?.add(url.host);
+      await route.fallback();
+    });
+  }
+}
+
+export async function openWorkspace(page: import("@playwright/test").Page): Promise<void> {
+  await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
+}

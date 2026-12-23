@@ -1,0 +1,59 @@
+import { mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { Page } from "@playwright/test";
+import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
+
+const SHOT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "docs", "public", "screenshots");
+const CAPTURE = process.env.OCS_CAPTURE_SCREENSHOTS === "1";
+
+async function shot(page: Page, selector: string, name: string): Promise<void> {
+  if (!CAPTURE) return;
+  mkdirSync(SHOT_DIR, { recursive: true });
+  await page.locator(selector).screenshot({ path: join(SHOT_DIR, `${name}.png`) });
+}
+
+test("@screenshot workspace, move banner and search palette", async ({ context }) => {
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 820 });
+
+  await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
+  await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
+  await shot(page, "#ocs-root", "workspace-overview");
+
+  await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
+  await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
+  await shot(page, "#ocs-root", "workspace-layer");
+
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+  await expect(page.locator('[data-testid="ocs-move-banner"]').first()).toBeVisible();
+  await shot(page, "#ocs-root", "move-banner");
+
+  await page.keyboard.press("Control+k");
+  await expect(page.locator('[data-testid="ocs-search"]')).toBeVisible();
+  await page.locator('[data-testid="ocs-search-input"]').fill("store");
+  await shot(page, "#ocs-root", "search-palette");
+});
+
+test("@screenshot review submit bar", async ({ context, serviceWorker }) => {
+  await routeGitHub(context);
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ config: { clientId: "Iv1.shot", scope: "repo" } }));
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+  await page.getByText("Sign in with GitHub").click();
+  await expect(page.getByText("Signed in as octocat")).toBeVisible({ timeout: 15_000 });
+  await page.locator('[data-testid="ocs-queue-finding-burst"]').click();
+  await expect(page.locator('[data-testid="ocs-draft-count"]')).toHaveText("Drafts: 1");
+  await shot(page, "#ocs-root", "review-submit");
+});
+
+test("@screenshot popup sign-in", async ({ context, serviceWorker, extensionId }) => {
+  await routeGitHub(context);
+  await serviceWorker.evaluate(() => chrome.storage.local.set({ config: { clientId: "Iv1.shot", scope: "repo" } }));
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await expect(page.locator('[data-testid="ocs-signin"]')).toBeVisible();
+  await shot(page, "body", "popup-signin");
+});
