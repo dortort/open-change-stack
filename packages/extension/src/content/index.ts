@@ -22,7 +22,7 @@ function isWorkspaceHash(): boolean {
   return location.hash.startsWith("#changestack");
 }
 
-class PrController {
+export class PrController {
   private readonly coords: PrCoords;
   private envelope: TransportEnvelope | null = null;
   private artifact: ChangeStackArtifactV1 | null = null;
@@ -30,6 +30,7 @@ class PrController {
   private root: Root | null = null;
   private booted = false;
   private opening = false;
+  private disposed = false;
   private readonly reposition = (): void => this.positionHost();
 
   constructor(coords: PrCoords) {
@@ -46,9 +47,9 @@ class PrController {
     if (this.booted) return;
     this.booted = true;
     const envelope = await findEnvelope(this.coords);
-    if (!envelope) return;
+    if (this.disposed || !envelope) return;
     const artifact = await decodeEnvelope(this.coords, envelope);
-    if (!artifact) return;
+    if (this.disposed || !artifact) return;
     this.envelope = envelope;
     this.artifact = artifact;
     injectTab(artifact.snapshot.head_sha);
@@ -56,13 +57,14 @@ class PrController {
   }
 
   ensureTab(): void {
+    if (this.disposed) return;
     if (this.artifact && findTabBar() && !document.querySelector("a[data-ocs-tab]")) {
       injectTab(this.artifact.snapshot.head_sha);
     }
   }
 
   onHashChange(): void {
-    if (!this.artifact) return;
+    if (this.disposed || !this.artifact) return;
     if (isWorkspaceHash()) {
       if (!this.host) void this.open();
     } else if (this.host) {
@@ -78,10 +80,11 @@ class PrController {
   }
 
   private async open(): Promise<void> {
-    if (this.host || this.opening || !this.envelope || !this.artifact) return;
+    if (this.disposed || this.host || this.opening || !this.envelope || !this.artifact) return;
     this.opening = true;
     try {
       const authResult = await rpc({ type: "auth.status" });
+      if (this.disposed) return;
       const auth: AuthStatus = authResult.ok
         ? authResult.data
         : { signedIn: false, login: null, scopes: [], kind: null };
@@ -122,6 +125,7 @@ class PrController {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.close();
     removeTab();
     this.booted = false;
