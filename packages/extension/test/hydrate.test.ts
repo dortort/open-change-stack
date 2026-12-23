@@ -87,20 +87,22 @@ describe("mapThreads", () => {
 
   it("maps a renamed-file LEFT thread by the current path and old-side range", () => {
     const result = hydrate(sample, manifest);
-    let leftTarget: { path: string; line: number; id: string } | null = null;
+    let leftTarget: { path: string; oldPath: string; line: number; id: string } | null = null;
     for (const hunk of manifest.values()) {
-      if (hunk.coords.oldLines > 0) {
-        leftTarget = { path: hunk.path, line: hunk.coords.oldStart, id: hunk.id };
+      if (hunk.oldPath !== null && hunk.oldPath !== hunk.path && hunk.coords.oldLines > 0) {
+        leftTarget = { path: hunk.path, oldPath: hunk.oldPath, line: hunk.coords.oldStart, id: hunk.id };
         break;
       }
     }
-    if (!leftTarget) throw new Error("no old-side hunk");
+    if (!leftTarget) throw new Error("no renamed-file hunk");
+    expect(leftTarget.path).not.toBe(leftTarget.oldPath);
     const mapped = mapThreads(
       [thread({ path: leftTarget.path, line: leftTarget.line, diffSide: "LEFT" })],
       result,
       manifest,
     );
     expect(mapped[0]?.hunkId).toBe(leftTarget.id);
+    expect(mapped[0]?.layerId).not.toBeNull();
   });
 
   it("sends outdated and line-less threads to the outdated bucket", () => {
