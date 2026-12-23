@@ -1,0 +1,45 @@
+export interface FakeArea {
+  store: Map<string, unknown>;
+  get(key: string): Promise<Record<string, unknown>>;
+  set(obj: Record<string, unknown>): Promise<void>;
+  remove(key: string): Promise<void>;
+  failGet?: boolean;
+  failSet?: boolean;
+}
+
+function makeArea(): FakeArea {
+  const area: FakeArea = {
+    store: new Map<string, unknown>(),
+    async get(key: string) {
+      if (area.failGet) throw new Error("area unavailable");
+      const value = area.store.get(key);
+      return value === undefined ? {} : { [key]: value };
+    },
+    async set(obj: Record<string, unknown>) {
+      if (area.failSet) throw new Error("area unavailable");
+      for (const [k, v] of Object.entries(obj)) area.store.set(k, v);
+    },
+    async remove(key: string) {
+      area.store.delete(key);
+    },
+  };
+  return area;
+}
+
+export interface FakeChrome {
+  runtime: { id: string };
+  storage: { local: FakeArea; sync: FakeArea; session: FakeArea };
+}
+
+export function installChrome(): FakeChrome {
+  const fake: FakeChrome = {
+    runtime: { id: "test-extension-id" },
+    storage: { local: makeArea(), sync: makeArea(), session: makeArea() },
+  };
+  (globalThis as unknown as { chrome: unknown }).chrome = fake;
+  return fake;
+}
+
+export function clearChrome(): void {
+  (globalThis as unknown as { chrome: unknown }).chrome = undefined;
+}
