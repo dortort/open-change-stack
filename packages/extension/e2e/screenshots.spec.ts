@@ -36,9 +36,12 @@ test("@screenshot workspace, move banner and search palette", async ({ context }
 
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
+  // never capture mid-pulse
+  await expect(page.locator('[data-pulse="1"]')).toHaveCount(0);
   await shot(page, "#ocs-root", "workspace-layer");
   await setMode("dark");
   await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
+  await expect(page.locator('[data-pulse="1"]')).toHaveCount(0);
   await shot(page, "#ocs-root", "workspace-layer-dark");
   await setMode("light");
 

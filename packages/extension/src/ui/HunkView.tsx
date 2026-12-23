@@ -91,8 +91,7 @@ export function HunkView({ hunk, viewed, active, moves, onToggleViewed, onCommen
                     right: 0,
                     transform: `translateY(${item.start}px)`,
                     height: item.size,
-                    outline: focused ? "2px solid var(--ring)" : "none",
-                    outlineOffset: "-2px",
+                    boxShadow: focused ? "inset 3px 0 0 var(--primary)" : undefined,
                   }}
                 >
                   <span className="ocs-line-no ocs-tnum">{lineNo ?? ""}</span>
