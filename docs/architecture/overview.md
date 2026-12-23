@@ -53,7 +53,7 @@ The extension is a Manifest V3 Chrome extension with three parts:
 - a **service worker** that holds the token, talks to GitHub's REST and GraphQL APIs, and makes the optional model calls for Ask AI;
 - a **popup** for sign-in and Ask AI configuration.
 
-Everything the extension renders from the model is plain text; the only HTML it injects is a sanitized Mermaid diagram. It loads no remote images or scripts. See the [security model](/architecture/security) and [the invariants](/architecture/invariants).
+Everything the extension renders from the model is plain text. It injects HTML in two places: the sanitized Mermaid diagram, and the syntax-highlighted diff lines, whose untrusted source highlight.js escapes before adding any markup. It loads no remote images or scripts. See the [security model](/architecture/security) and [the invariants](/architecture/invariants).
 
 ## What runs where
 

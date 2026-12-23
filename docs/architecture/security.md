@@ -52,7 +52,7 @@ Secrets are not available to workflows triggered by a fork's `pull_request` even
 - **Network.** The extension contacts only `github.com` and `api.github.com`, plus a model provider's origin if and only if you enable Ask AI for it. It loads no remote images.
 - **Token handling.** The token lives in local extension storage and is read only inside the service worker. No message to the popup or the workspace carries the token or an API key.
 - **Payload trust.** The extension accepts a payload only from a `github-actions[bot]` comment, and only the last `changestack-v1` fenced block inside a `<details>` element in that comment's body. The Action escapes every fence character in model-written text, so model output cannot forge a payload block, and a payload link forged inside a human comment is not trusted.
-- **Rendering.** All model text renders as plain text nodes, never as HTML. The only HTML injected is a Mermaid SVG that has been rendered in strict mode and then sanitized.
+- **Rendering.** All model text renders as plain text nodes, never as HTML. Two kinds of HTML are injected: a Mermaid SVG that has been rendered in strict mode and then sanitized, and the syntax-highlighted diff lines. The diff text is untrusted (a pull request author controls it), so highlight.js escapes every line before wrapping it in markup, and a line in a language the highlighter does not know falls back to plain HTML-escaping.
 
 ## Reading private repositories
 
