@@ -3,16 +3,16 @@ import { SignIn } from "./SignIn.tsx";
 
 interface WorkspaceHeaderProps {
   auth: AuthStatus;
-  focusMode: boolean;
+  focusMode?: boolean;
   onSignedIn: () => void;
-  onToggleFocus: () => void;
-  onOpenSearch: () => void;
+  onToggleFocus?: () => void;
+  onOpenSearch?: () => void;
   onExit: () => void;
 }
 
 export function WorkspaceHeader({
   auth,
-  focusMode,
+  focusMode = false,
   onSignedIn,
   onToggleFocus,
   onOpenSearch,
@@ -21,12 +21,16 @@ export function WorkspaceHeader({
   return (
     <div className="ocs-header">
       <span className="ocs-header-title">Change Stack</span>
-      <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onOpenSearch}>
-        Search
-      </button>
-      <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onToggleFocus}>
-        {focusMode ? "Exit focus" : "Focus mode"}
-      </button>
+      {onOpenSearch ? (
+        <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onOpenSearch}>
+          Search
+        </button>
+      ) : null}
+      {onToggleFocus ? (
+        <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onToggleFocus}>
+          {focusMode ? "Exit focus" : "Focus mode"}
+        </button>
+      ) : null}
       <span className="ocs-header-spacer" />
       {auth.signedIn ? (
         <span style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>Signed in as {auth.login}</span>
