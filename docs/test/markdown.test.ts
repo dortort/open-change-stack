@@ -371,6 +371,30 @@ describe("closed pull request retention is described accurately", () => {
   });
 });
 
+describe("route-bound payload discovery is documented (AA45)", () => {
+  const extension = readFileSync(join(docsDir, "guide", "extension.md"), "utf8");
+  const security = readFileSync(join(docsDir, "architecture", "security.md"), "utf8");
+  const content = readFileSync(join(repoRoot, "packages", "extension", "src", "content", "index.ts"), "utf8");
+  const loader = readFileSync(join(repoRoot, "packages", "extension", "src", "content", "loader.ts"), "utf8");
+
+  it("the code skips the DOM read for a controller that does not trust it", () => {
+    expect(content).toContain("findEnvelope(this.coords, { skipDom: !this.trustDom })");
+    expect(loader).toContain("if (!opts.skipDom)");
+  });
+
+  it("the extension guide binds the DOM step to the first page load", () => {
+    expect(extension).toMatch(/first page load/i);
+    expect(extension).toMatch(/soft navigation/i);
+  });
+
+  it("the security model's payload trust section notes the route binding", () => {
+    const start = security.indexOf("Payload trust");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const section = security.slice(start);
+    expect(section).toMatch(/soft navigation/i);
+  });
+});
+
 describe("Pages build checks out full history for lastUpdated", () => {
   const workflow = readFileSync(join(repoRoot, ".github", "workflows", "pages.yml"), "utf8");
 

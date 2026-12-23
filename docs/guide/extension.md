@@ -38,9 +38,10 @@ When you open a pull request route, the content script runs a fixed sequence to 
 
 ```mermaid
 flowchart TD
-  Route[PR route detected] --> Find[Find the payload]
-  Find --> FDom[Read the page DOM]
-  FDom -->|none| FFetch[Fetch the PR page HTML]
+  Route[PR route detected] --> Find{First page load?}
+  Find -->|first load| FDom[Read the page DOM]
+  Find -->|soft navigation| FFetch[Fetch the PR page HTML]
+  FDom -->|none| FFetch
   FFetch -->|none| FRest[REST: earliest bot sticky comment]
   FRest -->|none| Nothing[No payload: inject nothing]
   FDom --> Decode
@@ -58,7 +59,7 @@ flowchart TD
   Hydrate --> Ready[Workspace ready]
 ```
 
-The payload is found in a fixed fallback order: the page DOM, then a fetch of the same-origin pull request page, then a REST lookup of the earliest `github-actions[bot]` sticky comment. The live diff and the pull request head always come through the extension's service worker, which fetches the REST diff from `api.github.com`, with your token when signed in and anonymously otherwise. The content script never fetches the `.diff` URL itself, because GitHub redirects it to a host that sends no CORS headers.
+The payload is found in a fixed fallback order: the page DOM, then a fetch of the same-origin pull request page, then a REST lookup of the earliest `github-actions[bot]` sticky comment. The DOM step runs only on the first page load. After a soft navigation to a pull request (GitHub swaps the page in without a full reload), the content script builds a fresh controller bound to the new route, and that controller does not trust the live DOM: it skips the DOM step and starts from the fetched page, then the REST comment list. This keeps one pull request's payload from being read off another pull request's page while GitHub is still swapping the DOM. The live diff and the pull request head always come through the extension's service worker, which fetches the REST diff from `api.github.com`, with your token when signed in and anonymously otherwise. The content script never fetches the `.diff` URL itself, because GitHub redirects it to a host that sends no CORS headers.
 
 The loader fails closed. If no payload is found, it injects nothing (this is the normal case for skipped and superseded pull requests). If the diff cannot be fetched or cannot be parsed safely, it shows an error instead of a partial workspace, so nothing is ever shown as complete while hunks are hidden.
 
