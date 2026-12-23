@@ -114,6 +114,9 @@ function moveStubLines(move: SemanticMove): [string, string] {
 
 export function renderHunkBodyLines(hunk: ParsedHunk, moves: SemanticMove[]): string[] {
   const rendered: string[] = [];
+  const stubsOnly: string[] = [];
+  let hasChange = false;
+  let allChangesMoved = true;
   let i = 0;
   while (i < hunk.lines.length) {
     const line = hunk.lines[i];
@@ -128,23 +131,31 @@ export function renderHunkBodyLines(hunk: ParsedHunk, moves: SemanticMove[]): st
       }
       const [a, b] = moveStubLines(move);
       rendered.push(a, b);
+      stubsOnly.push(a, b);
+      hasChange = true;
       i = j;
       continue;
+    }
+    if (line.kind === "add" || line.kind === "del") {
+      hasChange = true;
+      allChangesMoved = false;
     }
     rendered.push(`${markerFor(line)}${lineNumberFor(line)} | ${neutralize(line.content)}`);
     i += 1;
   }
 
+  const body = hasChange && allChangesMoved ? stubsOnly : rendered;
+
   let total = 0;
-  for (let k = 0; k < rendered.length; k++) {
-    total += (rendered[k] ?? "").length + 1;
+  for (let k = 0; k < body.length; k++) {
+    total += (body[k] ?? "").length + 1;
     if (total > MAX_HUNK_PROMPT_CHARS) {
-      const kept = rendered.slice(0, k);
-      kept.push(`[… ${rendered.length - k} lines omitted from prompt]`);
+      const kept = body.slice(0, k);
+      kept.push(`[… ${body.length - k} lines omitted from prompt]`);
       return kept;
     }
   }
-  return rendered;
+  return body;
 }
 
 export function buildPromptHunk(
