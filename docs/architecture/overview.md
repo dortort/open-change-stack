@@ -1,6 +1,6 @@
 # System overview
 
-Open Change Stack is two programs that share one data structure. The Action produces it; the extension consumes it. Neither keeps state anywhere except the pull request and your repository.
+Open Change Stack is two programs that share one data structure. The Action produces it; the extension consumes it. The Action writes only to the pull request and your repository. The extension writes your review back to the pull request and additionally keeps two bits of per-user state in the browser's local extension storage: which hunks you have marked viewed, and your queued review drafts. No source code is ever stored there; viewed state is a list of hunk ids and drafts are your own comment text.
 
 ```mermaid
 flowchart TB
@@ -37,10 +37,11 @@ The Action serializes the artifact, compresses it and either embeds it in the st
 
 The Action runs in CI on each pull request. It:
 
-1. reads the live pull request and decides whether to analyze it ([the Stage 0 gate](/guide/stage-0));
-2. gets the diff: from a local `git diff` when checked out, or from the REST API in [API-only mode](/guide/workflows#api-only-mode);
-3. runs the analyzer, which builds structure deterministically, asks the model for the narrative grouping, and verifies the merged result;
-4. publishes the artifact as a sticky comment and, when needed, a git ref.
+1. reads the live pull request and skips it if it changes more files than `max-files`;
+2. gets the diff: from a local `git diff` when checked out, or from the REST API in [API-only mode](/guide/workflows#api-only-mode), and parses it into hunks;
+3. decides whether to analyze the parsed change ([the Stage 0 gate](/guide/stage-0));
+4. runs the analyzer, which builds structure deterministically, asks the model for the narrative grouping, and verifies the merged result;
+5. publishes the artifact as a sticky comment and, when needed, a git ref.
 
 The full flow is the [analysis pipeline](/architecture/pipeline).
 
