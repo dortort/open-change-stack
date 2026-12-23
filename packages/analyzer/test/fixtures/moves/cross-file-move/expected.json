@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "identical block relocated to a new file path" }
+{ "expectMove": true, "note": "validateSession moved from auth.ts to middleware.ts across the diff" }

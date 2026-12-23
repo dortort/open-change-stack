@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "identical body, renamed wrapper function" }
+{ "expectMove": true, "note": "a >=8-line block is extracted into a new file helper; the call site is left behind" }
