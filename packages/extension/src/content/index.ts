@@ -80,7 +80,7 @@ export class PrController {
     if (isWorkspaceHash()) {
       if (this.host) return;
       if (this.mode === "ready") void this.open();
-      else void this.openError();
+      else void this.reopenInErrorMode();
     } else if (this.host) {
       this.close();
     }
@@ -150,6 +150,13 @@ export class PrController {
     } finally {
       this.opening = false;
     }
+  }
+
+  private async reopenInErrorMode(): Promise<void> {
+    if (this.disposed || this.host) return;
+    const recovered = await this.retryDecode();
+    if (this.disposed || recovered || this.mode !== "error" || this.host) return;
+    void this.openError();
   }
 
   private async retryDecode(): Promise<boolean> {
