@@ -64,6 +64,7 @@ export function CenterPane({
           key={hunk.hunkId}
           hunk={hunk}
           viewed={viewed.has(hunk.hunkId)}
+          moves={layer.moves.filter((m) => m.covered_hunk_ids.includes(hunk.hunkId))}
           onToggleViewed={() => onToggleHunkViewed(hunk.hunkId)}
           onComment={() => onCommentHunk(hunk.hunkId)}
         />

@@ -1,3 +1,4 @@
+import type { ParsedLine, SemanticMove } from "@open-changestack/schema";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useRef } from "react";
 import { highlightToHtml, languageForPath } from "./highlight.ts";
@@ -6,14 +7,28 @@ import type { DisplayHunk } from "./model.ts";
 interface HunkViewProps {
   hunk: DisplayHunk;
   viewed: boolean;
+  moves: SemanticMove[];
   onToggleViewed: () => void;
   onComment: () => void;
 }
 
-export function HunkView({ hunk, viewed, onToggleViewed, onComment }: HunkViewProps): React.JSX.Element {
+function isMovedLine(line: ParsedLine, moves: SemanticMove[]): boolean {
+  for (const move of moves) {
+    if (line.kind === "del") {
+      if (line.oldLine !== null && line.oldLine >= move.from.start_line && line.oldLine <= move.from.end_line) {
+        return true;
+      }
+    } else if (line.newLine !== null && line.newLine >= move.to.start_line && line.newLine <= move.to.end_line) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function HunkView({ hunk, viewed, moves, onToggleViewed, onComment }: HunkViewProps): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement>(null);
   const live = hunk.hunk;
-  const lines = live ? live.lines : [];
+  const lines = live ? (moves.length > 0 ? live.lines.filter((l) => !isMovedLine(l, moves)) : live.lines) : [];
   const language = languageForPath(hunk.file);
   const focus = new Set(hunk.focusLines ?? []);
 
@@ -55,7 +70,7 @@ export function HunkView({ hunk, viewed, onToggleViewed, onComment }: HunkViewPr
       {hunk.note ? (
         <div style={{ padding: "6px 10px", fontSize: 12.5, color: "var(--ocs-text-muted)" }}>{hunk.note}</div>
       ) : null}
-      {live ? (
+      {live && lines.length > 0 ? (
         <div className="ocs-code" ref={scrollRef} style={{ maxHeight: 360, overflow: "auto" }}>
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((item) => {
