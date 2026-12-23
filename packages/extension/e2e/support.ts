@@ -45,12 +45,22 @@ export async function pageWithArtifact(artifact: ChangeStackArtifactV1): Promise
   );
 }
 
+export interface BlockedRequest {
+  url: string;
+  fromServiceWorker: boolean;
+}
+
 export const test = base.extend<{
   context: BrowserContext;
   serviceWorker: Worker;
   extensionId: string;
+  blockedRequests: BlockedRequest[];
 }>({
-  context: async ({ headless }, use) => {
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright fixtures require object destructuring
+  blockedRequests: async ({}, use) => {
+    await use([]);
+  },
+  context: async ({ headless, blockedRequests }, use) => {
     const context = await chromium.launchPersistentContext("", {
       channel: "chromium",
       headless,
@@ -60,6 +70,18 @@ export const test = base.extend<{
         "--no-first-run",
         "--no-default-browser-check",
       ],
+    });
+    // fail-closed network guard: this first-registered catch-all is lowest priority, so every
+    // specific route in routeGitHub still wins; anything unrouted is aborted, never hitting the wire
+    await context.route("**/*", async (route) => {
+      const request = route.request();
+      const url = request.url();
+      if (/^https?:/i.test(url)) {
+        blockedRequests.push({ url, fromServiceWorker: request.serviceWorker() !== null });
+        await route.abort("blockedbyclient");
+        return;
+      }
+      await route.fallback();
     });
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: "https://github.com" });
     await use(context);
