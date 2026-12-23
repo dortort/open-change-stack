@@ -105,7 +105,7 @@ export function createGitDiffSource(o: { cwd: string; baseSha: string; headSha: 
   const callers: UpstreamCallerFinder = {
     async find(symbols: string[], excludePaths: string[]): Promise<string[]> {
       if (symbols.length === 0) return [];
-      const args = ["grep", "-l", "-w", "-F"];
+      const args = ["-c", "core.quotepath=false", "grep", "-z", "-l", "-w", "-F"];
       for (const s of symbols) args.push("-e", s);
       args.push(headSha, "--");
       let stdout: string;
@@ -117,7 +117,7 @@ export function createGitDiffSource(o: { cwd: string; baseSha: string; headSha: 
       const prefix = `${headSha}:`;
       const excluded = new Set(excludePaths);
       const paths = stdout
-        .split("\n")
+        .split("\0")
         .filter((l) => l !== "")
         .map((l) => (l.startsWith(prefix) ? l.slice(prefix.length) : l))
         .filter((p) => !excluded.has(p));
