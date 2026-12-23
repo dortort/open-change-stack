@@ -101,14 +101,24 @@ test("T4: the content script is inert on a non-pull-request route", async ({ con
   });
 
   const page = await context.newPage();
+  // (a) snapshot the document at DOMContentLoaded, before the content script boots at document_idle
+  await page.addInitScript(() => {
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => {
+        (window as unknown as { __ocsBaseline: string }).__ocsBaseline = document.documentElement.outerHTML;
+      },
+      { once: true },
+    );
+  });
   await page.goto(`https://github.com/${OWNER}/${REPO}`);
 
-  // (a) snapshot the document and confirm the content script never mutates it
-  const before = await page.evaluate(() => document.documentElement.outerHTML);
+  const baseline = await page.evaluate(() => (window as unknown as { __ocsBaseline: string }).__ocsBaseline);
+  expect(baseline).toBeTruthy();
   await page.waitForTimeout(2500);
   const after = await page.evaluate(() => document.documentElement.outerHTML);
 
-  expect(after).toBe(before);
+  expect(after).toBe(baseline);
   await expect(page.locator(TAB)).toHaveCount(0);
   await expect(page.locator("#ocs-root")).toHaveCount(0);
   expect(await page.locator('[data-ocs-tab], #ocs-root, [id^="ocs-"]').count()).toBe(0);
