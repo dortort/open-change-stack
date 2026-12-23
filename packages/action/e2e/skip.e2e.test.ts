@@ -53,6 +53,17 @@ describe("action e2e: skip", () => {
       expect(result.outputs.skipped).toBe("true");
       expect(result.outputs["skip-reason"]).toContain("Below configured lower bound");
       expect(gh.state.comments.get(42) ?? []).toHaveLength(0);
+
+      // the step summary reports the Stage 0 gate statistics for the skip
+      expect(result.summary).toContain("## Stage 0 gate");
+      expect(result.summary).toContain("Below configured lower bound");
+      const stats = /- Effective: (\d+) files, (\d+) lines, (\d+) hunks \((\d+) ignored\)/.exec(result.summary);
+      expect(stats, result.summary).not.toBeNull();
+      expect(Number(stats?.[1])).toBe(Number(result.outputs["effective-files"]));
+      expect(Number(stats?.[2])).toBe(Number(result.outputs["effective-lines"]));
+      expect(Number(stats?.[3])).toBe(Number(result.outputs["effective-hunks"]));
+      expect(Number(stats?.[1])).toBeGreaterThan(0);
+      expect(Number(stats?.[3])).toBeGreaterThan(0);
     } finally {
       await server.close();
     }
