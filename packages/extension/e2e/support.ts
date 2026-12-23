@@ -110,7 +110,7 @@ export interface ReviewThreadSeed {
 }
 
 export interface GitHubRouteOptions {
-  headSha?: string;
+  headSha?: string | (() => string);
   diffStatus?: number;
   threads?: ReviewThreadSeed[];
   recordHosts?: Set<string>;
@@ -124,7 +124,7 @@ function json(body: unknown, status = 200) {
 }
 
 export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOptions = {}): Promise<void> {
-  const headSha = opts.headSha ?? HEAD_SHA;
+  const headShaFor = (): string => (typeof opts.headSha === "function" ? opts.headSha() : (opts.headSha ?? HEAD_SHA));
   const prPageHtml = opts.prPageHtml ?? fixture("pr-page.html");
   const repoHtml = fixture("repo-home.html");
   const diff = fixture("pr-page.diff");
@@ -185,7 +185,7 @@ export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOpti
         return;
       }
       await route.fulfill(
-        json({ number: PR_NUMBER, head: { sha: headSha }, base: { sha: BASE_SHA }, node_id: PR_NODE_ID }),
+        json({ number: PR_NUMBER, head: { sha: headShaFor() }, base: { sha: BASE_SHA }, node_id: PR_NODE_ID }),
       );
       return;
     }
@@ -201,7 +201,7 @@ export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOpti
               repository: {
                 pullRequest: {
                   id: PR_NODE_ID,
-                  headRefOid: headSha,
+                  headRefOid: headShaFor(),
                   reviewThreads: {
                     pageInfo: { hasNextPage: false, endCursor: null },
                     nodes: (opts.threads ?? []).map((t) => ({
