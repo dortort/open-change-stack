@@ -6,9 +6,10 @@ interface ErrorPanelProps {
   signIn: boolean;
   auth: AuthStatus;
   onSignedIn: () => void;
+  children?: React.ReactNode;
 }
 
-export function ErrorPanel({ message, signIn, auth, onSignedIn }: ErrorPanelProps): React.JSX.Element {
+export function ErrorPanel({ message, signIn, auth, onSignedIn, children }: ErrorPanelProps): React.JSX.Element {
   return (
     <div className="ocs-center" data-testid="ocs-error">
       <div className="ocs-banner ocs-banner-error">{message}</div>
@@ -18,6 +19,7 @@ export function ErrorPanel({ message, signIn, auth, onSignedIn }: ErrorPanelProp
           <SignIn onSignedIn={onSignedIn} />
         </div>
       ) : null}
+      {children}
     </div>
   );
 }
