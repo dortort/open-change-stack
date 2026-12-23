@@ -1,4 +1,5 @@
-import { mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -285,16 +286,29 @@ describe("published artifact JSON Schema", () => {
   const schemaName = "changestack-artifact-v1.schema.json";
   const base = (docsConfig as { base?: string }).base ?? "/";
   const buildEnd = (docsConfig as { buildEnd?: (c: { outDir: string }) => Promise<void> }).buildEnd;
+  const generatedDir = join(repoRoot, "packages", "schema", "generated");
+  const generatedFile = join(generatedDir, schemaName);
+  const genScript = join(repoRoot, "packages", "schema", "scripts", "gen-json-schema.ts");
 
-  it("is produced by the build and copied into the VitePress output", async () => {
+  it("regenerates and publishes a fresh schema, never a stale generated file", async () => {
     expect(buildEnd, "config.mts must define a buildEnd hook").toBeTypeOf("function");
+    const sentinel = "GENERATED_BY_TEST_STALE_SENTINEL";
     const outDir = mkdtempSync(join(tmpdir(), "ocs-docs-schema-"));
-    await buildEnd?.({ outDir });
-    const published = join(outDir, schemaName);
-    expect(fileExists(published)).toBe(true);
-    const schema = JSON.parse(readFileSync(published, "utf8"));
-    expect(schema.$schema).toBeTruthy();
-    expect(schema.properties?.schema_version).toBeTruthy();
+    try {
+      mkdirSync(generatedDir, { recursive: true });
+      writeFileSync(generatedFile, JSON.stringify({ stale: sentinel }));
+      await buildEnd?.({ outDir });
+      const published = join(outDir, schemaName);
+      expect(fileExists(published)).toBe(true);
+      const publishedText = readFileSync(published, "utf8");
+      expect(publishedText).not.toContain(sentinel);
+      expect(publishedText).toBe(readFileSync(generatedFile, "utf8"));
+      const schema = JSON.parse(publishedText);
+      expect(schema.$schema).toBeTruthy();
+      expect(schema.properties?.schema_version).toBeTruthy();
+    } finally {
+      execFileSync(process.execPath, [genScript], { stdio: "pipe" });
+    }
   });
 
   it("is linked from the artifact-format page at its published path", () => {
