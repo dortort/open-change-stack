@@ -2,7 +2,13 @@ import { readFile } from "node:fs/promises";
 import { createGitHubClient, type IssueComment } from "@open-changestack/action/github-client";
 import { type PublisherDeps, publishArtifact } from "@open-changestack/action/publisher";
 import { analyze } from "@open-changestack/analyzer";
-import { type LlmOutput, type Logger, parseUnifiedDiff } from "@open-changestack/schema";
+import {
+  type ChangeStackArtifactV1,
+  decodeArtifact,
+  type LlmOutput,
+  type Logger,
+  parseUnifiedDiff,
+} from "@open-changestack/schema";
 import {
   createFakeGitHub,
   createFakeLlm,
@@ -35,8 +41,26 @@ function sourceLines(diff: Awaited<ReturnType<typeof gatewayDiff>>): string[] {
   return [...lines];
 }
 
+function stringValues(value: unknown, out: string[]): string[] {
+  if (typeof value === "string") out.push(value);
+  else if (Array.isArray(value)) for (const item of value) stringValues(item, out);
+  else if (value !== null && typeof value === "object")
+    for (const item of Object.values(value)) stringValues(item, out);
+  return out;
+}
+
+function makeGh(fetchImpl: typeof fetch) {
+  return createGitHubClient({
+    token: "token",
+    apiUrl: "http://github.test",
+    owner: "acme",
+    repo: "gateway",
+    fetchImpl,
+  });
+}
+
 describe("no source duplication (I2)", () => {
-  test("no diff source line appears in artifact, comment or payload", async () => {
+  test("no diff source line appears in the artifact string values, comment or ref blob", async () => {
     const diff = await gatewayDiff();
     const llmOutput = await readFile(fixturePath("gateway.llm-output.json"), "utf8");
     const fakeLlm = createFakeLlm({ responses: [llmOutput] });
@@ -51,24 +75,44 @@ describe("no source duplication (I2)", () => {
       fetchImpl: fakeLlm.fetch,
     });
 
-    const fakeGitHub = createFakeGitHub({ owner: "acme", repo: "gateway", pulls: {} });
-    const gh = createGitHubClient({
-      token: "token",
-      apiUrl: "http://github.test",
-      owner: "acme",
-      repo: "gateway",
-      fetchImpl: fakeGitHub.fetch,
+    const inlineGitHub = createFakeGitHub({ owner: "acme", repo: "gateway", pulls: {} });
+    const inlineDeps: PublisherDeps = {
+      gh: makeGh(inlineGitHub.fetch),
+      logger: silentLogger,
+      serverUrl: "https://github.com",
+    };
+    const inlineOutcome = await publishArtifact(inlineDeps, {
+      prNumber: 42,
+      artifact: analysis.artifact,
+      storageMode: "auto",
     });
-    const deps: PublisherDeps = { gh, logger: silentLogger, serverUrl: "https://github.com" };
-    await publishArtifact(deps, { prNumber: 42, artifact: analysis.artifact, storageMode: "auto" });
-
-    const artifactJson = JSON.stringify(analysis.artifact);
-    const comment = (fakeGitHub.state.comments.get(42) ?? [])[0] as IssueComment;
+    expect(inlineOutcome.tier).toBe("inline");
+    const comment = (inlineGitHub.state.comments.get(42) ?? [])[0] as IssueComment;
     const commentBody = comment.body;
+
+    const refGitHub = createFakeGitHub({ owner: "acme", repo: "gateway", pulls: {} });
+    const refDeps: PublisherDeps = {
+      gh: makeGh(refGitHub.fetch),
+      logger: silentLogger,
+      serverUrl: "https://github.com",
+    };
+    const refOutcome = await publishArtifact(refDeps, {
+      prNumber: 42,
+      artifact: analysis.artifact,
+      storageMode: "git-ref-only",
+    });
+    expect(refOutcome.tier).toBe("git-ref");
+    const blobContent = [...refGitHub.state.blobs.values()][0];
+    expect(blobContent, "git-ref publish must write exactly one blob").toBeDefined();
+    const blobArtifact: ChangeStackArtifactV1 = await decodeArtifact(blobContent as string);
+
+    const artifactValues = stringValues(analysis.artifact, []);
+    const blobValues = stringValues(blobArtifact, []);
 
     for (const line of sourceLines(diff)) {
       if (QUOTE_ALLOW_LIST.includes(line)) continue;
-      expect(artifactJson, `artifact must not quote: ${line}`).not.toContain(line);
+      for (const value of artifactValues) expect(value, `artifact must not quote: ${line}`).not.toContain(line);
+      for (const value of blobValues) expect(value, `ref blob must not quote: ${line}`).not.toContain(line);
       expect(commentBody, `comment must not quote: ${line}`).not.toContain(line);
     }
   });
