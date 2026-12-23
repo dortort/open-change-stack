@@ -128,8 +128,8 @@ This is how the extension keeps its promise that every change is visible even wh
 
 The workspace lives in the pull request URL's hash, so a view is shareable and the browser's back and forward buttons move between layers:
 
-- `#changestack/overview` — the overview.
-- `#changestack/layer/<layer-id>` — a specific layer.
+- `#changestack/overview` is the overview.
+- `#changestack/layer/<layer-id>` is a specific layer.
 - a `sha=<head-sha>` parameter pins the snapshot the link was made for; if it no longer matches the current analysis, the workspace shows a stale-link banner.
 - a `hunk=h_<id>` parameter scrolls to and highlights a hunk inside the layer.
 
@@ -139,5 +139,5 @@ The "Review Change Stack →" link in the sticky comment opens `#changestack/ove
 
 Two language sets are involved, and they need not match:
 
-- **Analyzed languages** — the Action uses tree-sitter to find symbols and detect moves in TypeScript (`.ts`, `.mts`, `.cts`), TSX (`.tsx`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`), Python (`.py`), Go (`.go`), Rust (`.rs`), Java (`.java`), C# (`.cs`) and Ruby (`.rb`). A file in any other language is still grouped into a layer; it just skips symbol and move analysis.
-- **Highlighted languages** — the extension's diff view syntax-highlights TypeScript, JavaScript, Python, Go, Rust, Java, C#, Ruby, JSON, YAML, CSS, XML/HTML, Markdown and Bash. Other files render without syntax colors.
+- **Analyzed languages.** The Action uses tree-sitter to find symbols and detect moves in TypeScript (`.ts`, `.mts`, `.cts`), TSX (`.tsx`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`), Python (`.py`), Go (`.go`), Rust (`.rs`), Java (`.java`), C# (`.cs`) and Ruby (`.rb`). A file in any other language is still grouped into a layer; it just skips symbol and move analysis.
+- **Highlighted languages.** The extension's diff view syntax-highlights TypeScript, JavaScript, Python, Go, Rust, Java, C#, Ruby, JSON, YAML, CSS, XML/HTML, Markdown and Bash. Other files render without syntax colors.
