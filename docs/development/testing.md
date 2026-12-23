@@ -21,7 +21,7 @@ The extension's end-to-end tests do not use hand-written HTML. They run against 
 The snapshots are:
 
 - `pr-page.html`, a real pull request page,
-- `pr-page.diff`, its REST diff,
+- `pr-page.diff`, the committed `gateway.diff` fixture, routed as the REST diff for the pull request the tests load so it matches the artifact in the page's payload,
 - `repo-home.html`, a repository home page,
 
 with the capture date recorded in `e2e/fixtures/SNAPSHOTS.md`. The pages are stripped of scripts, external stylesheets and markup the tests do not touch, so the committed files stay small, and they are routed at a fixed origin during the test.
@@ -34,7 +34,7 @@ Snapshots are refreshed by hand with the refresh script; it is never run in CI b
 node packages/extension/e2e/fixtures/refresh-snapshots.mjs <public-pr-url>
 ```
 
-The script saves the public pull request page and its diff and a repository home page. Until a real bot-authored sticky comment exists on a public pull request, it synthesizes the comment from real markup (rendering the publisher's Markdown through GitHub's markdown API and placing it in a clone of a real comment container authored by `github-actions[bot]`) and records in `SNAPSHOTS.md` which parts are synthesized. Once the Action has run on a public pull request of this repository, the snapshot is refreshed from the real bot comment.
+The script fetches the public pull request page and the repository home page over the network and writes `pr-page.html` and `repo-home.html`. It expects the pull request to already carry a `github-actions[bot]` sticky comment with a `changestack-v1` payload block; when none is present it fails with `no changestack-v1 payload found on <url>; the bot comment must exist`, so point it at a pull request this repository's Action has already run on. It leaves the real comment's container, author metadata and walkthrough markup untouched and swaps only the payload inside the `changestack-v1` block for the sample artifact's inline envelope, so the page decodes the same artifact the diff describes. It does not fetch the pull request's own diff: it copies the committed `gateway.diff` fixture into `pr-page.diff`. Finally it records the capture in `SNAPSHOTS.md`.
 
 Because the selectors the extension relies on all live in one module, selector drift surfaces as a failing mount test right after a refresh.
 
