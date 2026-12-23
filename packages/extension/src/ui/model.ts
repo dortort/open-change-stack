@@ -5,9 +5,38 @@ import {
   type Finding,
   GENERATED_LAYER_ID,
   type ParsedHunk,
+  type ParsedLine,
   type SemanticMove,
 } from "@open-changestack/schema";
 import type { WorkspaceData } from "../content/loader.ts";
+
+export function isMovedLine(
+  line: Pick<ParsedLine, "kind" | "oldLine" | "newLine">,
+  moves: SemanticMove[],
+  oldSidePath: string,
+  headPath: string,
+): boolean {
+  for (const move of moves) {
+    if (line.kind === "del") {
+      if (
+        oldSidePath === move.from.file &&
+        line.oldLine !== null &&
+        line.oldLine >= move.from.start_line &&
+        line.oldLine <= move.from.end_line
+      ) {
+        return true;
+      }
+    } else if (
+      headPath === move.to.file &&
+      line.newLine !== null &&
+      line.newLine >= move.to.start_line &&
+      line.newLine <= move.to.end_line
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export interface DisplayHunk {
   hunkId: string;
