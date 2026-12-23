@@ -1,11 +1,7 @@
+import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
+import { Check } from "lucide-react";
 import { isLayerViewed } from "../shared/viewed.ts";
 import type { DisplayCohort, DisplayLayer } from "./model.ts";
-
-const RISK_PILL: Record<DisplayLayer["risk"], string> = {
-  low: "pill-low",
-  medium: "pill-medium",
-  high: "pill-high",
-};
 
 interface LayerRailProps {
   cohorts: DisplayCohort[];
@@ -14,6 +10,20 @@ interface LayerRailProps {
   viewed: ReadonlySet<string>;
   onSelectLayer: (id: string) => void;
   onToggleLayerViewed: (id: string) => void;
+}
+
+function RiskRow({ layer }: { layer: DisplayLayer }): React.JSX.Element | null {
+  if (layer.isGenerated) {
+    return <span className="text-[12px] text-muted-foreground">not analyzed</span>;
+  }
+  if (layer.risk === "low") return null;
+  const word = layer.risk === "high" ? "High" : "Medium";
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
+      <span className="ocs-risk-dot" data-risk={layer.risk} />
+      {word}
+    </span>
+  );
 }
 
 export function LayerRail({
@@ -35,56 +45,56 @@ export function LayerRail({
 
   return (
     <div className="ocs-rail" data-testid="ocs-rail">
-      {cohorts.map((cohort) => (
-        <div key={`${cohort.order}-${cohort.title}`}>
-          <div className="ocs-cohort-head">
-            Cohort {cohort.order} · {cohort.title}
+      <div className="ocs-rail-list">
+        <div className="ocs-spine" aria-hidden="true" />
+        {cohorts.map((cohort) => (
+          <div key={`${cohort.order}-${cohort.title}`}>
+            <div className="ocs-cohort-head">{cohort.title}</div>
+            {cohort.layers.map((layer) => {
+              const layerViewed = isLayerViewed(
+                layer.hunks.map((h) => h.hunkId),
+                viewed,
+              );
+              const active = activeLayerId === layer.id;
+              return (
+                <div key={layer.id} className="ocs-layer-row" data-active={active ? "1" : undefined}>
+                  <CheckboxPrimitive.Root
+                    className="ocs-node ocs-focus"
+                    data-testid={`ocs-layer-check-${layer.id}`}
+                    data-reviewed={layerViewed ? "1" : undefined}
+                    data-active={active ? "1" : undefined}
+                    checked={layerViewed}
+                    onClick={(e) => e.stopPropagation()}
+                    onCheckedChange={() => onToggleLayerViewed(layer.id)}
+                    aria-label={`Mark layer ${layer.title} reviewed`}
+                  >
+                    <span className="ocs-node-num">{layer.order}</span>
+                    <CheckboxPrimitive.Indicator className="ocs-node-check" forceMount>
+                      <Check className="size-3" strokeWidth={3} />
+                    </CheckboxPrimitive.Indicator>
+                  </CheckboxPrimitive.Root>
+                  <button
+                    type="button"
+                    className="ocs-layer-select ocs-focus flex flex-col gap-1"
+                    data-testid={`ocs-layer-${layer.id}`}
+                    onClick={() => onSelectLayer(layer.id)}
+                  >
+                    <span className="text-[14px] font-medium leading-tight text-foreground">{layer.title}</span>
+                    <RiskRow layer={layer} />
+                  </button>
+                </div>
+              );
+            })}
           </div>
-          {cohort.layers.map((layer) => {
-            const layerViewed = isLayerViewed(
-              layer.hunks.map((h) => h.hunkId),
-              viewed,
-            );
-            return (
-              <button
-                key={layer.id}
-                type="button"
-                className="ocs-layer-btn"
-                data-testid={`ocs-layer-${layer.id}`}
-                data-active={activeLayerId === layer.id ? "1" : undefined}
-                onClick={() => onSelectLayer(layer.id)}
-              >
-                <input
-                  type="checkbox"
-                  checked={layerViewed}
-                  data-testid={`ocs-layer-check-${layer.id}`}
-                  onClick={(e) => e.stopPropagation()}
-                  onChange={() => onToggleLayerViewed(layer.id)}
-                />
-                <span className="ocs-layer-label">
-                  <strong>{layer.order}.</strong> {layer.title}
-                  <br />
-                  {layer.isGenerated ? (
-                    <span className="pill pill-muted" style={{ marginTop: 3, fontSize: 10.5 }}>
-                      not analyzed
-                    </span>
-                  ) : (
-                    <span className={`pill ${RISK_PILL[layer.risk]}`} style={{ marginTop: 3, fontSize: 10.5 }}>
-                      {layer.risk}
-                    </span>
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      ))}
+        ))}
+      </div>
       <div className="ocs-rail-footer">
-        Reviewed:{" "}
-        <strong data-testid="ocs-progress">
-          {reviewedCount}/{total}
-        </strong>{" "}
-        layers
+        <span>
+          <strong data-testid="ocs-progress" className="ocs-tnum font-semibold text-foreground">
+            {reviewedCount}
+          </strong>{" "}
+          of <span className="ocs-tnum">{total}</span> layers reviewed
+        </span>
         <div className="ocs-meter">
           <div className="ocs-meter-fill" style={{ width: `${pct}%` }} />
         </div>
