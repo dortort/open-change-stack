@@ -12,8 +12,11 @@ export interface EventPayload {
   headSha: string;
   baseSha: string;
   headRepoFullName: string;
+  baseRepoFullName?: string;
   eventName?: "pull_request" | "pull_request_target";
 }
+
+const DEFAULT_BASE_REPO = "acme/gateway";
 
 export interface RunOptions {
   cwd: string;
@@ -63,6 +66,7 @@ export async function runAction(opts: RunOptions): Promise<RunResult> {
   const outputPath = join(runDir, "github_output");
   const summaryPath = join(runDir, "step_summary");
 
+  const repository = opts.event.baseRepoFullName ?? DEFAULT_BASE_REPO;
   await writeFile(
     eventPath,
     JSON.stringify({
@@ -70,7 +74,7 @@ export async function runAction(opts: RunOptions): Promise<RunResult> {
       pull_request: {
         number: opts.event.number,
         head: { sha: opts.event.headSha, repo: { full_name: opts.event.headRepoFullName } },
-        base: { sha: opts.event.baseSha },
+        base: { sha: opts.event.baseSha, repo: { full_name: repository } },
       },
     }),
   );
@@ -82,7 +86,7 @@ export async function runAction(opts: RunOptions): Promise<RunResult> {
     HOME: process.env.HOME,
     GITHUB_EVENT_NAME: opts.event.eventName ?? "pull_request",
     GITHUB_EVENT_PATH: eventPath,
-    GITHUB_REPOSITORY: opts.event.headRepoFullName,
+    GITHUB_REPOSITORY: repository,
     GITHUB_API_URL: opts.apiUrl,
     GITHUB_SERVER_URL: opts.serverUrl ?? "https://github.com",
     GITHUB_OUTPUT: outputPath,

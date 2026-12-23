@@ -51,7 +51,14 @@ describe("action e2e: api-only (fork safety)", () => {
       const result = await runAction({
         cwd: emptyCwd,
         apiUrl: server.url,
-        event: { action: "synchronize", number: 7, headSha: HEAD1, baseSha: BASE, headRepoFullName: "fork/gateway" },
+        event: {
+          action: "synchronize",
+          number: 7,
+          headSha: HEAD1,
+          baseSha: BASE,
+          headRepoFullName: "fork/gateway",
+          baseRepoFullName: "acme/gateway",
+        },
         inputs: { ...llmInputs(llmServer.url), "api-only": "true" },
         now: "2026-01-01T00:00:00.000Z",
         pathOverride: binDir,
@@ -62,6 +69,11 @@ describe("action e2e: api-only (fork safety)", () => {
       expect(existsSync(logPath), "git must not be spawned in api-only mode").toBe(false);
       const comments = gh.state.comments.get(7) ?? [];
       expect(comments).toHaveLength(1);
+
+      const paths = gh.state.requests.map((r) => r.path);
+      expect(paths.length).toBeGreaterThan(0);
+      for (const p of paths) expect(p.startsWith("/repos/acme/gateway/"), p).toBe(true);
+      expect(paths.some((p) => p.startsWith("/repos/fork/"))).toBe(false);
     } finally {
       await server.close();
       await llmServer.close();
@@ -121,7 +133,14 @@ describe("action e2e: api-only (fork safety)", () => {
       const result = await runAction({
         cwd: emptyCwd,
         apiUrl: `http://127.0.0.1:${port}`,
-        event: { action: "synchronize", number: 7, headSha: HEAD1, baseSha: BASE, headRepoFullName: "fork/gateway" },
+        event: {
+          action: "synchronize",
+          number: 7,
+          headSha: HEAD1,
+          baseSha: BASE,
+          headRepoFullName: "fork/gateway",
+          baseRepoFullName: "acme/gateway",
+        },
         inputs: { ...llmInputs("http://127.0.0.1:9"), "api-only": "true" },
         pathOverride: binDir,
       });
@@ -133,6 +152,10 @@ describe("action e2e: api-only (fork safety)", () => {
       expect(existsSync(logPath)).toBe(false);
       const writes = requests.filter((r) => /^(POST|PATCH|PUT|DELETE)/.test(r));
       expect(writes).toEqual([]);
+
+      expect(requests.length).toBeGreaterThan(0);
+      for (const r of requests) expect(r.includes("/repos/acme/gateway/"), r).toBe(true);
+      expect(requests.some((r) => r.includes("/repos/fork/"))).toBe(false);
     } finally {
       await new Promise<void>((resolve, reject) => srv.close((e) => (e ? reject(e) : resolve())));
     }
