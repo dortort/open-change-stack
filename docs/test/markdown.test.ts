@@ -22,22 +22,6 @@ const SKIP_DIRS = new Set([
   "playwright-report",
 ]);
 
-const BINARY_EXT = new Set([
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".ico",
-  ".webp",
-  ".woff",
-  ".woff2",
-  ".ttf",
-  ".zip",
-  ".gz",
-  ".wasm",
-  ".pdf",
-]);
-
 function walk(dir: string, keep: (path: string) => boolean): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -349,24 +333,30 @@ describe("README quick start", () => {
 
 describe("commercial product name", () => {
   // Built from two parts so the literal name never appears in this test.
-  const name = ["Code", "Rabbit"].join("");
+  const needle = ["Code", "Rabbit"].join("").toLowerCase();
 
-  function countIn(path: string): number {
-    const text = readFileSync(path, "utf8");
-    return text.split(name).length - 1;
+  function trackedFiles(): string[] {
+    return execFileSync("git", ["ls-files", "-z"], { cwd: repoRoot })
+      .toString("utf8")
+      .split("\0")
+      .filter((p) => p !== "");
   }
 
-  it("appears exactly twice in the repository, once in the README and once on the home page", () => {
-    const files = walk(repoRoot, (p) => !BINARY_EXT.has((/\.[a-z0-9]+$/i.exec(p)?.[0] ?? "").toLowerCase()));
+  function countIn(path: string): number {
+    const text = readFileSync(path, "utf8").toLowerCase();
+    return text.split(needle).length - 1;
+  }
+
+  it("appears exactly twice across tracked files, once in the README and once on the home page", () => {
     const hits: Array<{ file: string; count: number }> = [];
     let total = 0;
-    for (const file of files) {
-      const count = countIn(file);
-      if (count > 0) hits.push({ file: relative(repoRoot, file), count });
+    for (const file of trackedFiles()) {
+      const count = countIn(join(repoRoot, file));
+      if (count > 0) hits.push({ file, count });
       total += count;
     }
     const readme = hits.find((h) => h.file === "README.md");
-    const home = hits.find((h) => h.file === join("docs", "index.md"));
+    const home = hits.find((h) => h.file === "docs/index.md");
     expect(total, `name found in:\n${hits.map((h) => `${h.file} (${h.count})`).join("\n")}`).toBe(2);
     expect(readme?.count).toBe(1);
     expect(home?.count).toBe(1);
