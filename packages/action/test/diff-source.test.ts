@@ -118,6 +118,34 @@ describe("createGitDiffSource", () => {
     expect(callers).toEqual(["caller.ts"]);
     expect(await source.callers?.find([], [])).toEqual([]);
   });
+
+  it("returns literal (unquoted) caller paths for special filenames, even with quotepath on", async () => {
+    const dir = tmp("ocs-git-quote-");
+    git(dir, ["init", "-q", "--object-format=sha1", "-b", "main"]);
+    git(dir, ["config", "commit.gpgsign", "false"]);
+    git(dir, ["config", "core.quotepath", "true"]);
+
+    await mkdir(join(dir, "src"), { recursive: true });
+    const names = ["src/café.ts", "src/a b.ts", "src/a\tb.ts", 'src/a"b.ts'];
+    try {
+      writeFileSync(join(dir, "src/a\nb.ts"), "consumeToken\n");
+      names.push("src/a\nb.ts");
+    } catch {
+      // filesystem does not allow newlines in names; skip that case
+    }
+    for (const name of names) writeFileSync(join(dir, name), "consumeToken\n");
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-qm", "base"]);
+    const sha = git(dir, ["rev-parse", "HEAD"]).trim();
+
+    const source = createGitDiffSource({ cwd: dir, baseSha: sha, headSha: sha });
+    const callers = await source.callers?.find(["consumeToken"], []);
+    expect(new Set(callers)).toEqual(new Set(names));
+
+    const excluded = await source.callers?.find(["consumeToken"], ["src/café.ts"]);
+    expect(excluded).not.toContain("src/café.ts");
+    expect(excluded).toHaveLength(names.length - 1);
+  });
 });
 
 describe("createApiDiffSource", () => {
