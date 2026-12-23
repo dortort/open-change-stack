@@ -55,4 +55,4 @@ If you want to keep the per-commit snapshots forever instead, leave the cleanup 
 
 ## A note on head movement
 
-In API-only mode the REST diff might already describe a newer head than the one the run started on. The Action reads the live pull request head twice and, if it moved during the run, exits without writing anything and asks you to re-run. This is covered in [Workflows](/guide/workflows#api-only-mode).
+In API-only mode the REST diff might already describe a newer head than the one the run started on. The Action reads the live pull request head twice, at the start and again right after fetching the diff, and if it moved while the diff was being fetched it exits without writing anything and asks you to re-run. A push that lands after that check, while the analysis is running, is not caught. This is covered in [Workflows](/guide/workflows#api-only-mode).
