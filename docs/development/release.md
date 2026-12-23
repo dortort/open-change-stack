@@ -32,7 +32,7 @@ After a release, a consuming workflow uses the subdirectory action reference:
 - uses: dortort/open-change-stack/packages/action@v1
 ```
 
-The `packages/action` path is required because the action lives in a subdirectory of the repository, not at its root. Until a release exists, consumers build from source or pin a branch or commit; see [Installing the Action](/guide/install-action#using-the-action-from-source).
+The `packages/action` path is required because the action lives in a subdirectory of the repository, not at its root. Until a release exists, consumers build the action from source and reference the local path, because no branch or commit carries the compiled bundle; see [Installing the Action](/guide/install-action#using-the-action-from-source).
 
 ## Distributing the extension
 
