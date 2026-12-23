@@ -80,7 +80,21 @@ export function SignIn({ onSignedIn, showTokenHint = true }: SignInProps): React
     if (res.ok) apply(res.data);
   };
 
-  const inFlow = state.status === "awaiting_user" || state.status === "requesting" || state.status === "error";
+  const pending = state.status === "awaiting_user" || state.status === "requesting";
+
+  useEffect(() => {
+    if (!pending) return;
+    if (typeof chrome === "undefined" || !chrome.runtime?.connect) return;
+    const port = chrome.runtime.connect({ name: "ocs-device-flow" });
+    port.postMessage({ ping: 1 });
+    const timer = setInterval(() => port.postMessage({ ping: 1 }), 10_000);
+    return () => {
+      clearInterval(timer);
+      port.disconnect();
+    };
+  }, [pending]);
+
+  const inFlow = pending || state.status === "error";
 
   return (
     <div className="ocs-stack" data-testid="ocs-signin">
