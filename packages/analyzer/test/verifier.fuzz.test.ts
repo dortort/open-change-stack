@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { ChangeStackArtifactV1, LlmOutput, ParsedDiff } from "@open-changestack/schema";
+import type { ChangeStackArtifactV1, Diagram, LlmOutput, ParsedDiff } from "@open-changestack/schema";
 import { ChangeStackArtifactV1Schema, parseUnifiedDiff } from "@open-changestack/schema";
 import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
@@ -65,6 +65,17 @@ const MERMAIDS = [
   "%%{init: {'x':1}}%%\nflowchart TD\n  A --> B",
   "flowchart TD\n  A --> B\n  ```code```",
   "not a diagram at all",
+];
+const SAFE_MERMAIDS: Array<{ type: Diagram["type"]; mermaid: string }> = [
+  { type: "state", mermaid: "stateDiagram-v2\n  state choose <<choice>>\n  [*] --> choose\n  choose --> [*]" },
+  { type: "state", mermaid: "stateDiagram-v2\n  state fk <<fork>>\n  state jn <<join>>\n  [*] --> fk\n  fk --> jn" },
+  { type: "flowchart", mermaid: 'flowchart TD\n  A["first<br/>second"] --> B' },
+  { type: "flowchart", mermaid: 'flowchart TD\n  A["first<br>second"] --> B' },
+];
+const UNSAFE_NARROWING = [
+  "flowchart TD\n  A[<img src=x onerror=alert(1)>] --> B",
+  "stateDiagram-v2\n  state s <<img src=x>>",
+  "flowchart TD\n  A --> B\n  </div>",
 ];
 const FILES = ["src/limiter/policy.ts", "src/limiter/store.ts", "src/middleware/auth.ts", "nonexistent.ts"];
 const NODE_NAMES = ["A", "B", "constructor", "toString", "hasOwnProperty", "__proto__", "valueOf"];
@@ -191,6 +202,50 @@ describe("T3: Stage D fuzzing", () => {
       const { artifact } = await verify(llm);
       const layer = artifact.layers.find((l) => l.id === "L1");
       expect(layer?.diagram, `mermaid should be nulled: ${mer}`).toBeNull();
+    }
+  });
+
+  test("legitimate Mermaid constructs (state pseudo-states, <br/> labels) survive Stage D", async () => {
+    for (const { type, mermaid: text } of SAFE_MERMAIDS) {
+      const llm = randomLlm(mulberry32(1));
+      llm.layers = [
+        {
+          id: "L1",
+          cohort_id: "c1",
+          order: 1,
+          title: "T",
+          rationale: "r",
+          risk: "low",
+          diagram: { type, title: "D", mermaid: text, node_links: [] },
+          hunks: [{ hunk_id: "h_5d294a9d3784", note: null, focus_lines: null }],
+        },
+      ];
+      llm.cohorts = [{ id: "c1", order: 1, title: "C", intent: "i" }];
+      const { artifact } = await verify(llm);
+      const layer = artifact.layers.find((l) => l.id === "L1");
+      expect(layer?.diagram, `should be kept: ${text}`).not.toBeNull();
+    }
+  });
+
+  test("the narrowed HTML check still fails closed on injection", async () => {
+    for (const mer of UNSAFE_NARROWING) {
+      const llm = randomLlm(mulberry32(1));
+      llm.layers = [
+        {
+          id: "L1",
+          cohort_id: "c1",
+          order: 1,
+          title: "T",
+          rationale: "r",
+          risk: "low",
+          diagram: { type: "flowchart", title: "D", mermaid: mer, node_links: [] },
+          hunks: [{ hunk_id: "h_5d294a9d3784", note: null, focus_lines: null }],
+        },
+      ];
+      llm.cohorts = [{ id: "c1", order: 1, title: "C", intent: "i" }];
+      const { artifact } = await verify(llm);
+      const layer = artifact.layers.find((l) => l.id === "L1");
+      expect(layer?.diagram, `should be nulled: ${mer}`).toBeNull();
     }
   });
 

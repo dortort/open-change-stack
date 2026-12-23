@@ -5,9 +5,15 @@ export interface MermaidEvaluator {
 }
 
 const HTML_RE = /<\s*\/?\s*[a-zA-Z!]/;
+const STEREOTYPE_RE = /<<\s*[a-zA-Z][\w-]*\s*>>/g;
+const BR_RE = /<\s*br\s*\/?\s*>/gi;
 const CLICK_RE = /^\s*click\b/im;
 const JS_RE = /javascript\s*:/i;
 const INIT_RE = /%%\{/;
+
+function hasHtmlTag(mermaid: string): boolean {
+  return HTML_RE.test(mermaid.replace(STEREOTYPE_RE, "").replace(BR_RE, ""));
+}
 
 const TYPE_MATCH: Record<Diagram["type"], string[]> = {
   sequence: ["sequence"],
@@ -18,7 +24,7 @@ const TYPE_MATCH: Record<Diagram["type"], string[]> = {
 
 function failsTextualChecks(mermaid: string): boolean {
   if (mermaid.length < 10 || mermaid.length > 8000) return true;
-  if (HTML_RE.test(mermaid)) return true;
+  if (hasHtmlTag(mermaid)) return true;
   if (CLICK_RE.test(mermaid)) return true;
   if (JS_RE.test(mermaid)) return true;
   if (INIT_RE.test(mermaid)) return true;
