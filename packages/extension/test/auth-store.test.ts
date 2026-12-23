@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getConfig } from "../src/background/auth-store.ts";
+import { configState, getConfig } from "../src/background/auth-store.ts";
 import { CONFIG_KEY } from "../src/shared/storage-keys.ts";
 import { clearChrome, type FakeChrome, installChrome } from "./helpers/chrome.ts";
 
@@ -39,5 +39,27 @@ describe("getConfig client id fallback (contract 5.1)", () => {
     vi.stubEnv("VITE_GITHUB_CLIENT_ID", "");
     await fake.storage.local.set({ [CONFIG_KEY]: { clientId: null, scope: "repo" } });
     expect((await getConfig()).clientId).toBeNull();
+  });
+});
+
+describe("configState hides the build-time default from the override field (contract 5.1)", () => {
+  it("reports no override when only the build-time default is available", async () => {
+    const state = configState(await getConfig());
+    expect(state.clientId).toBeNull();
+    expect(state.deviceFlowAvailable).toBe(true);
+  });
+
+  it("reports the stored override verbatim when one is set", async () => {
+    await fake.storage.local.set({ [CONFIG_KEY]: { clientId: "override-xyz", scope: "repo" } });
+    const state = configState(await getConfig());
+    expect(state.clientId).toBe("override-xyz");
+    expect(state.deviceFlowAvailable).toBe(true);
+  });
+
+  it("reports device flow unavailable when there is neither an override nor a default", async () => {
+    vi.stubEnv("VITE_GITHUB_CLIENT_ID", "");
+    const state = configState(await getConfig());
+    expect(state.clientId).toBeNull();
+    expect(state.deviceFlowAvailable).toBe(false);
   });
 });

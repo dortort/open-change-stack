@@ -38,22 +38,28 @@ export function authStatus(auth: StoredAuth | null): AuthStatus {
   return { signedIn: true, login: auth.login, scopes: auth.scopes, kind: auth.kind };
 }
 
-export async function getConfig(): Promise<StoredConfig> {
+export interface ResolvedConfig {
+  clientId: string | null;
+  override: string | null;
+  scope: AuthScope;
+}
+
+export async function getConfig(): Promise<ResolvedConfig> {
   const record = await chrome.storage.local.get(CONFIG_KEY);
   const stored = record[CONFIG_KEY] as Partial<StoredConfig> | undefined;
   const scope: AuthScope = stored?.scope === "public_repo" ? "public_repo" : "repo";
-  const override = stored?.clientId;
-  const clientId = override != null && override.length > 0 ? override : buildClientId();
-  return { clientId, scope };
+  const override = stored?.clientId != null && stored.clientId.length > 0 ? stored.clientId : null;
+  const clientId = override ?? buildClientId();
+  return { clientId, override, scope };
 }
 
 export async function setConfig(config: StoredConfig): Promise<void> {
   await chrome.storage.local.set({ [CONFIG_KEY]: config });
 }
 
-export function configState(config: StoredConfig): ConfigState {
+export function configState(config: ResolvedConfig): ConfigState {
   return {
-    clientId: config.clientId,
+    clientId: config.override,
     scope: config.scope,
     deviceFlowAvailable: config.clientId !== null && config.clientId.length > 0,
   };
