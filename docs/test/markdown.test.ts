@@ -240,6 +240,35 @@ describe("documentation site markdown", () => {
   });
 });
 
+describe("quoted UI and error strings match the source", () => {
+  function readSource(dir: string): string {
+    return walk(dir, (p) => /\.(ts|tsx)$/.test(p))
+      .map((f) => readFileSync(f, "utf8"))
+      .join("\n");
+  }
+  const source = [
+    readSource(join(repoRoot, "packages", "extension", "src")),
+    readSource(join(repoRoot, "packages", "action", "src")),
+  ].join("\n");
+
+  const cases: Array<{ page: string; quote: string }> = [
+    { page: join("guide", "ask-ai.md"), quote: "Enable this provider in the extension popup first." },
+    { page: join("guide", "troubleshooting.md"), quote: "This diff cannot be mapped safely" },
+    {
+      page: join("guide", "troubleshooting.md"),
+      quote: "GitHub refused to render this pull request's diff (HTTP 406, too large)",
+    },
+  ];
+
+  for (const { page, quote } of cases) {
+    it(`${page} quotes "${quote}" verbatim from the source`, () => {
+      const pageText = readFileSync(join(docsDir, page), "utf8");
+      expect(pageText.includes(quote), `${page} should quote: ${quote}`).toBe(true);
+      expect(source.includes(quote), `extension/action source should contain: ${quote}`).toBe(true);
+    });
+  }
+});
+
 describe("README quick start", () => {
   function yamlBlocks(markdown: string): string[] {
     const blocks: string[] = [];

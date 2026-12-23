@@ -6,7 +6,7 @@ The test suite runs offline. No test needs a secret or the network: the GitHub A
 
 - **Unit tests** (Vitest) live in each package under `test/`. They cover the schema codec and diff parser, the analyzer's stages, the action's gate, inputs and publisher, and the extension's pure modules.
 - **Integration tests** (`tests/integration`) run cross-package flows: a fixture diff through the analyzer, the publisher and back through the extension's hydration, asserting the round trip and the no-source-duplication rule.
-- **End-to-end tests** (Playwright) run the built action as a child process against fake servers, and the built extension in Chromium against snapshot pages.
+- **End-to-end tests** run the built action and the built extension against fakes. The action's e2e suite is Vitest: it spawns the bundled `dist/index.mjs` as a child process against fake GitHub and model servers. The extension's e2e suite is Playwright: it loads the built extension in Chromium against snapshot pages. (The schema package also has one Playwright test, for hunk-id parity between Node and the browser.)
 
 Run them with `pnpm test` (unit and integration) and `pnpm test:e2e` (end-to-end), or filter to one package.
 

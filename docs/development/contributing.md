@@ -39,7 +39,7 @@ Every package exposes the same four scripts, and the root runs them across the w
 | `pnpm typecheck` | `tsc` type check in every package. |
 | `pnpm test` | Vitest unit tests in every package. |
 | `pnpm build` | Build every package that has a build. |
-| `pnpm test:e2e` | Playwright end-to-end tests where present. |
+| `pnpm test:e2e` | End-to-end tests where present: Vitest for the action, Playwright for the extension and the schema parity test. |
 
 Run one package's tests with a filter, for example `pnpm --filter @open-changestack/schema test`.
 
