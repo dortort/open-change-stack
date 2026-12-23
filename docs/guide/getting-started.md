@@ -59,7 +59,7 @@ jobs:
 ```
 
 ::: warning No release has been cut yet
-The `@v1` reference above is what a published release will look like. Until a release exists, point the step at a branch or commit, or vendor the built action into your own repository. See [Installing the Action](/guide/install-action#using-the-action-from-source).
+The `@v1` reference above is what a published release will look like; it does not resolve yet. No branch or commit contains the compiled action bundle, because `dist/` is git-ignored, so until a release exists you check the repository out into a subdirectory, build the analyzer and the action, and reference the local path. You can also vendor a locally built `dist/` into your own repository. See [Installing the Action](/guide/install-action#using-the-action-from-source) for the full workflow.
 :::
 
 ## Load the extension
