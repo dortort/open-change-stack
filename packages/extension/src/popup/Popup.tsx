@@ -33,9 +33,16 @@ export function Popup(): React.JSX.Element {
       setClientId(c.data.clientId ?? "");
     }
     if (ai.ok) {
+      const current = ai.data.provider ?? provider;
       if (ai.data.provider) setProvider(ai.data.provider);
       if (ai.data.model) setModel(ai.data.model);
+      setAiEnabled(await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[current]] }));
     }
+  };
+
+  const selectProvider = async (next: AiProvider): Promise<void> => {
+    setProvider(next);
+    setAiEnabled(await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[next]] }));
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load current state once when the popup opens
@@ -147,7 +154,11 @@ export function Popup(): React.JSX.Element {
         <h3>Ask AI</h3>
         <label className="p-muted">
           Provider
-          <select className="p-select" value={provider} onChange={(e) => setProvider(e.target.value as AiProvider)}>
+          <select
+            className="p-select"
+            value={provider}
+            onChange={(e) => void selectProvider(e.target.value as AiProvider)}
+          >
             <option value="openai">OpenAI</option>
             <option value="anthropic">Anthropic</option>
             <option value="gemini">Gemini</option>
