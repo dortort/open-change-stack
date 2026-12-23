@@ -86,6 +86,45 @@ describe("useShortcuts editable suppression (contract 5.7, AA31)", () => {
     expect(handlers.openSearch).not.toHaveBeenCalled();
   });
 
+  it("does not suppress shortcuts when a non-text input is focused (AA52)", () => {
+    const handlers = makeHandlers();
+    mount(handlers);
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    const button = document.createElement("button");
+    document.body.append(checkbox, radio, button);
+
+    dispatch(checkbox, { key: "j" });
+    dispatch(checkbox, { key: "v" });
+    dispatch(checkbox, { key: "k", metaKey: true });
+    dispatch(radio, { key: "k" });
+    dispatch(button, { key: "f" });
+    dispatch(checkbox, { key: "Escape" });
+
+    expect(handlers.nextHunk).toHaveBeenCalledTimes(1);
+    expect(handlers.toggleViewed).toHaveBeenCalledTimes(1);
+    expect(handlers.openSearch).toHaveBeenCalledTimes(1);
+    expect(handlers.prevHunk).toHaveBeenCalledTimes(1);
+    expect(handlers.toggleFocus).toHaveBeenCalledTimes(1);
+    expect(handlers.escape).toHaveBeenCalledWith(false);
+  });
+
+  it("still suppresses shortcuts when a text input is focused", () => {
+    const handlers = makeHandlers();
+    mount(handlers);
+    const text = document.createElement("input");
+    text.type = "text";
+    document.body.appendChild(text);
+
+    dispatch(text, { key: "j" });
+    dispatch(text, { key: "v" });
+
+    expect(handlers.nextHunk).not.toHaveBeenCalled();
+    expect(handlers.toggleViewed).not.toHaveBeenCalled();
+  });
+
   it("still handles Esc, Cmd/Ctrl+K and letter keys outside editable elements", () => {
     const handlers = makeHandlers();
     mount(handlers);
