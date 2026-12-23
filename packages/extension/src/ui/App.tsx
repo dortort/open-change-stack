@@ -10,6 +10,7 @@ import { type Draft, draftsKey, type PrCoords, UI_KEY, viewedKey } from "../shar
 import { writeViewed } from "../shared/viewed.ts";
 import { AskAiPanel, type AskAiTarget } from "./AskAiPanel.tsx";
 import { CenterPane } from "./CenterPane.tsx";
+import { useCloseTopEscapeLayer } from "./components/escape-layer.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { type ComposerTarget, DraftComposer } from "./DraftComposer.tsx";
 import { ErrorPanel } from "./ErrorPanel.tsx";
@@ -92,6 +93,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
   const { artifact } = data;
   const sha = artifact.snapshot.head_sha;
   const model = useMemo(() => buildModel(data), [data]);
+  const closeTopEscapeLayer = useCloseTopEscapeLayer();
 
   const [hash, setHash] = useState(location.hash);
   const [viewed, setViewed] = useState<ReadonlySet<string>>(new Set(data.initialViewed));
@@ -480,6 +482,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
 
   const onEscape = useCallback(
     (fromEditable: boolean): boolean => {
+      if (closeTopEscapeLayer()) return true;
       if (overlay !== null) {
         setOverlay(null);
         setComposerTarget(null);
@@ -490,7 +493,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       onExit();
       return true;
     },
-    [overlay, onExit],
+    [closeTopEscapeLayer, overlay, onExit],
   );
 
   useShortcuts(

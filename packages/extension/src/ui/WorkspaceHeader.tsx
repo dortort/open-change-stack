@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { AuthStatus } from "../shared/rpc.ts";
+import { useEscapeLayer } from "./components/escape-layer.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { Kbd } from "./components/ui/kbd.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/ui/popover.tsx";
@@ -17,6 +18,8 @@ interface WorkspaceHeaderProps {
 
 function SignInButton({ onSignedIn }: { onSignedIn: () => void }): React.JSX.Element {
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  useEscapeLayer(open, close);
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
