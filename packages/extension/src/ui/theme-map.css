@@ -1,7 +1,4 @@
-/* Register the Strata tokens as Tailwind v4 theme colours (shared by the
-   shadow workspace and the popup). @theme inline emits utilities that
-   reference the source variable directly, so flipping the tokens on the
-   host/root is enough for dark mode. */
+/* Register the Strata tokens as Tailwind v4 theme colours; @theme inline references the source var, so flipping tokens on :host/:root is enough for dark mode. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

@@ -2,9 +2,7 @@ import { expect, HEAD_SHA, PR_URL, routeGitHub, startDeviceFlow, test } from "./
 
 const HOST = "#ocs-root";
 
-// Count the elements that live in the page's light DOM. Everything the
-// extension renders — the workspace and every Radix portal — lives inside
-// the shadow root of #ocs-root, which querySelectorAll does not descend into.
+// Count light-DOM elements; the workspace and every Radix portal live inside #ocs-root's shadow root.
 function lightDomCount(page: import("@playwright/test").Page): Promise<number> {
   return page.evaluate(() => document.querySelectorAll("*").length);
 }
@@ -45,11 +43,19 @@ test("I4: opening each overlay adds no node outside the workspace host", async (
   // tooltip on the snapshot sha
   await expectNoLeak(page, async () => {
     await page.getByText(/Analysed at/).hover();
-    await page.waitForTimeout(400);
+    await expect(page.locator('[data-testid="ocs-sha-tooltip"]')).toBeVisible();
   });
+  const tooltipWhere = await page.evaluate(() => {
+    const root = document.getElementById("ocs-root") as HTMLElement | null;
+    return {
+      inShadow: !!root?.shadowRoot?.querySelector('[data-testid="ocs-sha-tooltip"]'),
+      inBody: !!document.body.querySelector('[data-testid="ocs-sha-tooltip"]'),
+    };
+  });
+  expect(tooltipWhere.inShadow).toBe(true);
+  expect(tooltipWhere.inBody).toBe(false);
 
-  // comment composer on a layer (wait for the diagram so the off-screen
-  // measurement holder has been removed before the baseline is taken)
+  // comment composer on a layer; wait for the diagram so the off-screen measure holder is already gone
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
   await page.waitForTimeout(300);

@@ -112,7 +112,9 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
         <TooltipTrigger className="ocs-focus self-start rounded-[4px] font-mono text-[12px] text-muted-foreground">
           Analysed at {snapshot.head_sha.slice(0, 7)}
         </TooltipTrigger>
-        <TooltipContent className="font-mono">{snapshot.head_sha}</TooltipContent>
+        <TooltipContent className="font-mono" data-testid="ocs-sha-tooltip">
+          {snapshot.head_sha}
+        </TooltipContent>
       </Tooltip>
     </div>
   );
