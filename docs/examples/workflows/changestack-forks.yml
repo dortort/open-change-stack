@@ -3,7 +3,7 @@ on:
   pull_request_target:
     types: [labeled]
 concurrency:
-  group: changestack-fork-${{ github.event.pull_request.number }}
+  group: changestack-fork-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.event.label.name != 'changestack:run' && github.run_id || 'analysis' }}
   cancel-in-progress: true
 permissions:
   contents: write
