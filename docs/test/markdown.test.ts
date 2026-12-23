@@ -228,6 +228,16 @@ describe("documentation site markdown", () => {
     }
     expect(offenders, `unfinished markers:\n${offenders.join("\n")}`).toEqual([]);
   });
+
+  it("never presents a branch or commit as a working action ref", () => {
+    const offenders: string[] = [];
+    for (const page of pages) {
+      for (const m of page.raw.matchAll(/open-change-stack\/packages\/action@([^\s`)"'/]+)/g)) {
+        if (m[1] !== "v1") offenders.push(`${relative(repoRoot, page.file)}: @${m[1]}`);
+      }
+    }
+    expect(offenders, `only @v1 is a documented action ref:\n${offenders.join("\n")}`).toEqual([]);
+  });
 });
 
 describe("commercial product name", () => {
