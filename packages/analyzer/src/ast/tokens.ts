@@ -3,9 +3,10 @@ import type { GrammarId } from "./languages.ts";
 
 const STRING_TYPE_RE = /(string|char|rune|heredoc)/;
 const NUMBER_TYPE_RE = /(^|_)(integer|int_literal|float|number|numeric|decimal|real_literal|imaginary)/;
+const INTERPOLATION_TYPES = new Set(["template_substitution", "interpolation"]);
 
 function isStringType(type: string): boolean {
-  if (type === "template_substitution" || type === "interpolation") return false;
+  if (INTERPOLATION_TYPES.has(type)) return false;
   return STRING_TYPE_RE.test(type);
 }
 
@@ -30,6 +31,10 @@ export function leafTokens(_grammar: GrammarId, root: Node, startLine: number, e
     if (isComment(type)) continue;
     if (isStringType(type)) {
       if (inRange) out.push("STR");
+      for (let i = node.childCount - 1; i >= 0; i--) {
+        const child = node.child(i);
+        if (child !== null && INTERPOLATION_TYPES.has(child.type)) stack.push(child);
+      }
       continue;
     }
     if (isNumberType(type)) {
