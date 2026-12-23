@@ -66,25 +66,31 @@ export async function findEnvelope(coords: PrCoords): Promise<TransportEnvelope 
   return null;
 }
 
-export async function decodeEnvelope(
-  coords: PrCoords,
-  envelope: TransportEnvelope,
-): Promise<ChangeStackArtifactV1 | null> {
+export type DecodeResult =
+  | { kind: "ok"; artifact: ChangeStackArtifactV1 }
+  | { kind: "invalid" }
+  | { kind: "unavailable" };
+
+export async function decodeEnvelope(coords: PrCoords, envelope: TransportEnvelope): Promise<DecodeResult> {
+  let base64: string;
+  if (envelope.mode === "inline") {
+    base64 = envelope.data;
+  } else {
+    const blob = await rpc({ type: "gh.blob", owner: coords.owner, repo: coords.repo, sha: envelope.blob_sha });
+    if (!blob.ok) return { kind: "unavailable" };
+    base64 = blob.data.base64;
+  }
   let artifact: ChangeStackArtifactV1;
   try {
-    if (envelope.mode === "inline") {
-      artifact = await decodeArtifact(envelope.data);
-    } else {
-      const blob = await rpc({ type: "gh.blob", owner: coords.owner, repo: coords.repo, sha: envelope.blob_sha });
-      if (!blob.ok) return null;
-      artifact = await decodeArtifact(blob.data.base64);
-    }
+    artifact = await decodeArtifact(base64);
   } catch {
-    return null;
+    return { kind: "invalid" };
   }
-  if (artifact.snapshot.head_sha !== envelope.sha) return null;
-  return artifact;
+  if (artifact.snapshot.head_sha !== envelope.sha) return { kind: "invalid" };
+  return { kind: "ok", artifact };
 }
+
+export const ENVELOPE_UNAVAILABLE_MESSAGE = "Could not load this pull request's Change Stack data from GitHub.";
 
 function diffErrorMessage(code: string): string {
   if (code === "UNAUTHENTICATED") return "Sign in to GitHub to load this diff.";

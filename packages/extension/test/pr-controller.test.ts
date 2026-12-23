@@ -15,16 +15,23 @@ vi.mock("../src/content/host.ts", () => ({
     destroy: vi.fn(),
   })),
 }));
+const hoisted = vi.hoisted(() => ({ renders: [] as Array<{ type: unknown; props: Record<string, unknown> }> }));
 vi.mock("react-dom/client", () => ({
-  createRoot: vi.fn(() => ({ render: vi.fn(), unmount: vi.fn() })),
+  createRoot: vi.fn(() => ({
+    render: (el: { type: unknown; props: Record<string, unknown> }) => {
+      hoisted.renders.push(el);
+    },
+    unmount: vi.fn(),
+  })),
 }));
 vi.mock("../src/ui/App.tsx", () => ({ App: () => null }));
 
 import { createHost } from "../src/content/host.ts";
 import { PrController } from "../src/content/index.ts";
-import { decodeEnvelope, findEnvelope } from "../src/content/loader.ts";
+import { type DecodeResult, decodeEnvelope, findEnvelope } from "../src/content/loader.ts";
 import { rpc } from "../src/content/rpc-client.ts";
 import { injectTab } from "../src/content/tab.ts";
+import { App } from "../src/ui/App.tsx";
 
 const ENVELOPE = { mode: "inline", v: "1.0", sha: "sha_a", encoding: "gzip+base64", data: "x" } as TransportEnvelope;
 const ARTIFACT = { snapshot: { head_sha: "sha_a" } } as unknown as ChangeStackArtifactV1;
@@ -41,6 +48,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  hoisted.renders.length = 0;
   window.location.hash = "";
 });
 
@@ -62,14 +70,14 @@ describe("PrController cancels pending work after disposal", () => {
 
   it("start(): a disposed controller does not inject after decodeEnvelope resolves", async () => {
     vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
-    const d = deferred<ChangeStackArtifactV1 | null>();
+    const d = deferred<DecodeResult>();
     vi.mocked(decodeEnvelope).mockReturnValue(d.promise);
 
     const controller = new PrController({ owner: "a", repo: "a", number: 1 });
     void controller.start();
     await flush();
     controller.dispose();
-    d.resolve(ARTIFACT);
+    d.resolve({ kind: "ok", artifact: ARTIFACT });
     await flush();
 
     expect(injectTab).not.toHaveBeenCalled();
@@ -78,7 +86,7 @@ describe("PrController cancels pending work after disposal", () => {
   it("open(): a disposed controller does not mount the workspace after auth.status resolves", async () => {
     window.location.hash = "#changestack/overview";
     vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
-    vi.mocked(decodeEnvelope).mockResolvedValue(ARTIFACT);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
     const d = deferred<ReturnType<typeof rpc> extends Promise<infer R> ? R : never>();
     vi.mocked(rpc).mockReturnValue(d.promise as ReturnType<typeof rpc>);
 
@@ -98,7 +106,7 @@ describe("PrController cancels pending work after disposal", () => {
   it("open(): a live controller does mount the workspace (control)", async () => {
     window.location.hash = "#changestack/overview";
     vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
-    vi.mocked(decodeEnvelope).mockResolvedValue(ARTIFACT);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
     vi.mocked(rpc).mockResolvedValue({
       ok: true,
       data: { signedIn: false, login: null, scopes: [], kind: null },
@@ -109,5 +117,65 @@ describe("PrController cancels pending work after disposal", () => {
     await flush();
 
     expect(createHost).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PrController surfaces an unfetchable git-ref payload", () => {
+  it("injects the tab and mounts the error view when the blob is unavailable", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "unavailable" });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: false, login: null, scopes: [], kind: null },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+
+    expect(injectTab).toHaveBeenCalledWith("sha_a");
+    expect(createHost).toHaveBeenCalledTimes(1);
+    const el = hoisted.renders.at(-1);
+    expect(el?.type).not.toBe(App);
+    expect(typeof el?.props.onRetry).toBe("function");
+  });
+
+  it("injects nothing when the payload is invalid", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "invalid" });
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+
+    expect(injectTab).not.toHaveBeenCalled();
+    expect(createHost).not.toHaveBeenCalled();
+  });
+
+  it("retries the decode and mounts the workspace once the blob becomes available", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope)
+      .mockResolvedValueOnce({ kind: "unavailable" })
+      .mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: true, login: "octocat", scopes: ["repo"], kind: "oauth" },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+    expect(createHost).toHaveBeenCalledTimes(1);
+
+    const errorEl = hoisted.renders.at(-1);
+    if (!errorEl) throw new Error("expected an error view render");
+    (errorEl.props.onRetry as () => void)();
+    await flush();
+
+    expect(createHost).toHaveBeenCalledTimes(2);
+    expect(hoisted.renders.at(-1)?.type).toBe(App);
   });
 });
