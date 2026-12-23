@@ -6,8 +6,9 @@ import { parseUnifiedDiff } from "@open-changestack/schema";
 import { describe, expect, test } from "vitest";
 import type { Node } from "web-tree-sitter";
 import { grammarForPath } from "../src/ast/languages.ts";
-import { detectMoves, type MoveCandidate, moveCandidates } from "../src/ast/move-detector.ts";
+import { detectMoves, lcsLength, type MoveCandidate, moveCandidates } from "../src/ast/move-detector.ts";
 import { leafTokens } from "../src/ast/tokens.ts";
+import { LCS_SIM_MIN } from "../src/constants.ts";
 import { sharedRuntime } from "./helpers.ts";
 
 const MOVES_DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "moves");
@@ -82,13 +83,29 @@ describe("T2: move-detector benchmark over real diffs", () => {
       .sort();
     expect(caseDirs.length).toBeGreaterThanOrEqual(6);
 
+    const rawSimilarity = (candidates: MoveCandidate[], move: ReturnType<typeof detectMoves>[number]): number => {
+      const del = candidates.find(
+        (c) => c.side === "del" && c.path === move.from.file && c.startLine === move.from.start_line,
+      );
+      const add = candidates.find(
+        (c) => c.side === "add" && c.path === move.to.file && c.startLine === move.to.start_line,
+      );
+      if (del === undefined || add === undefined) throw new Error(`no candidates for move ${move.id}`);
+      return (2 * lcsLength(del.tokens, add.tokens)) / (del.tokens.length + add.tokens.length);
+    };
+
     let positives = 0;
     let recalled = 0;
     for (const dir of caseDirs) {
       const expected = JSON.parse(await readFile(join(dir, "expected.json"), "utf8")) as Expected;
       const { candidates, moves } = await runCase(dir);
       expect(candidates.length, `real moveCandidates must extract runs for ${dir}`).toBeGreaterThanOrEqual(2);
-      for (const move of moves) expect(move.similarity).toBeGreaterThanOrEqual(0.85);
+      for (const move of moves) {
+        expect(
+          rawSimilarity(candidates, move),
+          `accepted move ${move.id} in ${dir} below the LCS gate`,
+        ).toBeGreaterThanOrEqual(LCS_SIM_MIN);
+      }
       if (expected.expectMove) {
         positives += 1;
         const matched = moves.some((m) => m.from.file === expected.fromFile && m.to.file === expected.toFile);

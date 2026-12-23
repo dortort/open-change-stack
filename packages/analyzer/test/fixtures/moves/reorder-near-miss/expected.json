@@ -1,0 +1,1 @@
+{ "expectMove": false, "note": "a reordered statement block: high 3-shingle Jaccard but LCS similarity below 0.85, so it is rejected at the LCS gate, not the Jaccard gate" }
