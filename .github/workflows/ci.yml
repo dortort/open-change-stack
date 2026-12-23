@@ -1,0 +1,221 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      packages: ${{ steps.filter.outputs.changes }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: filter
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            root: &root
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'tsconfig.base.json'
+              - 'biome.json'
+              - '.github/workflows/**'
+            schema:
+              - *root
+              - 'packages/schema/**'
+            analyzer:
+              - *root
+              - 'packages/analyzer/**'
+              - 'packages/schema/**'
+              - 'packages/test-support/**'
+            action:
+              - *root
+              - 'packages/action/**'
+              - 'packages/analyzer/**'
+              - 'packages/schema/**'
+              - 'packages/test-support/**'
+            extension:
+              - *root
+              - 'packages/extension/**'
+              - 'packages/schema/**'
+            test-support:
+              - *root
+              - 'packages/test-support/**'
+            integration:
+              - *root
+              - 'tests/integration/**'
+              - 'packages/**'
+              - 'docs/examples/workflows/**'
+            docs:
+              - *root
+              - 'docs/**'
+              - 'packages/schema/src/**'
+
+  lint:
+    needs: changes
+    if: ${{ needs.changes.outputs.packages != '[]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  unit:
+    needs: changes
+    if: ${{ needs.changes.outputs.packages != '[]' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [schema, analyzer, action, extension, test-support, docs]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: ${{ contains(fromJSON(needs.changes.outputs.packages), matrix.package) }}
+        run: pnpm --filter @open-changestack/${{ matrix.package }} test
+
+  integration:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.packages), 'integration') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: ${{ hashFiles('packages/analyzer/scripts/copy-grammars.mjs') != '' }}
+        run: pnpm --filter @open-changestack/analyzer build
+      - run: pnpm --filter @open-changestack/integration-tests test
+
+  e2e-action:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.packages), 'action') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - if: ${{ hashFiles('packages/analyzer/scripts/copy-grammars.mjs') != '' }}
+        run: pnpm --filter @open-changestack/analyzer build
+      - if: ${{ hashFiles('packages/action/rollup.config.mjs') != '' }}
+        run: pnpm --filter @open-changestack/action build
+      - if: ${{ hashFiles('packages/action/e2e/vitest.config.ts') != '' }}
+        run: pnpm --filter @open-changestack/action test:e2e
+
+  e2e-browser:
+    needs: changes
+    if: ${{ contains(fromJSON(needs.changes.outputs.packages), 'extension') || contains(fromJSON(needs.changes.outputs.packages), 'schema') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: pw-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: pw-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: ${{ steps.pw-cache.outputs.cache-hit != 'true' }}
+        run: pnpm exec playwright install --with-deps chromium
+      - if: ${{ steps.pw-cache.outputs.cache-hit == 'true' }}
+        run: pnpm exec playwright install-deps chromium
+      - if: ${{ hashFiles('packages/extension/vite.config.ts') != '' }}
+        run: pnpm --filter @open-changestack/extension build
+      - if: ${{ hashFiles('packages/extension/playwright.config.ts') != '' }}
+        run: pnpm --filter @open-changestack/extension test:e2e
+      - run: pnpm --filter @open-changestack/schema test:e2e
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: packages/*/playwright-report
+          if-no-files-found: ignore
+
+  build:
+    needs: changes
+    if: ${{ needs.changes.outputs.packages != '[]' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @open-changestack/schema build
+      - if: ${{ hashFiles('packages/analyzer/scripts/copy-grammars.mjs') != '' }}
+        run: pnpm --filter @open-changestack/analyzer build
+      - if: ${{ hashFiles('packages/action/rollup.config.mjs') != '' }}
+        run: pnpm --filter @open-changestack/action build
+      - if: ${{ hashFiles('packages/extension/vite.config.ts') != '' }}
+        run: pnpm --filter @open-changestack/extension build
+      - if: ${{ hashFiles('docs/.vitepress/config.mts') != '' }}
+        run: pnpm --filter @open-changestack/docs build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: action-dist
+          path: packages/action/dist
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: extension-dist
+          path: packages/extension/dist
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v7
+        with:
+          name: docs-dist
+          path: docs/.vitepress/dist
+          if-no-files-found: ignore
+
+  ci:
+    needs: [changes, lint, unit, integration, e2e-action, e2e-browser, build]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require upstream jobs to succeed or skip
+        run: |
+          echo "results: ${{ join(needs.*.result, ' ') }}"
+          for result in ${{ join(needs.*.result, ' ') }}; do
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "A required job reported '$result'."
+              exit 1
+            fi
+          done
+          echo "All required jobs succeeded or were skipped."
