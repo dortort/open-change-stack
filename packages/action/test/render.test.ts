@@ -84,6 +84,9 @@ describe("renderStickyComment", () => {
     expect(body).toContain("#### Diagram: 1. Rate limit policy model: Request admission");
     expect(body.indexOf("<details>")).toBeGreaterThan(body.indexOf("| Order |"));
     expect(body).toContain("```changestack-v1");
+    expect(body.endsWith("</details>")).toBe(true);
+    expect(body.indexOf("<details>")).toBeGreaterThan(body.indexOf("Install the Open Change Stack browser extension"));
+    expect(body.indexOf("<details>")).toBeGreaterThan(body.lastIndexOf("```mermaid"));
   });
 
   it("I5: labels the generated layer as not analyzed and collapses moves in the hunks cell", async () => {
