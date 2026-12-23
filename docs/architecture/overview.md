@@ -1,6 +1,6 @@
 # System overview
 
-Open Change Stack is two programs that share one data structure. The Action produces it; the extension consumes it. The Action writes only to the pull request and your repository. The extension writes your review back to the pull request and additionally keeps two bits of per-user state in the browser's local extension storage: which hunks you have marked viewed, and your queued review drafts. No source code is ever stored there; viewed state is a list of hunk ids and drafts are your own comment text.
+Open Change Stack is two programs that share one data structure. The Action produces it; the extension consumes it. The Action writes only to the pull request and your repository. The extension writes your review back to the pull request and additionally keeps two bits of per-user state in the browser's extension storage: which hunks you have marked viewed, and your queued review drafts. Viewed state is written to `chrome.storage.sync`, so it follows your Chrome profile to your other signed-in browsers, and falls back to local storage only when a sync write fails; drafts stay in local extension storage. No source code is ever stored in either: viewed state is a list of hunk ids and drafts are your own comment text.
 
 ```mermaid
 flowchart TB
