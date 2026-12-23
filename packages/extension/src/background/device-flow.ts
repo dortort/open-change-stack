@@ -45,7 +45,7 @@ export class DeviceFlowController {
   private expiresAt = 0;
   private interval = 5;
   private verificationUri = "";
-  private polling = false;
+  private pollGen = 0;
   private readonly deps: DeviceFlowDeps;
 
   constructor(deps: DeviceFlowDeps) {
@@ -125,7 +125,7 @@ export class DeviceFlowController {
   }
 
   async cancel(): Promise<DeviceFlowState> {
-    this.polling = false;
+    this.pollGen++;
     this.deviceCode = null;
     await this.setState({ status: "idle" });
     await this.deps.persist(null);
@@ -162,49 +162,45 @@ export class DeviceFlowController {
   }
 
   private async poll(): Promise<void> {
-    if (this.polling) return;
-    this.polling = true;
-    try {
-      while (this.polling && this.state.status === "awaiting_user" && this.deviceCode !== null) {
-        if (this.deps.now() >= this.expiresAt) {
-          await this.setState(this.error("expired_token"));
-          return;
-        }
-        await this.deps.sleep(this.interval * 1000);
-        if (!this.polling || this.state.status !== "awaiting_user") return;
-        let body: Record<string, unknown>;
-        try {
-          const res = await this.deps.fetchImpl(ACCESS_TOKEN_URL, {
-            method: "POST",
-            headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              client_id: this.clientId,
-              device_code: this.deviceCode,
-              grant_type: GRANT_TYPE,
-            }).toString(),
-          });
-          body = (await res.json()) as Record<string, unknown>;
-        } catch {
-          await this.setState(this.error("network"));
-          return;
-        }
-        if (typeof body.access_token === "string") {
-          await this.finishSignIn(body.access_token);
-          return;
-        }
-        const error = typeof body.error === "string" ? body.error : "";
-        if (error === "authorization_pending") continue;
-        if (error === "slow_down") {
-          const suggested = typeof body.interval === "number" ? body.interval : 0;
-          this.interval = Math.max(this.interval + 5, suggested);
-          await this.deps.persist(this.snapshot());
-          continue;
-        }
-        await this.setState(this.error(this.mapError(error || "expired_token")));
+    const gen = ++this.pollGen;
+    while (gen === this.pollGen && this.state.status === "awaiting_user" && this.deviceCode !== null) {
+      if (this.deps.now() >= this.expiresAt) {
+        await this.setState(this.error("expired_token"));
         return;
       }
-    } finally {
-      this.polling = false;
+      await this.deps.sleep(this.interval * 1000);
+      if (gen !== this.pollGen || this.state.status !== "awaiting_user") return;
+      let body: Record<string, unknown>;
+      try {
+        const res = await this.deps.fetchImpl(ACCESS_TOKEN_URL, {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({
+            client_id: this.clientId,
+            device_code: this.deviceCode,
+            grant_type: GRANT_TYPE,
+          }).toString(),
+        });
+        body = (await res.json()) as Record<string, unknown>;
+      } catch {
+        await this.setState(this.error("network"));
+        return;
+      }
+      if (gen !== this.pollGen) return;
+      if (typeof body.access_token === "string") {
+        await this.finishSignIn(body.access_token);
+        return;
+      }
+      const error = typeof body.error === "string" ? body.error : "";
+      if (error === "authorization_pending") continue;
+      if (error === "slow_down") {
+        const suggested = typeof body.interval === "number" ? body.interval : 0;
+        this.interval = Math.max(this.interval + 5, suggested);
+        await this.deps.persist(this.snapshot());
+        continue;
+      }
+      await this.setState(this.error(this.mapError(error || "expired_token")));
+      return;
     }
   }
 
@@ -234,7 +230,6 @@ export class DeviceFlowController {
       created_at: new Date(this.deps.now()).toISOString(),
     };
     await this.deps.onSignedIn(auth);
-    this.polling = false;
     await this.deps.persist(null);
     this.state = { status: "signed_in", login };
   }
