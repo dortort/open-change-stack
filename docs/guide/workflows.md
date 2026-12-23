@@ -119,7 +119,7 @@ jobs:
           api-only: "true"
 ```
 
-On close the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. With both this and the same-repository workflow installed, a same-repository close fires both at the same moment and both try to delete the same refs; the second delete gets a 422 and that run fails, though the refs are still removed. When you run both workflows, restrict this cleanup job to fork pull requests with the job condition shown in [Fork pull request setup](/guide/fork-prs#cleaning-up-refs-for-fork-pull-requests). Leaving this workflow out keeps the snapshots forever; see [the retention trade-off](/guide/storage#retention).
+On close the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. Running it alongside the same-repository workflow is safe: a same-repository close fires both at the same moment and both delete the same refs, but the Action counts a ref that is already gone as deleted, so neither run fails. You can optionally restrict this cleanup job to fork pull requests to skip the redundant run, with the job condition shown in [Fork pull request setup](/guide/fork-prs#cleaning-up-refs-for-fork-pull-requests). Leaving this workflow out keeps the snapshots forever; see [the retention trade-off](/guide/storage#retention).
 
 ## API-only mode
 
