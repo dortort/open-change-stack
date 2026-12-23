@@ -20,10 +20,20 @@ function ensurePropertySheet(props: string): void {
   document.adoptedStyleSheets = [...document.adoptedStyleSheets, propertySheet];
 }
 
+function resolveColorMode(): "light" | "dark" {
+  const el = document.documentElement;
+  const mode = el.getAttribute("data-color-mode");
+  if (mode === "dark") return "dark";
+  if (mode === "light") return "light";
+  const prefersDark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  return prefersDark ? "dark" : "light";
+}
+
 export interface HostHandle {
   root: HTMLDivElement;
   shadow: ShadowRoot;
   mount: HTMLDivElement;
+  portal: HTMLDivElement;
   setTop(top: number): void;
   destroy(): void;
 }
@@ -37,6 +47,7 @@ export function createHost(): HostHandle {
   root.style.bottom = "0";
   root.style.top = "0";
   root.style.zIndex = "100";
+  root.setAttribute("data-color-mode", resolveColorMode());
 
   const shadow = root.attachShadow({ mode: "open" });
 
@@ -49,17 +60,36 @@ export function createHost(): HostHandle {
   const mount = document.createElement("div");
   mount.style.height = "100%";
   mount.style.width = "100%";
+  mount.style.position = "relative";
   shadow.appendChild(mount);
+
+  // Radix portals (popover, tooltip) render into this container, inside the
+  // shadow root, so the page still gains only #ocs-root and the tab link (I4).
+  const portal = document.createElement("div");
+  shadow.appendChild(portal);
+
   document.body.appendChild(root);
+
+  const syncMode = (): void => root.setAttribute("data-color-mode", resolveColorMode());
+  const attrObserver = new MutationObserver(syncMode);
+  attrObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-color-mode", "data-light-theme", "data-dark-theme"],
+  });
+  const media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
+  media?.addEventListener("change", syncMode);
 
   return {
     root,
     shadow,
     mount,
+    portal,
     setTop(top: number): void {
       root.style.top = `${Math.max(0, Math.round(top))}px`;
     },
     destroy(): void {
+      attrObserver.disconnect();
+      media?.removeEventListener("change", syncMode);
       root.remove();
     },
   };

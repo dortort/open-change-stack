@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import type { AuthStatus } from "../shared/rpc.ts";
 import type { PrCoords } from "../shared/storage-keys.ts";
 import { App } from "../ui/App.tsx";
+import { Providers } from "../ui/components/Providers.tsx";
 import { EnvelopeErrorView } from "../ui/EnvelopeErrorView.tsx";
 import { findTabBar } from "./github-dom.ts";
 import { createHost, type HostHandle } from "./host.ts";
@@ -112,13 +113,17 @@ export class PrController {
       setTabActive(true);
       this.root = createRoot(this.host.mount);
       this.root.render(
-        createElement(App, {
-          coords: this.coords,
-          envelope: this.envelope,
-          artifact: this.artifact,
-          initialAuth: auth,
-          onExit: () => this.exit(),
-        }),
+        createElement(
+          Providers,
+          { container: this.host.portal },
+          createElement(App, {
+            coords: this.coords,
+            envelope: this.envelope,
+            artifact: this.artifact,
+            initialAuth: auth,
+            onExit: () => this.exit(),
+          }),
+        ),
       );
     } finally {
       this.opening = false;
@@ -142,12 +147,16 @@ export class PrController {
       setTabActive(true);
       this.root = createRoot(this.host.mount);
       this.root.render(
-        createElement(EnvelopeErrorView, {
-          message: ENVELOPE_UNAVAILABLE_MESSAGE,
-          initialAuth: auth,
-          onRetry: () => this.retryDecode(),
-          onExit: () => this.exit(),
-        }),
+        createElement(
+          Providers,
+          { container: this.host.portal },
+          createElement(EnvelopeErrorView, {
+            message: ENVELOPE_UNAVAILABLE_MESSAGE,
+            initialAuth: auth,
+            onRetry: () => this.retryDecode(),
+            onExit: () => this.exit(),
+          }),
+        ),
       );
     } finally {
       this.opening = false;

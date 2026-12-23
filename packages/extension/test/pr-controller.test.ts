@@ -46,6 +46,15 @@ function deferred<T>(): { promise: Promise<T>; resolve: (v: T) => void } {
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
+// The controller renders the tree wrapped in <Providers>; unwrap one level to the real view.
+function lastRender(): { type: unknown; props: Record<string, unknown> } | undefined {
+  const el = hoisted.renders.at(-1);
+  if (el?.props && "container" in el.props && el.props.children) {
+    return el.props.children as { type: unknown; props: Record<string, unknown> };
+  }
+  return el;
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   hoisted.renders.length = 0;
@@ -248,7 +257,7 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
 
     expect(injectTab).toHaveBeenCalledWith("sha_a");
     expect(createHost).toHaveBeenCalledTimes(1);
-    const el = hoisted.renders.at(-1);
+    const el = lastRender();
     expect(el?.type).not.toBe(App);
     expect(typeof el?.props.onRetry).toBe("function");
   });
@@ -282,14 +291,14 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
     await flush();
     expect(createHost).toHaveBeenCalledTimes(1);
 
-    const errorEl = hoisted.renders.at(-1);
+    const errorEl = lastRender();
     if (!errorEl) throw new Error("expected an error view render");
     const recovered = await (errorEl.props.onRetry as () => Promise<boolean>)();
     await flush();
 
     expect(recovered).toBe(true);
     expect(createHost).toHaveBeenCalledTimes(2);
-    expect(hoisted.renders.at(-1)?.type).toBe(App);
+    expect(lastRender()?.type).toBe(App);
   });
 
   it("keeps the error view and allows another retry when the blob is still unavailable", async () => {
@@ -306,14 +315,14 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
     await flush();
     expect(createHost).toHaveBeenCalledTimes(1);
 
-    const errorEl = hoisted.renders.at(-1);
+    const errorEl = lastRender();
     if (!errorEl) throw new Error("expected an error view render");
     const retry = errorEl.props.onRetry as () => Promise<boolean>;
 
     expect(await retry()).toBe(false);
     await flush();
     expect(createHost).toHaveBeenCalledTimes(1);
-    expect(hoisted.renders.at(-1)?.type).not.toBe(App);
+    expect(lastRender()?.type).not.toBe(App);
 
     expect(await retry()).toBe(false);
     expect(vi.mocked(decodeEnvelope)).toHaveBeenCalledTimes(3);
@@ -334,7 +343,7 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
     await controller.start();
     await flush();
     expect(createHost).toHaveBeenCalledTimes(1);
-    expect(hoisted.renders.at(-1)?.type).not.toBe(App);
+    expect(lastRender()?.type).not.toBe(App);
 
     window.location.hash = "";
     controller.onHashChange();
@@ -344,7 +353,7 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
     controller.onHashChange();
     await flush();
 
-    expect(hoisted.renders.at(-1)?.type).toBe(App);
+    expect(lastRender()?.type).toBe(App);
   });
 
   it("shows nothing and drops the tab when a retry returns an invalid payload", async () => {
@@ -360,12 +369,12 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
     await controller.start();
     await flush();
 
-    const errorEl = hoisted.renders.at(-1);
+    const errorEl = lastRender();
     if (!errorEl) throw new Error("expected an error view render");
     expect(await (errorEl.props.onRetry as () => Promise<boolean>)()).toBe(false);
     await flush();
 
     expect(removeTab).toHaveBeenCalled();
-    expect(hoisted.renders.at(-1)?.type).not.toBe(App);
+    expect(lastRender()?.type).not.toBe(App);
   });
 });
