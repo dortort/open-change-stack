@@ -46,7 +46,7 @@ If the diff has no analyzable hunks (only lockfiles and generated files) but pas
 Stage B builds everything that does not need a model, from the file contents:
 
 - **Symbols.** Tree-sitter grammars (for the supported languages) find the top-level symbols each hunk touches.
-- **Reading order.** Files are ordered foundation-first using their relative imports and a path-category ranking, so the model sees schema and core code before UI and tests.
+- **Reading order.** Files are ordered foundation-first so the model sees schema and core code before UI and tests. The order comes from a path-category ranking, refined by the relative imports between changed files for the languages whose imports name files: TypeScript, JavaScript, Python and Ruby. Go, Rust, Java and C# name packages or modules rather than files, so they contribute no import edges and are ordered by path category alone.
 - **Moves.** Contiguous runs of deleted and added lines are compared; a close match becomes a semantic move, so relocated code is summarized instead of re-read.
 - **Upstream callers.** For exported symbols that changed, a repository search finds callers outside the diff (checkout mode only).
 
