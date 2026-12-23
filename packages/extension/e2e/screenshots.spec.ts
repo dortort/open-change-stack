@@ -22,13 +22,25 @@ test("@screenshot workspace, move banner and search palette", async ({ context }
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 820 });
 
+  const setMode = async (mode: "light" | "dark"): Promise<void> => {
+    await page.evaluate((m) => document.documentElement.setAttribute("data-color-mode", m), mode);
+    await page.waitForFunction((m) => document.getElementById("ocs-root")?.getAttribute("data-color-mode") === m, mode);
+  };
+
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
   await shot(page, "#ocs-root", "workspace-overview");
+  await setMode("dark");
+  await shot(page, "#ocs-root", "workspace-overview-dark");
+  await setMode("light");
 
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
   await shot(page, "#ocs-root", "workspace-layer");
+  await setMode("dark");
+  await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
+  await shot(page, "#ocs-root", "workspace-layer-dark");
+  await setMode("light");
 
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-move-banner"]').first()).toBeVisible();

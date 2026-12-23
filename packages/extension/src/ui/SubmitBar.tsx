@@ -32,7 +32,6 @@ export function SubmitBar({
         <span className="text-[12px] text-muted-foreground ocs-tnum" data-testid="ocs-draft-count">
           Drafts: {draftCount}
         </span>
-        {/* biome-ignore lint/a11y/noLabelWithoutControl: the select is the labelled control, wrapped directly */}
         <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
           Event
           <select
