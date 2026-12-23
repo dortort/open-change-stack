@@ -107,10 +107,6 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
 
   for (const w of diff.warnings) logger.warn(w);
 
-  if (diff.files.length > inputs.maxFiles) {
-    return skip(`Pull request changes ${diff.files.length} files, above max-files (${inputs.maxFiles})`, null, null);
-  }
-
   if (source.kind === "api") {
     const recheck = await gh.getPull(event.prNumber);
     if (recheck.headSha !== pr.headSha) {
@@ -118,6 +114,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineResult> {
       logger.info(reason);
       return { skipped: true, skipReason: reason, metrics: null, outcome: null };
     }
+  }
+
+  if (diff.files.length > inputs.maxFiles) {
+    return skip(`Pull request changes ${diff.files.length} files, above max-files (${inputs.maxFiles})`, null, null);
   }
 
   let parity: Parity | null = null;
