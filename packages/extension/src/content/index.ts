@@ -4,9 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import type { AuthStatus } from "../shared/rpc.ts";
 import type { PrCoords } from "../shared/storage-keys.ts";
 import { App } from "../ui/App.tsx";
+import { EnvelopeErrorView } from "../ui/EnvelopeErrorView.tsx";
 import { findTabBar } from "./github-dom.ts";
 import { createHost, type HostHandle } from "./host.ts";
-import { decodeEnvelope, findEnvelope } from "./loader.ts";
+import { decodeEnvelope, ENVELOPE_UNAVAILABLE_MESSAGE, findEnvelope } from "./loader.ts";
 import { rpc } from "./rpc-client.ts";
 import { injectTab, removeTab, setTabActive } from "./tab.ts";
 
@@ -26,6 +27,8 @@ export class PrController {
   private readonly coords: PrCoords;
   private envelope: TransportEnvelope | null = null;
   private artifact: ChangeStackArtifactV1 | null = null;
+  private tabSha: string | null = null;
+  private mode: "none" | "ready" | "error" = "none";
   private host: HostHandle | null = null;
   private root: Root | null = null;
   private booted = false;
@@ -48,25 +51,36 @@ export class PrController {
     this.booted = true;
     const envelope = await findEnvelope(this.coords);
     if (this.disposed || !envelope) return;
-    const artifact = await decodeEnvelope(this.coords, envelope);
-    if (this.disposed || !artifact) return;
     this.envelope = envelope;
-    this.artifact = artifact;
-    injectTab(artifact.snapshot.head_sha);
-    if (isWorkspaceHash()) void this.open();
+    const result = await decodeEnvelope(this.coords, envelope);
+    if (this.disposed) return;
+    if (result.kind === "ok") {
+      this.artifact = result.artifact;
+      this.mode = "ready";
+      this.tabSha = result.artifact.snapshot.head_sha;
+      injectTab(this.tabSha);
+      if (isWorkspaceHash()) void this.open();
+    } else if (result.kind === "unavailable") {
+      this.mode = "error";
+      this.tabSha = envelope.sha;
+      injectTab(this.tabSha);
+      if (isWorkspaceHash()) void this.openError();
+    }
   }
 
   ensureTab(): void {
     if (this.disposed) return;
-    if (this.artifact && findTabBar() && !document.querySelector("a[data-ocs-tab]")) {
-      injectTab(this.artifact.snapshot.head_sha);
+    if (this.tabSha && findTabBar() && !document.querySelector("a[data-ocs-tab]")) {
+      injectTab(this.tabSha);
     }
   }
 
   onHashChange(): void {
-    if (this.disposed || !this.artifact) return;
+    if (this.disposed || this.mode === "none") return;
     if (isWorkspaceHash()) {
-      if (!this.host) void this.open();
+      if (this.host) return;
+      if (this.mode === "ready") void this.open();
+      else void this.openError();
     } else if (this.host) {
       this.close();
     }
@@ -107,6 +121,47 @@ export class PrController {
     } finally {
       this.opening = false;
     }
+  }
+
+  private async openError(): Promise<void> {
+    if (this.disposed || this.host || this.opening || !this.envelope) return;
+    this.opening = true;
+    try {
+      const authResult = await rpc({ type: "auth.status" });
+      if (this.disposed) return;
+      const auth: AuthStatus = authResult.ok
+        ? authResult.data
+        : { signedIn: false, login: null, scopes: [], kind: null };
+      findTabBar()?.scrollIntoView({ block: "start" });
+      this.host = createHost();
+      this.positionHost();
+      window.addEventListener("resize", this.reposition);
+      window.addEventListener("scroll", this.reposition, { passive: true });
+      setTabActive(true);
+      this.root = createRoot(this.host.mount);
+      this.root.render(
+        createElement(EnvelopeErrorView, {
+          message: ENVELOPE_UNAVAILABLE_MESSAGE,
+          initialAuth: auth,
+          onRetry: () => void this.retryDecode(),
+          onExit: () => this.exit(),
+        }),
+      );
+    } finally {
+      this.opening = false;
+    }
+  }
+
+  private async retryDecode(): Promise<void> {
+    if (this.disposed || !this.envelope) return;
+    const result = await decodeEnvelope(this.coords, this.envelope);
+    if (this.disposed || result.kind !== "ok") return;
+    this.artifact = result.artifact;
+    this.mode = "ready";
+    this.tabSha = result.artifact.snapshot.head_sha;
+    injectTab(this.tabSha);
+    this.close();
+    if (isWorkspaceHash()) void this.open();
   }
 
   private close(): void {

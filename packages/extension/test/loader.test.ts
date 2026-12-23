@@ -12,7 +12,16 @@ vi.mock("../src/shared/search.ts", () => ({ buildSearchDocs: () => [] }));
 vi.mock("../src/shared/viewed.ts", () => ({ readViewed: async () => [] }));
 vi.mock("../src/shared/drafts.ts", () => ({ readDrafts: async () => [] }));
 
-import { loadWorkspace } from "../src/content/loader.ts";
+import { decodeEnvelope, loadWorkspace } from "../src/content/loader.ts";
+
+const REF_ENVELOPE = {
+  mode: "git-ref",
+  v: "1.0",
+  sha: "sha_a",
+  ref: "refs/changestack/pr-1",
+  blob_sha: "blob123",
+  size_bytes: 10,
+} as unknown as TransportEnvelope;
 
 const ENVELOPE = { mode: "inline", v: "1.0", sha: "sha_a", encoding: "gzip+base64", data: "x" } as TransportEnvelope;
 const ARTIFACT = {
@@ -23,7 +32,8 @@ const ARTIFACT = {
   layers: [],
 } as unknown as ChangeStackArtifactV1;
 const COORDS = { owner: "a", repo: "b", number: 1 };
-const DIFF = "diff --git a/x.ts b/x.ts\nindex 1111111..2222222 100644\n--- a/x.ts\n+++ b/x.ts\n@@ -1,1 +1,1 @@\n-a\n+b\n";
+const DIFF =
+  "diff --git a/x.ts b/x.ts\nindex 1111111..2222222 100644\n--- a/x.ts\n+++ b/x.ts\n@@ -1,1 +1,1 @@\n-a\n+b\n";
 const SIGNED_IN: AuthStatus = { signedIn: true, login: "octocat", scopes: ["repo"], kind: "oauth" };
 
 beforeEach(() => {
@@ -51,7 +61,7 @@ describe("loadWorkspace submit gating (contract 5.8)", () => {
     expect(outcome.data.stale).toBe(false);
   });
 
-  it("keeps the pullRequestId from gh.prState when it succeeds", async () => {
+  it("keeps the pullRequestId from gh.prState when it succeeds (sanity)", async () => {
     rpcMock.mockImplementation(async (req: { type: string }) => {
       switch (req.type) {
         case "gh.diff":
@@ -63,8 +73,25 @@ describe("loadWorkspace submit gating (contract 5.8)", () => {
       }
     });
     const outcome = await loadWorkspace(COORDS, ENVELOPE, ARTIFACT, SIGNED_IN);
-    expect(outcome.kind).toBe("ready");
-    if (outcome.kind !== "ready") return;
+    if (outcome.kind !== "ready") throw new Error("expected ready");
     expect(outcome.data.pullRequestId).toBe("PR_from_state");
+  });
+});
+
+describe("decodeEnvelope distinguishes an unfetchable git-ref blob from a bad payload", () => {
+  it("returns unavailable when gh.blob fails for a git-ref envelope", async () => {
+    rpcMock.mockImplementation(async (req: { type: string }) => {
+      if (req.type === "gh.blob") return { ok: false, error: { code: "UNAUTHENTICATED", message: "no" } };
+      return { ok: true, data: {} };
+    });
+    expect(await decodeEnvelope(COORDS, REF_ENVELOPE)).toEqual({ kind: "unavailable" });
+  });
+
+  it("returns invalid when the fetched blob cannot be decoded", async () => {
+    rpcMock.mockImplementation(async (req: { type: string }) => {
+      if (req.type === "gh.blob") return { ok: true, data: { base64: "not-a-real-gzip-base64-artifact" } };
+      return { ok: true, data: {} };
+    });
+    expect(await decodeEnvelope(COORDS, REF_ENVELOPE)).toEqual({ kind: "invalid" });
   });
 });
