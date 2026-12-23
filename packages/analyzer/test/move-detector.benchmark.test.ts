@@ -14,6 +14,8 @@ const MOVES_DIR = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "mov
 
 interface Expected {
   expectMove: boolean;
+  fromFile?: string;
+  toFile?: string;
 }
 
 function gitDiff(caseDir: string): string {
@@ -89,7 +91,8 @@ describe("T2: move-detector benchmark over real diffs", () => {
       for (const move of moves) expect(move.similarity).toBeGreaterThanOrEqual(0.85);
       if (expected.expectMove) {
         positives += 1;
-        if (moves.length >= 1) recalled += 1;
+        const matched = moves.some((m) => m.from.file === expected.fromFile && m.to.file === expected.toFile);
+        if (matched) recalled += 1;
       } else {
         expect(moves, `near-miss case ${dir} should produce no move`).toHaveLength(0);
       }

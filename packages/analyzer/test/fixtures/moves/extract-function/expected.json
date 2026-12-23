@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "a >=8-line block is extracted into a new file helper; the call site is left behind" }
+{ "expectMove": true, "fromFile": "after/app.ts", "toFile": "after/classify.ts", "note": "a >=8-line block is extracted into a new file helper; surrounding statements stay in process()" }

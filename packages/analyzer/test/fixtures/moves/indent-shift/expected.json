@@ -1,1 +1,1 @@
-{ "expectMove": true, "note": "same function body re-indented inside a class" }
+{ "expectMove": true, "fromFile": "after/calc.py", "toFile": "after/calc.py", "note": "same function body re-indented inside a class" }
