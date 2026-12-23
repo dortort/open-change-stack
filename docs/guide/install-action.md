@@ -6,40 +6,7 @@ The Action runs on pull requests, analyzes the diff and posts a sticky comment. 
 
 Create `.github/workflows/changestack.yml`:
 
-```yaml
-name: Change Stack
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, closed]
-concurrency:
-  group: changestack-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-permissions:
-  contents: write
-  pull-requests: write
-jobs:
-  analyze:
-    if: |
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'labeled' || github.event.label.name == 'changestack:force')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        if: github.event.action != 'closed'
-        with:
-          fetch-depth: 0
-      - uses: dortort/open-change-stack/packages/action@v1
-        with:
-          llm-provider: anthropic
-          llm-model: claude-sonnet-4-6
-          llm-api-key: ${{ secrets.LLM_API_KEY }}
-          min-changed-lines: "40"
-          min-files: "2"
-          always-run-paths: |
-            src/auth/**
-            db/migrations/**
-            .github/workflows/**
-```
+<<< @/examples/workflows/changestack.yml
 
 Each line of this file is explained in [Workflows](/guide/workflows). The parts that matter for installation:
 
