@@ -23,6 +23,11 @@
   font-size: 13px;
 }
 
+/* mermaid places node labels at the node centre with text-anchor:start; centre them horizontally */
+.ocs-diagram :where(.node text, .node .nodeLabel) {
+  text-anchor: middle;
+}
+
 .ocs-diagram :where(.edgePath path, .flowchart-link, path.path, line.messageLine0, line.messageLine1) {
   stroke: var(--border);
   stroke-width: 1.25px;
