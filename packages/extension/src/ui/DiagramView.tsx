@@ -61,12 +61,13 @@ export function DiagramView({ diagram, onNodeHunk }: DiagramViewProps): React.JS
     if (!root || svg === null) return;
     const nodes = root.querySelectorAll<SVGGElement>("g.node, g.nodes > g, .node");
     for (const node of nodes) {
-      const idParts = (node.id || "").split(/[-_]/);
+      const rawId = node.id || "";
+      const idNoCounter = rawId.replace(/-\d+$/, "");
       const label = (node.textContent ?? "").trim();
       for (const [key, hunkIds] of Object.entries(diagram.node_links)) {
         const first = hunkIds[0];
         if (!first) continue;
-        if (node.id === key || idParts.includes(key) || label === key) {
+        if (rawId === key || idNoCounter === key || idNoCounter.endsWith(`-${key}`) || label === key) {
           node.setAttribute("data-ocs-node", key);
           node.style.cursor = "pointer";
           node.addEventListener("click", () => onNodeHunk(first));
