@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Open Change Stack",
+  "version": "1.0.0",
+  "description": "AI-native layered code review workspace natively inside GitHub Pull Requests.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://github.com/*", "https://api.github.com/*"],
+  "optional_host_permissions": [
+    "https://api.openai.com/*",
+    "https://api.anthropic.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "http://localhost:11434/*"
+  ],
+  "background": { "service_worker": "src/background/sw.ts", "type": "module" },
+  "action": { "default_popup": "src/popup/index.html" },
+  "content_scripts": [
+    { "matches": ["https://github.com/*"], "js": ["src/content/index.ts"], "run_at": "document_idle" }
+  ],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}
