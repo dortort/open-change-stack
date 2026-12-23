@@ -24,7 +24,7 @@ const sampleArtifact = ChangeStackArtifactV1Schema.parse(
   JSON.parse(readFileSync(join(here, "..", "..", "test-support", "fixtures", "sample.artifact.json"), "utf8")),
 ) as ChangeStackArtifactV1;
 
-describe("artifact codec round trip", () => {
+describe("T1: artifact codec round trip", () => {
   it("encodes and decodes to a deep-equal artifact", async () => {
     const encoded = await encodeArtifact(sampleArtifact);
     expect(encoded.gzipBytes).toBeGreaterThan(0);

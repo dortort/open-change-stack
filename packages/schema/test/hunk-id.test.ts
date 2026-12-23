@@ -9,7 +9,7 @@ const golden: Array<[HunkCoords, string]> = [
 
 describe("computeHunkId", () => {
   for (const [coords, expected] of golden) {
-    it(`reproduces golden id ${expected}`, async () => {
+    it(`T1: reproduces golden id ${expected}`, async () => {
       expect(await computeHunkId(coords)).toBe(expected);
     });
   }
