@@ -60,6 +60,11 @@ export interface GitHubClient {
 const API_VERSION = "2022-11-28";
 const DEFAULT_USER_AGENT = "open-changestack-action";
 
+function refAlreadyGone(err: GitHubHttpError): boolean {
+  if (err.status === 404) return true;
+  return err.status === 422 && /reference does not exist/i.test(err.bodySnippet);
+}
+
 function encodePath(path: string): string {
   return path
     .split("/")
@@ -241,7 +246,12 @@ export function createGitHubClient(o: GitHubClientOptions): GitHubClient {
     },
 
     async deleteRef(ref: string): Promise<void> {
-      await request(`${repoBase}/git/refs/${stripRefs(ref)}`, { method: "DELETE" });
+      try {
+        await request(`${repoBase}/git/refs/${stripRefs(ref)}`, { method: "DELETE" });
+      } catch (err) {
+        if (err instanceof GitHubHttpError && refAlreadyGone(err)) return;
+        throw err;
+      }
     },
   };
 }

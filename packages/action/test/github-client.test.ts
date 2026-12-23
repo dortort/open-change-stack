@@ -147,6 +147,40 @@ describe("createGitHubClient", () => {
     expect(fake.state.refs.has(ref)).toBe(false);
   });
 
+  it("treats deleting an already-gone ref (422 Reference does not exist) as success", async () => {
+    const ref = "refs/changestack/pr-1/deadbeef";
+    await expect(client.deleteRef(ref)).resolves.toBeUndefined();
+    expect(fake.state.requests.at(-1)?.method).toBe("DELETE");
+  });
+
+  it("treats a 404 on ref deletion as success", async () => {
+    const made = makeClient(
+      baseSeed({
+        refs: { "refs/changestack/pr-1/abc": "c1" },
+        failures: [{ method: "DELETE", path: /\/git\/refs\//, status: 404 }],
+      }),
+    );
+    await expect(made.client.deleteRef("refs/changestack/pr-1/abc")).resolves.toBeUndefined();
+  });
+
+  it("still throws when ref deletion fails for another reason", async () => {
+    const made422 = makeClient(
+      baseSeed({
+        refs: { "refs/changestack/pr-1/abc": "c1" },
+        failures: [{ method: "DELETE", path: /\/git\/refs\//, status: 422 }],
+      }),
+    );
+    await expect(made422.client.deleteRef("refs/changestack/pr-1/abc")).rejects.toMatchObject({ status: 422 });
+
+    const made403 = makeClient(
+      baseSeed({
+        refs: { "refs/changestack/pr-1/abc": "c1" },
+        failures: [{ method: "DELETE", path: /\/git\/refs\//, status: 403 }],
+      }),
+    );
+    await expect(made403.client.deleteRef("refs/changestack/pr-1/abc")).rejects.toBeInstanceOf(GitHubHttpError);
+  });
+
   it("lists matching refs across pages and returns full ref names", async () => {
     const refs: Record<string, string> = {};
     for (let i = 0; i < 120; i++) refs[`refs/changestack/pr-1/sha${String(i).padStart(3, "0")}`] = `commit${i}`;

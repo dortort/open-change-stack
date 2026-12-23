@@ -48,4 +48,41 @@ describe("action e2e: closed", () => {
       await server.close();
     }
   });
+
+  test("a closed cleanup succeeds when a concurrent workflow already deleted the ref", async () => {
+    const prRef = refNameFor(42, HEAD);
+    const gh = createFakeGitHub({
+      owner: "acme",
+      repo: "gateway",
+      pulls: {
+        42: {
+          headSha: HEAD,
+          baseSha: BASE,
+          mergeBaseSha: BASE,
+          changedFiles: 1,
+          labels: [],
+          title: "t",
+          body: "b",
+          nodeId: "n",
+          diff: "",
+        },
+      },
+      refs: { [prRef]: "c1" },
+      failures: [{ method: "DELETE", path: /\/git\/refs\//, status: 422, message: "Reference does not exist" }],
+    });
+    const server = await gh.listen();
+    try {
+      const result = await runAction({
+        cwd: process.cwd(),
+        apiUrl: server.url,
+        event: { action: "closed", number: 42, headSha: HEAD, baseSha: BASE, headRepoFullName: "acme/gateway" },
+        inputs: BASE_INPUTS,
+      });
+      expect(result.exitCode, result.stderr).toBe(0);
+      expect(result.outputs.skipped).toBe("true");
+      expect(gh.state.requests.some((r) => r.method === "DELETE")).toBe(true);
+    } finally {
+      await server.close();
+    }
+  });
 });
