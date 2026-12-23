@@ -84,7 +84,7 @@ describe("Stage D step 1: sanitize", () => {
     expect(report.truncatedFields).toContain("overview.headline");
   });
 
-  test("oversize suggestion_code is removed, not truncated", async () => {
+  test("I2: oversize suggestion_code is removed, not truncated", async () => {
     const llm = baseLlm();
     llm.layers = [layer({})];
     llm.findings = [finding({ suggestion_code: "x".repeat(2001) })];
@@ -105,7 +105,7 @@ describe("Stage D step 1: sanitize", () => {
     expect(report.droppedSuggestionIds).toContain("F1");
   });
 
-  test("a field quoting 5 manifest lines keeps 3 and appends the marker", async () => {
+  test("I2: a field quoting 5 manifest lines keeps 3 and appends the marker", async () => {
     const manifestLines = [...diff.manifest.values()]
       .flatMap((h) => h.lines.map((l) => l.content.trim()))
       .filter((l) => l.length >= 12);

@@ -168,7 +168,7 @@ function coveredIds(artifact: ChangeStackArtifactV1): Set<string> {
 }
 
 describe("T3: Stage D fuzzing", () => {
-  test("500 seeded mutations always yield a valid artifact covering every hunk", { timeout: 120_000 }, async () => {
+  test("I1: 500 seeded mutations always yield a valid artifact covering every hunk", { timeout: 120_000 }, async () => {
     const manifestIds = new Set(diff.manifest.keys());
     for (let seed = 1; seed <= 500; seed++) {
       const rng = mulberry32(seed);
