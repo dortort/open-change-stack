@@ -1,0 +1,185 @@
+{
+  "schema_version": "1.0",
+  "snapshot": {
+    "repo": "acme/gateway",
+    "pr_number": 42,
+    "base_sha": "e2f790679693cb6039c395f5bd1ccd994900416e",
+    "head_sha": "dde9381055164da0323a2dcd872ca96396f009b8",
+    "generated_at": "2026-01-01T00:00:00.000Z",
+    "generator_version": "1.0.0",
+    "model": "fake-model",
+    "stats": {
+      "files_changed": 7,
+      "additions": 26,
+      "deletions": 5,
+      "total_hunks": 7,
+      "moved_lines_collapsed": 0
+    }
+  },
+  "overview": {
+    "headline": "Add a burst allowance to the rate limiter",
+    "narrative": "The policy type and defaults gain a burst field, the token store admits requests up to the burst, and session validation moves into a middleware module.",
+    "risk_level": "medium",
+    "blast_radius": {
+      "affected_modules": [
+        "src/limiter",
+        "src/middleware"
+      ],
+      "upstream_callers": [
+        "src/server.ts"
+      ],
+      "breaking_risks": [
+        "Clients relying on the previous hard cap may see additional requests admitted."
+      ]
+    }
+  },
+  "cohorts": [
+    {
+      "id": "cohort-rate-limit",
+      "order": 1,
+      "title": "Rate limiting",
+      "intent": "Introduce a burst allowance across the limiter and relocate session helpers."
+    },
+    {
+      "id": "cohort-other",
+      "order": 2,
+      "title": "Other changes",
+      "intent": "Changes placed by deterministic rules rather than by the synthesis model."
+    }
+  ],
+  "layers": [
+    {
+      "id": "llm-policy",
+      "cohort_id": "cohort-rate-limit",
+      "order": 1,
+      "title": "Rate limit policy model",
+      "rationale": "Extends the policy type and its defaults with a burst field.",
+      "risk": "low",
+      "is_fallback": false,
+      "diagram": {
+        "type": "flowchart",
+        "title": "Request admission",
+        "mermaid": "flowchart TD\n  A[Request] --> B{count <= max plus burst?}\n  B -->|yes| C[Allow]\n  B -->|no| D[Reject]",
+        "node_links": {
+          "A": [
+            "h_5d294a9d3784"
+          ]
+        }
+      },
+      "hunks": [
+        {
+          "hunk_id": "h_5d294a9d3784",
+          "file": "src/limiter/policy.ts",
+          "note": "Adds the burst field and widens the admission check.",
+          "focus_lines": [
+            4,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "llm-store",
+      "cohort_id": "cohort-rate-limit",
+      "order": 2,
+      "title": "Token store",
+      "rationale": "Applies the burst allowance when admitting tokens and exposes a size helper.",
+      "risk": "medium",
+      "is_fallback": false,
+      "diagram": null,
+      "hunks": [
+        {
+          "hunk_id": "h_e3c6f286966c",
+          "file": "src/limiter/store.ts"
+        }
+      ]
+    },
+    {
+      "id": "llm-auth",
+      "cohort_id": "cohort-rate-limit",
+      "order": 3,
+      "title": "Session middleware",
+      "rationale": "Relocates session validation into a dedicated middleware module.",
+      "risk": "low",
+      "is_fallback": false,
+      "diagram": null,
+      "hunks": [
+        {
+          "hunk_id": "h_7e49996fa0d9",
+          "file": "src/middleware/auth.ts"
+        }
+      ]
+    },
+    {
+      "id": "layer-uncategorized",
+      "cohort_id": "cohort-other",
+      "order": 4,
+      "title": "Remaining Changes",
+      "rationale": "Hunks that no other layer claimed. They are listed here so every change in the diff remains reviewable.",
+      "risk": "low",
+      "is_fallback": true,
+      "diagram": null,
+      "hunks": [
+        {
+          "hunk_id": "h_d9f3faa7b960",
+          "file": "tests/rate-limit.spec.ts"
+        }
+      ]
+    },
+    {
+      "id": "layer-generated",
+      "cohort_id": "cohort-other",
+      "order": 5,
+      "title": "Lockfiles & Generated Assets",
+      "rationale": "Classified by file name or base-branch .gitattributes as lockfiles, minified bundles or generated code. Not analyzed by AI: review these hunks yourself.",
+      "risk": "low",
+      "is_fallback": false,
+      "diagram": null,
+      "hunks": [
+        {
+          "hunk_id": "h_22aaa7c327ab",
+          "file": "pnpm-lock.yaml"
+        },
+        {
+          "hunk_id": "h_9033428fa18b",
+          "file": "public/vendor.min.js"
+        },
+        {
+          "hunk_id": "h_bbbfa79bcf78",
+          "file": "src/generated/client.ts"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "f-default",
+      "severity": "minor",
+      "category": "architecture",
+      "title": "Burst default is a magic number",
+      "explanation": "The default burst of 20 is a bare literal; consider deriving it from maxRequests or naming the constant.",
+      "location": {
+        "file": "src/limiter/policy.ts",
+        "start_line": 10,
+        "end_line": 10,
+        "side": "RIGHT"
+      },
+      "layer_id": "llm-policy"
+    },
+    {
+      "id": "f-burst",
+      "severity": "major",
+      "category": "correctness",
+      "title": "Burst allowance is never replenished per window",
+      "explanation": "consumeToken compares the running count against maxRequests plus burst but never resets per window, so the elevated rate can be sustained indefinitely.",
+      "location": {
+        "file": "src/limiter/store.ts",
+        "start_line": 10,
+        "end_line": 10,
+        "side": "RIGHT"
+      },
+      "layer_id": "llm-store"
+    }
+  ],
+  "semantic_moves": []
+}
