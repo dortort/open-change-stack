@@ -38,6 +38,16 @@ export function isMovedLine(
   return false;
 }
 
+export function isFocusLine(
+  line: Pick<ParsedLine, "oldLine" | "newLine">,
+  focusLines: ReadonlySet<number>,
+  newLines: number,
+): boolean {
+  if (focusLines.size === 0) return false;
+  const lineNo = newLines === 0 ? line.oldLine : line.newLine;
+  return lineNo !== null && focusLines.has(lineNo);
+}
+
 export interface DisplayHunk {
   hunkId: string;
   file: string;
