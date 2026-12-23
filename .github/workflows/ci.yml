@@ -84,6 +84,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - name: Commercial product name appears exactly twice across tracked files
+        run: |
+          node --input-type=module -e '
+          import { execFileSync } from "node:child_process";
+          import { readFileSync } from "node:fs";
+          const needle = ["Code", "Rabbit"].join("").toLowerCase();
+          const files = execFileSync("git", ["ls-files", "-z"]).toString("utf8").split("\0").filter((p) => p !== "");
+          const hits = [];
+          let total = 0;
+          for (const file of files) {
+            const count = readFileSync(file, "utf8").toLowerCase().split(needle).length - 1;
+            if (count > 0) hits.push(file + " (" + count + ")");
+            total += count;
+          }
+          const ok = total === 2 && hits.includes("README.md (1)") && hits.includes("docs/index.md (1)");
+          if (!ok) {
+            console.error("Expected the name once in README.md and once in docs/index.md; found: " + (hits.join(", ") || "none"));
+            process.exit(1);
+          }
+          console.log("Commercial product name appears exactly twice, as required.");
+          '
 
   unit:
     needs: changes
