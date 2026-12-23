@@ -81,4 +81,33 @@ describe("SignIn re-reads config before starting Device Flow (contract 5.9 / ite
     const configCalls = rpcMock.mock.calls.filter((c) => (c[0] as { type: string }).type === "config.get");
     expect(configCalls.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("enables the button when a config change arrives after mount (item 10)", async () => {
+    deviceFlowAvailable = false;
+    const listeners: Array<(changes: Record<string, unknown>, area: string) => void> = [];
+    (globalThis as unknown as { chrome: unknown }).chrome = {
+      runtime: {},
+      storage: {
+        onChanged: {
+          addListener: (l: (changes: Record<string, unknown>, area: string) => void) => listeners.push(l),
+          removeListener: () => {},
+        },
+      },
+    };
+
+    await mount();
+    const button = (): HTMLButtonElement | null | undefined => container?.querySelector("button");
+    expect(button()?.disabled).toBe(true);
+
+    deviceFlowAvailable = true;
+    await act(async () => {
+      for (const l of listeners) l({ config: { newValue: { clientId: "cid" } } }, "local");
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(button()?.disabled).toBe(false);
+
+    (globalThis as unknown as { chrome: unknown }).chrome = undefined;
+  });
 });
