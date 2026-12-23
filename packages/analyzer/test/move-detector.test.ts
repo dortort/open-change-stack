@@ -2,6 +2,7 @@ import { type ParsedDiffFile, parseUnifiedDiff } from "@open-changestack/schema"
 import { describe, expect, test } from "vitest";
 import { detectMoves, jaccard3, lcsLength, type MoveCandidate, moveCandidates } from "../src/ast/move-detector.ts";
 import { leafTokens } from "../src/ast/tokens.ts";
+import { JACCARD_MIN, LCS_SIM_MIN } from "../src/constants.ts";
 import { parseRoot } from "./helpers.ts";
 
 function cand(side: "del" | "add", path: string, startLine: number, hunkId: string, tokens: string[]): MoveCandidate {
@@ -64,6 +65,19 @@ describe("detectMoves", () => {
     const moves = detectMoves([
       cand("del", "x.ts", 1, "h_000000000001", tokensA),
       cand("add", "y.ts", 1, "h_000000000002", half),
+    ]);
+    expect(moves).toHaveLength(0);
+  });
+
+  test("a reordered block clears the Jaccard gate but is rejected at the 0.85 LCS gate", () => {
+    const ordered = Array.from({ length: 20 }, (_, i) => `x${i}`);
+    const reordered = [...ordered.slice(10), ...ordered.slice(0, 10)];
+    expect(jaccard3(ordered, reordered)).toBeGreaterThanOrEqual(JACCARD_MIN);
+    const rawSim = (2 * lcsLength(ordered, reordered)) / (ordered.length + reordered.length);
+    expect(rawSim).toBeLessThan(LCS_SIM_MIN);
+    const moves = detectMoves([
+      cand("del", "x.ts", 1, "h_000000000001", ordered),
+      cand("add", "y.ts", 1, "h_000000000002", reordered),
     ]);
     expect(moves).toHaveLength(0);
   });
