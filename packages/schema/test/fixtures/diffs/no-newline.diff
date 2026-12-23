@@ -1,0 +1,10 @@
+diff --git a/n.ts b/n.ts
+index 1111111..2222222 100644
+--- a/n.ts
++++ b/n.ts
+@@ -1,2 +1,2 @@
+ keep
+-old line
+\ No newline at end of file
++new line
+\ No newline at end of file

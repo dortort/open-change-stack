@@ -1,0 +1,12 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`payload block rendering > renders a stable details block 1`] = `
+"<details>
+<summary>Open Change Stack Payload (v1.0 · sha:dde9381 · 2.0 KB)</summary>
+
+\`\`\`changestack-v1
+{"mode":"inline","v":"1.0","sha":"dde9381055164da0323a2dcd872ca96396f009b8","encoding":"gzip+base64","data":"QUJD"}
+\`\`\`
+
+</details>"
+`;
