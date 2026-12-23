@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import type { AuthStatus } from "../shared/rpc.ts";
+import { Button } from "./components/ui/button.tsx";
 import { ErrorPanel } from "./ErrorPanel.tsx";
 import { WorkspaceHeader } from "./WorkspaceHeader.tsx";
 
@@ -43,16 +44,16 @@ export function EnvelopeErrorView({
     <>
       <WorkspaceHeader auth={auth} onSignedIn={handleSignedIn} onExit={onExit} />
       <ErrorPanel message={message} signIn onSignedIn={handleSignedIn}>
-        <button
-          type="button"
-          className="btn"
+        <Button
+          variant="secondary"
+          size="sm"
           data-testid="ocs-retry"
           onClick={retry}
           disabled={retrying}
-          style={{ marginTop: 12 }}
+          className="mt-3"
         >
           Retry
-        </button>
+        </Button>
       </ErrorPanel>
     </>
   );

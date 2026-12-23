@@ -1,30 +1,48 @@
-.ocs-diagram :where(.node rect, .node circle, .node polygon, .node path) {
-  fill: var(--ocs-surface);
-  stroke: var(--ocs-accent);
+.ocs-diagram :where(.node rect, .node circle, .node ellipse, .node polygon, .node path) {
+  fill: var(--card);
+  stroke: var(--border);
   stroke-width: 1px;
 }
 
-.ocs-diagram :where(.node .label, .nodeLabel, text) {
-  fill: var(--ocs-text);
-  color: var(--ocs-text);
-  font-family: var(--ocs-font);
-  font-size: 12px;
+.ocs-diagram
+  :where(
+    .node[data-ocs-node] rect,
+    .node[data-ocs-node] circle,
+    .node[data-ocs-node] ellipse,
+    .node[data-ocs-node] polygon,
+    .node[data-ocs-node] path
+  ) {
+  stroke: var(--primary);
+  stroke-width: 1.25px;
 }
 
-.ocs-diagram :where(.edgePath path, .flowchart-link, line) {
-  stroke: var(--ocs-border-strong);
-  stroke-width: 1px;
+.ocs-diagram :where(.node .label, .nodeLabel, .nodeLabel p, text, tspan) {
+  fill: var(--foreground);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  font-size: 13px;
+}
+
+.ocs-diagram :where(.edgePath path, .flowchart-link, path.path, line.messageLine0, line.messageLine1) {
+  stroke: var(--border);
+  stroke-width: 1.25px;
   fill: none;
 }
 
-.ocs-diagram :where(.edgeLabel) {
-  fill: var(--ocs-text-muted);
-  background: var(--ocs-surface);
+.ocs-diagram :where(.edgeLabel, .edgeLabel p, .edgeLabel span) {
+  fill: var(--muted-foreground);
+  color: var(--muted-foreground);
+  background: var(--background);
 }
 
-.ocs-diagram :where(.marker, marker path) {
-  fill: var(--ocs-border-strong);
-  stroke: var(--ocs-border-strong);
+.ocs-diagram :where(.edgeLabel rect, .edgeLabel foreignObject, .label-container) {
+  fill: var(--background);
+  opacity: 1;
+}
+
+.ocs-diagram :where(.marker, marker path, .arrowheadPath, defs marker path) {
+  fill: var(--border);
+  stroke: var(--border);
 }
 
 .ocs-diagram :where([data-ocs-node]) {

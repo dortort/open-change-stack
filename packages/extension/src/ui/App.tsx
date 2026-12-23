@@ -10,6 +10,7 @@ import { type Draft, draftsKey, type PrCoords, UI_KEY, viewedKey } from "../shar
 import { writeViewed } from "../shared/viewed.ts";
 import { AskAiPanel, type AskAiTarget } from "./AskAiPanel.tsx";
 import { CenterPane } from "./CenterPane.tsx";
+import { Button } from "./components/ui/button.tsx";
 import { type ComposerTarget, DraftComposer } from "./DraftComposer.tsx";
 import { ErrorPanel } from "./ErrorPanel.tsx";
 import { FindingsPanel } from "./FindingsPanel.tsx";
@@ -593,12 +594,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       )}
       <div className="ocs-panel" data-testid="ocs-panel">
         {staleMessage && activeLayer ? <StaleBanner message={staleMessage} /> : null}
-        <FindingsPanel
-          findings={panelFindings}
-          draftCount={drafts.length}
-          selectedFindingId={selectedFindingId}
-          onQueue={queueFinding}
-        />
+        <FindingsPanel findings={panelFindings} selectedFindingId={selectedFindingId} onQueue={queueFinding} />
         <ThreadList items={panelThreads} selectedId={selectedThread?.id ?? null} onSelect={selectThread} />
         {selectedThread ? (
           <ThreadPanel
@@ -613,9 +609,9 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
             onReplyPosted={onReplyPosted}
           />
         ) : null}
-        <button type="button" className="btn" style={{ fontSize: 12 }} onClick={openAskAi} disabled={!activeLayer}>
+        <Button variant="secondary" size="sm" onClick={openAskAi} disabled={!activeLayer}>
           Ask AI about this hunk
-        </button>
+        </Button>
         <SubmitBar
           draftCount={drafts.length}
           event={event}
