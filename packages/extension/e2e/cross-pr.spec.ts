@@ -1,6 +1,17 @@
 import type { ChangeStackArtifactV1 } from "@open-changestack/schema";
 import type { BrowserContext } from "@playwright/test";
-import { BASE_SHA, expect, fixture, HEAD_SHA, OWNER, pageWithArtifact, REPO, sampleArtifact, test } from "./support.ts";
+import {
+  BASE_SHA,
+  expect,
+  fixture,
+  HEAD_SHA,
+  OWNER,
+  pageWithArtifact,
+  pageWithRefEnvelope,
+  REPO,
+  sampleArtifact,
+  test,
+} from "./support.ts";
 
 const PR_A = 42;
 const PR_B = 43;
@@ -26,6 +37,10 @@ async function routeBoth(context: BrowserContext, pages: Record<number, string>)
     const req = route.request();
     const url = new URL(req.url());
     const accept = req.headers().accept ?? "";
+    if (url.pathname.startsWith(`/repos/${OWNER}/${REPO}/git/blobs/`)) {
+      await route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+      return;
+    }
     for (const prNumber of [PR_A, PR_B]) {
       if (url.pathname === `/repos/${OWNER}/${REPO}/pulls/${prNumber}`) {
         if (accept.includes("diff")) {
@@ -92,4 +107,24 @@ test("AA20: a soft navigation between two pull requests never shows the previous
   );
   await expect(page.locator(OVERVIEW)).toContainText("ALPHA pull request headline");
   await expect(page.locator(OVERVIEW)).not.toContainText("BETA");
+});
+
+test("AA20: a new PR with no payload gets no tab, even while the stale DOM holds a blob comment whose fetch fails", async ({
+  context,
+}) => {
+  const pageA = pageWithRefEnvelope(artifactFor(PR_A, "ALPHA pull request headline"), "blobsha_a");
+  const pageB = fixture("pr-page.html").replace(/<details>[\s\S]*?<\/details>/i, "");
+  await routeBoth(context, { [PR_A]: pageA, [PR_B]: pageB });
+
+  const page = await context.newPage();
+  await page.goto(`https://github.com/${OWNER}/${REPO}/pull/${PR_A}#changestack/overview?sha=${HEAD_SHA}`);
+  // PR A's blob fetch fails, so A shows the error workspace with a tab and the DOM holds A's blob comment
+  await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
+  await expect(page.locator('[data-testid="ocs-retry"]')).toBeVisible();
+
+  // soft-navigate to PR B, which has no payload, while the DOM still holds PR A's blob comment
+  await softNavigate(page, PR_B);
+  await page.waitForTimeout(1500);
+  await expect(page.locator("a[data-ocs-tab]")).toHaveCount(0);
+  await expect(page.locator("#ocs-root")).toHaveCount(0);
 });
