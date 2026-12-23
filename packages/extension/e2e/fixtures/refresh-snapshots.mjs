@@ -1,9 +1,4 @@
-// Manual snapshot refresh. Needs network; NEVER run in CI.
-// Usage: node packages/extension/e2e/fixtures/refresh-snapshots.mjs [pr-url]
-// Fetches a public GitHub PR page and repo home (logged out), strips scripts,
-// external stylesheets, images and tracking, synthesizes a github-actions[bot]
-// sticky comment for the gateway fixture (body rendered through GitHub's POST
-// /markdown API), and writes pr-page.html, pr-page.diff, repo-home.html.
+// Manual, network-only snapshot refresh (never in CI); writes SNAPSHOTS.md describing the output: node .../refresh-snapshots.mjs [pr-url]
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

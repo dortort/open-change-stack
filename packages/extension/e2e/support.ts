@@ -71,8 +71,7 @@ export const test = base.extend<{
         "--no-default-browser-check",
       ],
     });
-    // fail-closed network guard: this first-registered catch-all is lowest priority, so every
-    // specific route in routeGitHub still wins; anything unrouted is aborted, never hitting the wire
+    // lowest-priority fail-closed guard: aborts every http(s) request no later route handles
     await context.route("**/*", async (route) => {
       const request = route.request();
       const url = request.url();
