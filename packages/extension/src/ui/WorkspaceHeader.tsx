@@ -35,7 +35,7 @@ export function WorkspaceHeader({
       {auth.signedIn ? (
         <span style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>Signed in as {auth.login}</span>
       ) : (
-        <SignIn onSignedIn={onSignedIn} showTokenHint={false} />
+        <SignIn onSignedIn={onSignedIn} showTokenHint />
       )}
       <button type="button" className="btn" style={{ fontSize: 12 }} onClick={onExit}>
         Close

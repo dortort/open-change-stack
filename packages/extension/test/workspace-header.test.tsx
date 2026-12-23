@@ -2,9 +2,17 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuthStatus } from "../src/shared/rpc.ts";
+
+const rpcMock = vi.fn(async (_req: unknown) => ({
+  ok: true,
+  data: { scope: "repo", clientId: "cid", deviceFlowAvailable: true },
+}));
+vi.mock("../src/content/rpc-client.ts", () => ({ rpc: (req: unknown) => rpcMock(req) }));
+
 import { WorkspaceHeader } from "../src/ui/WorkspaceHeader.tsx";
 
 const auth: AuthStatus = { signedIn: true, login: "octocat", scopes: [], kind: "pat" };
+const signedOut: AuthStatus = { signedIn: false, login: null, scopes: [], kind: null };
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
@@ -48,6 +56,20 @@ describe("WorkspaceHeader Search/Focus controls (item 6)", () => {
     expect(labels).toContain("Search");
     expect(labels).toContain("Focus mode");
     expect(labels).toContain("Close");
+  });
+
+  it("tells a signed-out reviewer about the popup token path (item 12 / contract 5.9)", () => {
+    render(
+      createElement(WorkspaceHeader, {
+        auth: signedOut,
+        focusMode: false,
+        onSignedIn: vi.fn(),
+        onToggleFocus: vi.fn(),
+        onOpenSearch: vi.fn(),
+        onExit: vi.fn(),
+      }),
+    );
+    expect(container?.textContent ?? "").toContain("Open the extension popup to paste one.");
   });
 
   it("omits Search and Focus buttons when no handlers are provided (error-state header)", () => {
