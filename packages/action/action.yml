@@ -1,0 +1,76 @@
+name: "Open Change Stack"
+description: "AI-native layered code review for GitHub pull requests."
+inputs:
+  github-token:
+    description: "Token used for GitHub API calls (comments, refs, diffs)."
+    required: true
+    default: ${{ github.token }}
+  llm-provider:
+    description: "LLM provider: openai, anthropic, gemini or openai-compatible."
+    required: true
+    default: anthropic
+  llm-model:
+    description: "Model identifier passed to the provider."
+    required: true
+    default: claude-sonnet-4-6
+  llm-api-key:
+    description: "API key for the chosen provider. May be empty when no analysis is needed."
+    required: true
+  llm-base-url:
+    description: "Base URL, used only by the openai-compatible provider."
+    required: false
+    default: ""
+  storage-mode:
+    description: "Payload storage: auto, comment-only or git-ref-only."
+    required: false
+    default: auto
+  api-only:
+    description: "Analyze through the GitHub API only, without a checkout."
+    required: false
+    default: "false"
+  max-files:
+    description: "Skip pull requests that change more files than this."
+    required: false
+    default: "250"
+  min-changed-lines:
+    description: "Lower-bound gate on effective changed lines."
+    required: false
+    default: "0"
+  min-files:
+    description: "Lower-bound gate on effective changed files."
+    required: false
+    default: "0"
+  min-hunks:
+    description: "Lower-bound gate on effective hunks."
+    required: false
+    default: "0"
+  min-threshold-logic:
+    description: "Combine thresholds with any or all."
+    required: false
+    default: any
+  always-run-paths:
+    description: "Newline-separated globs that bypass the gate when matched."
+    required: false
+    default: ""
+  force-label:
+    description: "Pull request label that forces analysis regardless of the gate."
+    required: false
+    default: "changestack:force"
+  comment-on-skip:
+    description: "Post a skip notice when the gate skips a pull request."
+    required: false
+    default: "false"
+outputs:
+  skipped:
+    description: "true when no walkthrough was produced for this run."
+  skip-reason:
+    description: "Human-readable reason when skipped; empty when the analysis ran."
+  effective-lines:
+    description: "Effective changed lines the gate measured."
+  effective-files:
+    description: "Effective changed files the gate measured."
+  effective-hunks:
+    description: "Effective hunks the gate measured."
+runs:
+  using: node24
+  main: dist/index.mjs
