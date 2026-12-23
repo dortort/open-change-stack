@@ -9,7 +9,7 @@ The workspace can ask a language model about the layer you are reading. This is 
 3. Enter the model identifier, and the API key for the hosted providers.
 4. Click **Enable**.
 
-**Enable** does one thing that matters: it requests the browser host permission for that provider's origin, from inside the click handler. A content script cannot request permissions, so this has to happen in the popup. Until you grant the permission, Ask AI returns a "permission missing" error rather than silently failing. The provider origins are optional host permissions in the manifest, so the extension holds none of them until you opt in.
+**Enable** does one thing that matters: it requests the browser host permission for that provider's origin, from inside the click handler. A content script cannot request permissions, so this has to happen in the popup. Until you grant the permission, Ask AI shows "Enable this provider in the extension popup first." rather than silently failing. The provider origins are optional host permissions in the manifest, so the extension holds none of them until you opt in.
 
 Your key is stored locally under the `ai` key and is read only in the service worker. It is never sent anywhere except to the provider you chose.
 

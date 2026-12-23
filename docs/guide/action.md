@@ -46,6 +46,12 @@ All inputs are strings, as GitHub Action inputs always are. Numeric and boolean 
 
 `llm-model` is passed to the provider unchanged, so use whatever model identifier the provider expects.
 
+#### Self-hosted and local models
+
+To point the Action at a self-hosted or OpenAI-compatible server (vLLM, LiteLLM, Ollama's OpenAI-compatible endpoint, a gateway), set `llm-provider: openai-compatible` and `llm-base-url` to the server's base URL; the Action calls `<base-url>/chat/completions` with a `Bearer` key. Supply a non-empty `llm-api-key` even when the server ignores it — a dummy value is fine — because the Action raises a configuration error on an empty key once a model call is needed.
+
+The endpoint must be reachable from the runner that executes the step. A GitHub-hosted runner cannot reach `localhost` or a machine on your private network, so a model served at `http://localhost:…` only works from a **self-hosted runner** on that machine or network. Hosted runners need a publicly reachable URL.
+
 ### `always-run-paths`
 
 A newline-separated list of globs. When a changed file that is not binary or generated matches one of them, the gate runs the analysis regardless of the thresholds. The match uses `picomatch` with dotfiles enabled. See [the Stage 0 gate](/guide/stage-0#always-run-paths) for how it interacts with the thresholds.
