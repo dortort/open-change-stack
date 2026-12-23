@@ -2,9 +2,12 @@ import { writeFileSync } from "node:fs";
 import { createFakeLlm } from "../packages/test-support/src/fake-llm.ts";
 
 function build(req) {
-  const bodyStr = JSON.stringify(req.body ?? "");
-  const ids = [...new Set(bodyStr.match(/h_[0-9a-f]{12}/g) ?? [])];
-  const isMap = bodyStr.includes("Summarize every hunk");
+  const messages = Array.isArray(req.body?.messages) ? req.body.messages : [];
+  const system = messages.find((m) => m.role === "system")?.content ?? "";
+  const user = messages.map((m) => (typeof m.content === "string" ? m.content : "")).join("\n");
+  const registry = user.slice(user.indexOf("<hunk_registry>"), user.indexOf("</hunk_registry>"));
+  const ids = [...new Set((registry || user).match(/h_[0-9a-f]{12}/g) ?? [])];
+  const isMap = typeof system === "string" && system.includes("Summarize every hunk listed in");
   if (isMap) {
     return JSON.stringify({
       hunk_summaries: ids.map((id) => ({ hunk_id: id, summary: `Smoke summary for ${id}`, concern: "smoke" })),
