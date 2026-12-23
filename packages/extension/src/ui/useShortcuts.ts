@@ -24,6 +24,8 @@ export function useShortcuts(handlers: ShortcutHandlers, enabled: boolean): void
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent): void => {
+      if (isEditable(event.composedPath()[0])) return;
+
       const handle = (fn: () => void): void => {
         event.preventDefault();
         event.stopPropagation();
@@ -39,7 +41,6 @@ export function useShortcuts(handlers: ShortcutHandlers, enabled: boolean): void
         return;
       }
 
-      if (isEditable(event.composedPath()[0])) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       switch (event.key) {
