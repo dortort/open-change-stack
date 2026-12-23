@@ -207,6 +207,34 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
     expect(vi.mocked(decodeEnvelope)).toHaveBeenCalledTimes(3);
   });
 
+  it("re-decodes and mounts the workspace when the error workspace is reopened", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope)
+      .mockResolvedValueOnce({ kind: "unavailable" })
+      .mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: true, login: "octocat", scopes: ["repo"], kind: "oauth" },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+    expect(createHost).toHaveBeenCalledTimes(1);
+    expect(hoisted.renders.at(-1)?.type).not.toBe(App);
+
+    window.location.hash = "";
+    controller.onHashChange();
+    await flush();
+
+    window.location.hash = "#changestack/overview";
+    controller.onHashChange();
+    await flush();
+
+    expect(hoisted.renders.at(-1)?.type).toBe(App);
+  });
+
   it("shows nothing and drops the tab when a retry returns an invalid payload", async () => {
     window.location.hash = "#changestack/overview";
     vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
