@@ -14,7 +14,7 @@ Every hunk of the pull request diff belongs to at least one layer, on the server
 
 Artifacts store coordinates, ids, prose, findings and diagram text. They never store file bodies.
 
-Stage D removes any code the model copied into a note, rationale, narrative, explanation or cohort intent, and removes a `suggestion_code` that is too long. The integration tests assert that no diff line of twelve or more characters appears in the decoded artifact, the comment body or the git-ref blob, apart from a small allow-list the fixtures quote on purpose.
+The prose fields are bounded so they cannot become a copy of the diff. In a `note`, `rationale`, `narrative`, `explanation` or cohort `intent`, Stage D keeps at most three lines that, trimmed, match a diff line of at least twelve characters, removes the rest, and appends `[quoted code removed]` once. A `suggestion_code` is code by design, so Stage D keeps it when it is within 2,000 characters and 30 lines and removes it, never truncating it, when it is longer. List fields and strings are capped at their limits. The integration tests assert that no diff line of twelve or more characters appears in the decoded artifact, the comment body or the git-ref blob, apart from a small allow-list the fixtures quote on purpose.
 
 This is what keeps the artifact small and lets it live in a comment, and it means the artifact never becomes a second copy of your code.
 
