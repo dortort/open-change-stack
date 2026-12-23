@@ -7,6 +7,7 @@ import {
   readFixture,
 } from "@open-changestack/test-support";
 import { describe, expect, test } from "vitest";
+import { classifySticky } from "../src/publisher.ts";
 import { llmInputs, runAction } from "./harness.ts";
 
 const BASE = "b".repeat(40);
@@ -121,7 +122,10 @@ describe("action e2e: storage modes", () => {
       expect(result.exitCode, result.stderr).toBe(0);
       expect(result.outputs.skipped).toBe("false");
 
-      const body = gh.state.comments.get(42)?.[0]?.body ?? "";
+      const comments = gh.state.comments.get(42) ?? [];
+      expect(comments).toHaveLength(1);
+      const body = comments[0]?.body ?? "";
+      expect(classifySticky(body)).toBe("walkthrough");
       expect(body).not.toContain("```changestack-v1");
       expect(`${result.stdout}${result.stderr}`).toContain("without a payload");
       expect(gh.state.refs.size).toBe(0);
