@@ -344,13 +344,14 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
           if (layer.id !== activeLayer.id) goToLayer(layer.id, h.hunkId);
           else {
             setActiveHunkId(h.hunkId);
+            navigate({ view: "layer", layerId: activeLayer.id, sha, hunk: h.hunkId }, true);
             scrollToHunk(h.hunkId);
           }
           return;
         }
       }
     }
-  }, [activeLayer, activeHunkId, toggleHunkViewed, model, viewed, goToLayer, scrollToHunk]);
+  }, [activeLayer, activeHunkId, toggleHunkViewed, model, viewed, goToLayer, navigate, sha, scrollToHunk]);
 
   const mergedItems = useMemo<MergedItem[]>(() => {
     const orderOf = (layerId: string): number => model.layers.find((l) => l.id === layerId)?.order ?? 1e9;
