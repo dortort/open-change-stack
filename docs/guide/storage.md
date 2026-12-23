@@ -29,7 +29,7 @@ flowchart TD
 - **`git-ref-only`** always writes the ref. Use it when you prefer to keep comments small, or when your repository policy forbids large comment bodies.
 - **`comment-only`** never writes a ref. When the payload does not fit inline, the Action posts the walkthrough **without** a payload block and warns in the step summary. The comment is still a readable review; the extension simply has no artifact to hydrate from, so it shows nothing for that pull request. Use this mode only when you cannot grant `contents: write`.
 
-When the comment itself would be too large, the Action first drops the embedded diagram, then trims the layer table, to make the walkthrough fit before falling back.
+Within a tier the Action renders the comment in up to three forms until it fits the 65,536-character limit: the **full** walkthrough with its diagram, the same walkthrough **without the diagram**, and a **trimmed** form that shortens the narrative to 500 characters and collapses the tail of the layer table and the blast-radius lists into "… N more" rows. The inline tier only ever uses the full or no-diagram form — it never trims. So in `auto` mode, if the encoded payload is over 48,000 characters or neither inline form fits, the Action falls back to the git-ref tier first, and only there (where the comment carries just a small pointer) does it drop the diagram and then trim to fit. The trimmed form therefore appears only in the `git-ref-only` and `comment-only` modes and in the git-ref fallback of `auto`, never alongside an inline payload.
 
 ## Write order
 
