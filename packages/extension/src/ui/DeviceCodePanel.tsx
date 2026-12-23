@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { DeviceFlowState } from "../shared/rpc.ts";
+import { Button } from "./components/ui/button.tsx";
 
 interface DeviceCodePanelProps {
   state: DeviceFlowState;
@@ -18,16 +19,16 @@ export function DeviceCodePanel({ state, onOpen, onCancel, onRetry }: DeviceCode
   }, []);
 
   if (state.status === "requesting") {
-    return <div style={{ fontSize: 13 }}>Requesting a device code from GitHub…</div>;
+    return <div className="text-[13px] text-muted-foreground">Requesting a device code from GitHub…</div>;
   }
 
   if (state.status === "error") {
     return (
-      <div className="ocs-stack">
+      <div className="flex flex-col gap-2">
         <div className="ocs-banner ocs-banner-error">{state.message}</div>
-        <button type="button" className="btn" onClick={onRetry}>
+        <Button variant="secondary" size="sm" onClick={onRetry} className="self-start">
           Try again
-        </button>
+        </Button>
       </div>
     );
   }
@@ -43,18 +44,17 @@ export function DeviceCodePanel({ state, onOpen, onCancel, onRetry }: DeviceCode
   const seconds = String(remaining % 60).padStart(2, "0");
 
   return (
-    <div className="ocs-stack">
-      <div style={{ fontSize: 13 }}>Enter this code at github.com/login/device:</div>
-      <div className="ocs-usercode" data-testid="ocs-user-code">
+    <div className="flex flex-col gap-2">
+      <div className="text-[13px] text-muted-foreground">Enter this code at github.com/login/device:</div>
+      <div className="ocs-usercode text-foreground" data-testid="ocs-user-code">
         {state.userCode}
       </div>
-      <div className="ocs-row">
-        <button type="button" className="btn" data-testid="ocs-copy-code" onClick={copy}>
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" size="sm" data-testid="ocs-copy-code" onClick={copy}>
           {copied ? "Copied" : "Copy"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary"
+        </Button>
+        <Button
+          size="sm"
           data-testid="ocs-open-device"
           onClick={() => {
             void navigator.clipboard.writeText(state.userCode);
@@ -62,14 +62,14 @@ export function DeviceCodePanel({ state, onOpen, onCancel, onRetry }: DeviceCode
           }}
         >
           Open github.com/login/device
-        </button>
+        </Button>
       </div>
-      <div style={{ fontSize: 12, color: "var(--ocs-text-muted)" }}>
+      <div className="text-[12px] text-muted-foreground ocs-tnum">
         Expires in {minutes}:{seconds}
       </div>
-      <button type="button" className="btn" onClick={onCancel} style={{ alignSelf: "flex-start" }}>
+      <Button variant="ghost" size="sm" onClick={onCancel} className="self-start">
         Cancel
-      </button>
+      </Button>
     </div>
   );
 }

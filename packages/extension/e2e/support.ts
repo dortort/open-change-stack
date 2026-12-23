@@ -317,3 +317,9 @@ export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOpti
 export async function openWorkspace(page: import("@playwright/test").Page): Promise<void> {
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
 }
+
+// Open the header sign-in popover and start the Device Flow.
+export async function startDeviceFlow(page: import("@playwright/test").Page): Promise<void> {
+  await page.locator('[data-testid="ocs-signin-open"]').click();
+  await page.getByText("Sign in with GitHub").click();
+}

@@ -1,4 +1,4 @@
-import { expect, HEAD_SHA, PR_NODE_ID, PR_URL, routeGitHub, test } from "./support.ts";
+import { expect, HEAD_SHA, PR_NODE_ID, PR_URL, routeGitHub, startDeviceFlow, test } from "./support.ts";
 
 interface SubmittedThread {
   path: string;
@@ -56,10 +56,10 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
   await expect(page.locator(`[data-testid="ocs-finding-finding-burst"]`)).toBeVisible();
   // signed out: submit disabled, sign-in offered in the header
   await expect(page.locator('[data-testid="ocs-submit"]')).toBeDisabled();
-  await expect(page.locator('[data-testid="ocs-signin"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid="ocs-signin-open"]')).toBeVisible();
 
   // Device Flow
-  await page.getByText("Sign in with GitHub").click();
+  await startDeviceFlow(page);
   await expect(page.locator('[data-testid="ocs-user-code"]')).toHaveText("WDJB-MJHT");
   await page.locator('[data-testid="ocs-copy-code"]').click();
   await expect(page.locator('[data-testid="ocs-copy-code"]')).toHaveText("Copied");

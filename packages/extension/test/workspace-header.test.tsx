@@ -30,6 +30,10 @@ function buttonLabels(): string[] {
   return Array.from(container?.querySelectorAll("button") ?? []).map((b) => b.textContent ?? "");
 }
 
+function hasLabel(text: string): boolean {
+  return buttonLabels().some((l) => l.includes(text));
+}
+
 afterEach(() => {
   act(() => {
     root?.unmount();
@@ -41,7 +45,7 @@ afterEach(() => {
 });
 
 describe("WorkspaceHeader Search/Focus controls (item 6)", () => {
-  it("renders Search and Focus buttons when their handlers are provided", () => {
+  it("renders Search, Focus and a named Close control when the handlers are provided", () => {
     render(
       createElement(WorkspaceHeader, {
         auth,
@@ -52,13 +56,12 @@ describe("WorkspaceHeader Search/Focus controls (item 6)", () => {
         onExit: vi.fn(),
       }),
     );
-    const labels = buttonLabels();
-    expect(labels).toContain("Search");
-    expect(labels).toContain("Focus mode");
-    expect(labels).toContain("Close");
+    expect(hasLabel("Search")).toBe(true);
+    expect(hasLabel("Focus")).toBe(true);
+    expect(container?.querySelector('button[aria-label="Close workspace"]')).not.toBeNull();
   });
 
-  it("tells a signed-out reviewer about the popup token path (item 12 / contract 5.9)", () => {
+  it("tells a signed-out reviewer about the popup token path (item 12 / contract 5.9)", async () => {
     render(
       createElement(WorkspaceHeader, {
         auth: signedOut,
@@ -69,7 +72,16 @@ describe("WorkspaceHeader Search/Focus controls (item 6)", () => {
         onExit: vi.fn(),
       }),
     );
-    expect(container?.textContent ?? "").toContain("Open the extension popup to paste one.");
+    const trigger = container?.querySelector<HTMLButtonElement>('[data-testid="ocs-signin-open"]');
+    expect(trigger).not.toBeNull();
+    await act(async () => {
+      trigger?.click();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(document.body.textContent ?? "").toContain("Open the extension popup to paste one.");
   });
 
   it("omits Search and Focus buttons when no handlers are provided (error-state header)", () => {
@@ -80,10 +92,9 @@ describe("WorkspaceHeader Search/Focus controls (item 6)", () => {
         onExit: vi.fn(),
       }),
     );
-    const labels = buttonLabels();
-    expect(labels).not.toContain("Search");
-    expect(labels).not.toContain("Focus mode");
-    expect(labels).not.toContain("Exit focus");
-    expect(labels).toContain("Close");
+    expect(hasLabel("Search")).toBe(false);
+    expect(hasLabel("Focus")).toBe(false);
+    expect(hasLabel("Exit focus")).toBe(false);
+    expect(container?.querySelector('button[aria-label="Close workspace"]')).not.toBeNull();
   });
 });

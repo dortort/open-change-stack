@@ -1,0 +1,79 @@
+/* Strata design tokens, shared by the shadow workspace (:host) and the popup (:root). */
+:host,
+:root {
+  --paper: #ffffff;
+  --shelf: #f5f7f9;
+  --line: #d7dde3;
+  --ink: #1c2430;
+  --quiet: #5a6675;
+  --petrol: #0b6e78;
+  --petrol-wash: #e0f1f2;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--paper);
+  --card-foreground: var(--ink);
+  --popover: var(--paper);
+  --popover-foreground: var(--ink);
+  --primary: var(--petrol);
+  --primary-foreground: #ffffff;
+  --secondary: var(--shelf);
+  --secondary-foreground: var(--ink);
+  --muted: var(--shelf);
+  --muted-foreground: var(--quiet);
+  --accent: var(--petrol-wash);
+  --accent-foreground: var(--ink);
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--petrol);
+
+  --risk-med-bg: #fbefd5;
+  --risk-med-fg: #9a5b00;
+  --risk-high-bg: #fce4e1;
+  --risk-high-fg: #b42318;
+
+  --diff-add-bg: #e6ffec;
+  --diff-add-gutter: #b7f0c2;
+  --diff-del-bg: #ffebe9;
+  --diff-del-gutter: #f5c7c2;
+  --banner-stale-bg: #fbefd5;
+  --banner-stale-fg: #9a5b00;
+  --banner-error-bg: #fce4e1;
+  --banner-error-fg: #b42318;
+
+  --radius: 8px;
+  --radius-control: 6px;
+  --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  --mono-font: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+:host([data-color-mode="dark"]),
+:root[data-color-mode="dark"] {
+  --paper: #0f141a;
+  --shelf: #151b23;
+  --line: #2a323c;
+  --ink: #e3e8ee;
+  --quiet: #9aa6b2;
+  --petrol: #4fb6c0;
+  --petrol-wash: #12343a;
+
+  --primary-foreground: #06252a;
+  --destructive: #f2b8b5;
+  --destructive-foreground: #0f141a;
+
+  --risk-med-bg: #3a2a0e;
+  --risk-med-fg: #f0c674;
+  --risk-high-bg: #3a1512;
+  --risk-high-fg: #f2b8b5;
+
+  --diff-add-bg: #12261c;
+  --diff-add-gutter: #2b5a3b;
+  --diff-del-bg: #2d1513;
+  --diff-del-gutter: #6a2d29;
+  --banner-stale-bg: #3a2a0e;
+  --banner-stale-fg: #f0c674;
+  --banner-error-bg: #3a1512;
+  --banner-error-fg: #f2b8b5;
+}
