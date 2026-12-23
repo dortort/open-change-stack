@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { DiffParseError, type ParseOptions, parseUnifiedDiff } from "../src/index.ts";
+import { computeHunkId, DiffParseError, type ParseOptions, parseUnifiedDiff, unquoteGitPath } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const diffDir = join(here, "fixtures", "diffs");
@@ -134,6 +134,34 @@ describe("parseUnifiedDiff line handling", () => {
     expect(manifest.size).toBe(1);
     const added = files[0]?.hunks[0]?.lines.filter((l) => l.kind === "add").map((l) => l.content);
     expect(added).toEqual(["@@ -1 +1 @@", "diff --git a/x b/x"]);
+  });
+});
+
+describe("unquoteGitPath code points", () => {
+  it("keeps a literal non-BMP character alongside an escaped tab", () => {
+    expect(unquoteGitPath('"a\\tb\u{1F600}.ts"')).toBe("a\tb\u{1F600}.ts");
+  });
+
+  it("decodes a literal non-BMP character mixed with octal-escaped UTF-8 bytes", () => {
+    expect(unquoteGitPath('"\\360\\237\\230\\200X\u{1F600}"')).toBe("\u{1F600}X\u{1F600}");
+  });
+
+  it("does not corrupt a quoted non-BMP path or its hunk id when parsed", async () => {
+    const path = "docs/tab\tand\u{1F600}.md";
+    const diff = [
+      'diff --git "a/docs/tab\\tand\u{1F600}.md" "b/docs/tab\\tand\u{1F600}.md"',
+      "index 1111111..2222222 100644",
+      '--- "a/docs/tab\\tand\u{1F600}.md"',
+      '+++ "b/docs/tab\\tand\u{1F600}.md"',
+      "@@ -1 +1,2 @@",
+      " ctx",
+      "+add",
+      "",
+    ].join("\n");
+    const { files } = await parseUnifiedDiff(diff);
+    expect(files[0]?.path).toBe(path);
+    const hunk = files[0]?.hunks[0];
+    expect(hunk?.id).toBe(await computeHunkId({ path, oldStart: 1, oldLines: 1, newStart: 1, newLines: 2 }));
   });
 });
 

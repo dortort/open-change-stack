@@ -96,12 +96,13 @@ export function unquoteGitPath(raw: string): string {
   for (let i = 0; i < s.length; i++) {
     const ch = s[i] as string;
     if (ch !== "\\") {
-      const cp = s.charCodeAt(i);
+      const cp = s.codePointAt(i) as number;
       if (cp < 0x80) {
         bytes.push(cp);
       } else {
-        for (const b of encoder.encode(ch)) bytes.push(b);
+        for (const b of encoder.encode(String.fromCodePoint(cp))) bytes.push(b);
       }
+      if (cp > 0xffff) i++;
       continue;
     }
     i++;
