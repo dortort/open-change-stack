@@ -132,14 +132,13 @@ describe("DeviceFlowController", () => {
 
   it("adds 5 seconds on slow_down even when the response omits interval", async () => {
     const h: Handlers = {
-      deviceCode: DEVICE_CODE, // interval 5
+      deviceCode: DEVICE_CODE,
       tokens: [{ error: "slow_down" }, { access_token: "tok" }],
       user: { login: "octocat" },
     };
     const { controller, persisted } = makeController(h);
     await controller.start("repo", "client-123");
     await settle(controller);
-    // max(5 + 5, 0) = 10; nothing but the +5 rule can produce 10 here
     expect(persisted.some((s) => s?.interval === 10)).toBe(true);
     expect(persisted.some((s) => s?.interval === 5 && s?.state.status === "awaiting_user")).toBe(true);
   });

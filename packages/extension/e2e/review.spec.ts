@@ -73,11 +73,9 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
   // still disabled with zero drafts
   await expect(page.locator('[data-testid="ocs-submit"]')).toBeDisabled();
 
-  // queue the finding as a suggestion draft (no suggestion fence: the finding has no suggestion_code)
   await page.locator(`[data-testid="ocs-queue-finding-burst"]`).click();
   await expect(page.locator('[data-testid="ocs-draft-count"]')).toHaveText("Drafts: 1");
 
-  // add a second draft through the composer that carries a real suggestion fence
   let composerSide: "LEFT" | "RIGHT" | null = null;
   let composerPath = "";
   let composerLine = 0;
@@ -136,7 +134,6 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
     side: "RIGHT",
   });
 
-  // exit and confirm the native DOM matches the pre-injection baseline across the lifecycle
   await page.keyboard.press("Escape");
   await expect(page.locator("#ocs-root")).toHaveCount(0);
   const domClosedAfter = await nativeDom(page);

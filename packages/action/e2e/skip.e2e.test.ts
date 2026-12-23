@@ -54,7 +54,6 @@ describe("action e2e: skip", () => {
       expect(result.outputs["skip-reason"]).toContain("Below configured lower bound");
       expect(gh.state.comments.get(42) ?? []).toHaveLength(0);
 
-      // the step summary reports the Stage 0 gate statistics for the skip
       expect(result.summary).toContain("## Stage 0 gate");
       expect(result.summary).toContain("Below configured lower bound");
       const stats = /- Effective: (\d+) files, (\d+) lines, (\d+) hunks \((\d+) ignored\)/.exec(result.summary);

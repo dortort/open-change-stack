@@ -35,7 +35,6 @@ beforeAll(() => {
     join(packageDir, "vite.config.ts"),
     join(packageDir, "package.json"),
   ];
-  // rebuild when dist is missing OR older than any source, so a stale dist can never pass
   const stale = !existsSync(distManifest) || newestMtime(sources) > statSync(distManifest).mtimeMs;
   if (stale) {
     execFileSync("pnpm", ["run", "build"], { cwd: packageDir, stdio: "inherit" });
