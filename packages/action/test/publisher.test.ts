@@ -271,6 +271,29 @@ describe("writeOrphanRef", () => {
     const patched = fake.state.requests.some((r) => r.method === "PATCH" && r.path.includes("/git/refs/"));
     expect(patched).toBe(true);
   });
+
+  it("writes an orphan commit with no parents and a single changestack.v1.json.gz tree entry", async () => {
+    const { deps, fake } = makeDeps();
+    await writeOrphanRef(deps.gh, { prNumber: PR, headSha: HEAD, data: "ZGF0YQ==", gzipBytes: 4 });
+
+    const commits = [...fake.state.commits.values()];
+    expect(commits).toHaveLength(1);
+    const commit = commits[0];
+    expect(commit?.parents).toEqual([]);
+
+    const tree = fake.state.trees.get(commit?.tree ?? "") as Array<{
+      path: string;
+      mode: string;
+      type: string;
+      sha: string;
+    }>;
+    expect(tree).toHaveLength(1);
+    expect(tree[0]).toMatchObject({ path: "changestack.v1.json.gz", mode: "100644", type: "blob" });
+    expect(typeof tree[0]?.sha).toBe("string");
+
+    // the tree points at the gzip blob content supplied to writeOrphanRef
+    expect(fake.state.blobs.get(tree[0]?.sha ?? "")).toBe("ZGF0YQ==");
+  });
 });
 
 describe("cleanupRefs", () => {
