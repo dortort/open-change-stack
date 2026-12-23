@@ -1662,3 +1662,10 @@ Recorded by the orchestrator after units B, C and D merged. Where these differ f
 - **AA46 — extension state edge cases (5.8, 5.9).** A submit removes only the drafts it sent, so a draft added while it is in flight stays queued. The service worker resumes a persisted Device Flow on any RPC. The popup reports and saves only a user-entered client id, never the build default.
 - **AA47 — fully moved hunks in the prompt (3.4.2).** When every changed line of a hunk belongs to a move, the prompt body is the move stubs alone, with no context lines.
 - **AA48 — product-name check in CI (7.1).** The check runs in the `changes` job, which has no path condition, so it runs on every push and pull request. The comment-only fallback warning is logged once.
+- **AA49 — head re-check before any diff-based skip (4.3, A23).** In api-only mode the head re-check runs before the max-files check on the fetched diff, so a run whose head moved exits without writes.
+- **AA50 — Ruby import resolution (3.3).** `resolveImport` also tries the `.rb` suffix, so `require_relative "b"` resolves to a changed `b.rb`.
+- **AA51 — sign-in after a rejected token (5.5 step 4, 5.8).** When GitHub rejects the stored token (401, or 403 that is not a rate limit), the error panel offers the sign-in action even though a token is stored.
+- **AA52 — shortcuts and non-text inputs (5.7, refines AA31).** Only elements that accept text count as editable; a focused checkbox, radio or button does not suppress shortcuts.
+- **AA53 — Ask AI state reflects the host permission (5.9).** Ask AI counts as enabled only when a provider is stored and its origin permission is granted; the popup and the panel read the granted state from `chrome.permissions.contains`.
+- **AA54 — move banner edits are per file (5.6).** The expanded move banner lists only lines of the move's own `from` and `to` files.
+
