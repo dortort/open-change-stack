@@ -37,9 +37,14 @@ export type LoadOutcome =
   | { kind: "error"; message: string; signIn: boolean }
   | { kind: "ready"; data: WorkspaceData };
 
-export async function findEnvelope(coords: PrCoords): Promise<TransportEnvelope | null> {
-  const fromDom = readEnvelopeFromDom(document);
-  if (fromDom) return fromDom;
+export async function findEnvelope(
+  coords: PrCoords,
+  opts: { skipDom?: boolean } = {},
+): Promise<TransportEnvelope | null> {
+  if (!opts.skipDom) {
+    const fromDom = readEnvelopeFromDom(document);
+    if (fromDom) return fromDom;
+  }
 
   try {
     const res = await fetch(`/${coords.owner}/${coords.repo}/pull/${coords.number}`, {
@@ -87,6 +92,9 @@ export async function decodeEnvelope(coords: PrCoords, envelope: TransportEnvelo
     return { kind: "invalid" };
   }
   if (artifact.snapshot.head_sha !== envelope.sha) return { kind: "invalid" };
+  if (artifact.snapshot.repo !== `${coords.owner}/${coords.repo}` || artifact.snapshot.pr_number !== coords.number) {
+    return { kind: "invalid" };
+  }
   return { kind: "ok", artifact };
 }
 
