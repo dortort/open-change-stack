@@ -16,6 +16,7 @@ export function Popup(): React.JSX.Element {
   const [clientId, setClientId] = useState("");
   const [pat, setPat] = useState("");
   const [provider, setProvider] = useState<AiProvider>("openai");
+  const [storedProvider, setStoredProvider] = useState<AiProvider | null>(null);
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [aiEnabled, setAiEnabled] = useState(false);
@@ -33,16 +34,22 @@ export function Popup(): React.JSX.Element {
       setClientId(c.data.clientId ?? "");
     }
     if (ai.ok) {
-      const current = ai.data.provider ?? provider;
-      if (ai.data.provider) setProvider(ai.data.provider);
-      if (ai.data.model) setModel(ai.data.model);
-      setAiEnabled(await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[current]] }));
+      setStoredProvider(ai.data.provider);
+      if (ai.data.provider) {
+        setProvider(ai.data.provider);
+        if (ai.data.model) setModel(ai.data.model);
+        setAiEnabled(await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[ai.data.provider]] }));
+      } else {
+        setAiEnabled(false);
+      }
     }
   };
 
   const selectProvider = async (next: AiProvider): Promise<void> => {
     setProvider(next);
-    setAiEnabled(await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[next]] }));
+    const granted =
+      next === storedProvider && (await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[next]] }));
+    setAiEnabled(granted);
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load current state once when the popup opens
@@ -81,13 +88,15 @@ export function Popup(): React.JSX.Element {
     });
     if (res.ok) {
       setApiKey("");
+      setStoredProvider(res.data.provider);
+      setAiEnabled(res.data.enabled);
       setNotice("Ask AI provider saved.");
     }
   };
 
   const enableProvider = async (): Promise<void> => {
     const granted = await chrome.permissions.request({ origins: [PROVIDER_ORIGIN[provider]] });
-    setAiEnabled(granted);
+    setAiEnabled(granted && provider === storedProvider);
     setNotice(granted ? "Provider enabled." : "Permission was not granted.");
   };
 
