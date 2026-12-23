@@ -18,7 +18,7 @@ import {
   publishSkip,
   writeOrphanRef,
 } from "../src/publisher.ts";
-import { renderSkipNotice } from "../src/render.ts";
+import { renderSkipNotice, renderSupersededNotice } from "../src/render.ts";
 
 const PR = 42;
 const HEAD = "a".repeat(40);
@@ -354,7 +354,38 @@ describe("publishSkip", () => {
     });
     const outcome = await publishSkip(deps, skipArgs);
     expect(outcome.action).toBe("superseded");
-    expect(classifySticky(fake.state.comments.get(PR)?.find((c) => c.id === 5)?.body ?? "")).toBe("superseded");
+    const updated = fake.state.comments.get(PR)?.find((c) => c.id === 5)?.body ?? "";
+    expect(classifySticky(updated)).toBe("superseded");
+    expect(updated).not.toContain("<details>");
+  });
+
+  it("existing superseded notice with the same body → unchanged, no PATCH", async () => {
+    const existing = renderSupersededNotice({
+      headSha: HEAD,
+      reason: skipArgs.reason,
+      forceLabel: skipArgs.forceLabel,
+      forceable: true,
+    });
+    const { deps, fake } = makeDeps({ comments: { [PR]: [botComment(8, existing)] } });
+    const outcome = await publishSkip(deps, skipArgs);
+    expect(outcome).toEqual({ action: "unchanged", commentId: 8 });
+    expect(fake.state.requests.some((r) => r.method === "PATCH")).toBe(false);
+  });
+
+  it("existing superseded notice re-rendered for a new head sha → superseded", async () => {
+    const old = renderSupersededNotice({
+      headSha: "b".repeat(40),
+      reason: skipArgs.reason,
+      forceLabel: skipArgs.forceLabel,
+      forceable: true,
+    });
+    const { deps, fake } = makeDeps({ comments: { [PR]: [botComment(9, old)] } });
+    const outcome = await publishSkip(deps, skipArgs);
+    expect(outcome.action).toBe("superseded");
+    const updated = fake.state.comments.get(PR)?.find((c) => c.id === 9)?.body ?? "";
+    expect(classifySticky(updated)).toBe("superseded");
+    expect(updated).toContain(HEAD.slice(0, 7));
+    expect(updated).not.toContain("b".repeat(7));
   });
 
   it("existing skip-notice with same body → unchanged", async () => {
