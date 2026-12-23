@@ -144,19 +144,7 @@
   min-height: 0;
 }
 
-.ocs-spine {
-  position: absolute;
-  left: 22px;
-  top: 10px;
-  bottom: 6px;
-  width: 1.5px;
-  background: var(--border);
-}
-
 .ocs-cohort-head {
-  position: relative;
-  z-index: 1;
-  background: var(--background);
   padding: 10px 0 6px;
   font-size: 12px;
   font-weight: 600;
@@ -174,8 +162,28 @@
 
 .ocs-layer-row[data-active="1"] {
   background: var(--petrol-wash);
-  padding-left: 8px;
-  margin-left: -8px;
+}
+
+/* the spine: a connector per layer through the node centres, broken between cohorts, ending at the last node */
+.ocs-layer-row::before,
+.ocs-layer-row::after {
+  content: "";
+  position: absolute;
+  left: 11px;
+  width: 1.5px;
+  transform: translateX(-50%);
+  background: var(--border);
+  pointer-events: none;
+}
+
+.ocs-cohort-layers .ocs-layer-row:not(:first-child)::before {
+  top: 0;
+  height: 18px;
+}
+
+.ocs-cohort-layers .ocs-layer-row:not(:last-child)::after {
+  top: 18px;
+  bottom: 0;
 }
 
 .ocs-layer-select {
@@ -403,7 +411,9 @@
 }
 
 .ocs-thread-row {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
   text-align: left;
   padding: 7px 8px;

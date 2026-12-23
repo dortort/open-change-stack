@@ -22,11 +22,7 @@ export function ThreadList({ items, selectedId, onSelect }: ThreadListProps): Re
           data-active={selectedId === mt.thread.id ? "1" : undefined}
           onClick={() => onSelect(mt.thread)}
         >
-          {mt.layerId === null ? (
-            <Badge variant="outline" className="mr-1.5">
-              outdated
-            </Badge>
-          ) : null}
+          {mt.layerId === null ? <Badge variant="outline">outdated</Badge> : null}
           <span className="font-mono text-[12.5px]">
             {mt.thread.path}
             {mt.thread.line !== null ? `:${mt.thread.line}` : ""}

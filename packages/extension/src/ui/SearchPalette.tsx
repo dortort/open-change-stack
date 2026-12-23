@@ -55,7 +55,7 @@ export function SearchPalette({ docs, onSelect, onClose }: SearchPaletteProps): 
           <button
             key={doc.id}
             type="button"
-            className="ocs-thread-row ocs-focus flex items-center gap-2"
+            className="ocs-thread-row ocs-focus"
             data-testid={`ocs-search-result-${doc.id}`}
             data-active={i === cursor ? "1" : undefined}
             onClick={() => onSelect(doc)}
