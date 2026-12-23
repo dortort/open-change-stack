@@ -70,7 +70,10 @@ describe("action e2e: run", () => {
       expect(body).toContain("```changestack-v1");
 
       expect(result.summary).toContain("Local vs GitHub diff parity");
-      expect(`${result.stdout}${result.stderr}`).not.toContain("tree-sitter runtime unavailable");
+      const output = `${result.stdout}${result.stderr}`;
+      expect(output).not.toContain("tree-sitter runtime unavailable");
+      expect(output).not.toContain("Stage B failed to parse");
+      expect(output).not.toContain("Stage B analysis failed");
     } finally {
       await ghServer.close();
       await llmServer.close();
