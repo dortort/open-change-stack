@@ -118,16 +118,18 @@ describe("DeviceFlowController", () => {
     expect(opened).toEqual(["https://github.com/login/device"]);
   });
 
-  it("increases the interval on slow_down", async () => {
+  it("takes the larger of interval+5 and the response interval on slow_down", async () => {
+    // DEVICE_CODE.interval is 5; a response interval of 30 exceeds 5 + 5, so max() must pick 30.
     const h: Handlers = {
       deviceCode: DEVICE_CODE,
-      tokens: [{ error: "slow_down", interval: 10 }, { access_token: "tok" }],
+      tokens: [{ error: "slow_down", interval: 30 }, { access_token: "tok" }],
       user: { login: "octocat" },
     };
     const { controller, persisted } = makeController(h);
     await controller.start("repo", "client-123");
     await settle(controller);
-    expect(persisted.some((s) => s?.interval === 10)).toBe(true);
+    expect(persisted.some((s) => s?.interval === 30)).toBe(true);
+    expect(persisted.some((s) => s?.interval === 10)).toBe(false);
   });
 
   it("adds 5 seconds on slow_down even when the response omits interval", async () => {
