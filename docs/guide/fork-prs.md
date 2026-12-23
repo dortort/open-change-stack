@@ -14,32 +14,7 @@ The Action handles this with **API-only mode**. In API-only mode it never checks
 
 Create `.github/workflows/changestack-forks.yml`:
 
-```yaml
-name: Change Stack (Fork PRs)
-on:
-  pull_request_target:
-    types: [labeled]
-concurrency:
-  group: changestack-fork-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-permissions:
-  contents: write
-  pull-requests: write
-jobs:
-  analyze-fork:
-    if: |
-      github.event.pull_request.head.repo.full_name != github.repository &&
-      github.event.label.name == 'changestack:run'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: dortort/open-change-stack/packages/action@v1
-        with:
-          api-only: "true"
-          llm-provider: anthropic
-          llm-model: claude-sonnet-4-6
-          llm-api-key: ${{ secrets.LLM_API_KEY }}
-          force-label: "changestack:run"
-```
+<<< @/examples/workflows/changestack-forks.yml
 
 What makes this safe:
 
@@ -57,21 +32,7 @@ The fork workflow triggers only on `labeled`, so a later push to the fork does n
 
 The same-repository workflow deletes a pull request's refs on its `closed` event, but its job `if` requires `head.repo.full_name == github.repository`, so it skips the `closed` event of a fork pull request. The fork workflow listens only to `labeled`, so it never sees a close either. **Whenever you install the fork workflow, install this cleanup workflow as well**, whether or not you also run the same-repository workflow. Without it, the Tier 2 refs of closed fork pull requests are never deleted.
 
-```yaml
-name: Change Stack cleanup
-on:
-  pull_request_target:
-    types: [closed]
-permissions:
-  contents: write
-jobs:
-  cleanup:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: dortort/open-change-stack/packages/action@v1
-        with:
-          api-only: "true"
-```
+<<< @/examples/workflows/changestack-cleanup.yml
 
 On a closed event the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. There is no checkout and no model call.
 

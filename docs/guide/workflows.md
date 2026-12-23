@@ -3,47 +3,14 @@
 This page shows the three workflow files a consuming repository uses and explains each one line by line. Same-repository pull requests use the first; fork pull requests use the second; any repository that installs the fork workflow also installs the third to clean up the refs of closed fork pull requests.
 
 ::: info Example files
-The example files live at `docs/examples/workflows/` in this repository. Copy them from there rather than retyping; the blocks below reproduce them for reference.
+The example files live at `docs/examples/workflows/` in this repository, and the blocks below are imported straight from them. Copy them from there rather than retyping.
 :::
 
 ## Same-repository pull requests
 
 `changestack.yml` runs on every pull request opened from a branch of the repository itself.
 
-```yaml
-name: Change Stack
-on:
-  pull_request:
-    types: [opened, synchronize, reopened, labeled, closed]
-concurrency:
-  group: changestack-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-permissions:
-  contents: write
-  pull-requests: write
-jobs:
-  analyze:
-    if: |
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      (github.event.action != 'labeled' || github.event.label.name == 'changestack:force')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        if: github.event.action != 'closed'
-        with:
-          fetch-depth: 0
-      - uses: dortort/open-change-stack/packages/action@v1
-        with:
-          llm-provider: anthropic
-          llm-model: claude-sonnet-4-6
-          llm-api-key: ${{ secrets.LLM_API_KEY }}
-          min-changed-lines: "40"
-          min-files: "2"
-          always-run-paths: |
-            src/auth/**
-            db/migrations/**
-            .github/workflows/**
-```
+<<< @/examples/workflows/changestack.yml
 
 Line by line:
 
@@ -64,32 +31,7 @@ The fork workflow behaves differently, because it listens only to `labeled`. See
 
 `changestack-forks.yml` analyzes pull requests from forks, which have no access to secrets under the normal `pull_request` trigger. It uses `pull_request_target` and API-only mode so that untrusted fork code never runs with your secrets. The full reasoning is in [Fork pull request setup](/guide/fork-prs).
 
-```yaml
-name: Change Stack (Fork PRs)
-on:
-  pull_request_target:
-    types: [labeled]
-concurrency:
-  group: changestack-fork-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-permissions:
-  contents: write
-  pull-requests: write
-jobs:
-  analyze-fork:
-    if: |
-      github.event.pull_request.head.repo.full_name != github.repository &&
-      github.event.label.name == 'changestack:run'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: dortort/open-change-stack/packages/action@v1
-        with:
-          api-only: "true"
-          llm-provider: anthropic
-          llm-model: claude-sonnet-4-6
-          llm-api-key: ${{ secrets.LLM_API_KEY }}
-          force-label: "changestack:run"
-```
+<<< @/examples/workflows/changestack-forks.yml
 
 - **`pull_request_target` with `types: [labeled]`** runs in the base repository's context, so it has secrets, but only after a maintainer applies a label.
 - **The job `if`** requires the head to be a fork and the applied label to be `changestack:run`.
@@ -103,21 +45,7 @@ Because this workflow triggers only on `labeled`, a later push to the fork does 
 
 The same-repository workflow deletes a pull request's refs on its `closed` event, but its job `if` requires the head to be this repository, so it skips fork closes, and the fork workflow triggers only on `labeled`. Neither one cleans up a closed fork pull request, so `changestack-cleanup.yml` does. Install it whenever you install the fork workflow, whether or not you also run the same-repository workflow.
 
-```yaml
-name: Change Stack cleanup
-on:
-  pull_request_target:
-    types: [closed]
-permissions:
-  contents: write
-jobs:
-  cleanup:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: dortort/open-change-stack/packages/action@v1
-        with:
-          api-only: "true"
-```
+<<< @/examples/workflows/changestack-cleanup.yml
 
 On close the Action deletes every ref under `refs/changestack/pr-<number>/` and exits. Running it alongside the same-repository workflow is safe: a same-repository close fires both at the same moment and both delete the same refs, but the Action counts a ref that is already gone as deleted, so neither run fails. You can optionally restrict this cleanup job to fork pull requests to skip the redundant run, with the job condition shown in [Fork pull request setup](/guide/fork-prs#cleaning-up-refs-for-fork-pull-requests). Leaving this workflow out keeps the snapshots forever; see [the retention trade-off](/guide/storage#retention).
 
