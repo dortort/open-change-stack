@@ -114,6 +114,7 @@ export function extractRelativeImports(grammar: GrammarId, root: Node): string[]
 const TS_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"];
 const TS_INDEX = ["/index.ts", "/index.tsx", "/index.js", "/index.jsx"];
 const PY_SUFFIXES = [".py", "/__init__.py"];
+const RB_SUFFIXES = [".rb"];
 
 function normalizeJoin(fromDir: string, spec: string): string {
   const segments = fromDir === "" ? [] : fromDir.split("/");
@@ -133,6 +134,7 @@ export function resolveImport(fromPath: string, spec: string, changedPaths: Read
   for (const ext of TS_EXTENSIONS) candidates.push(base + ext);
   for (const idx of TS_INDEX) candidates.push(base + idx);
   for (const suffix of PY_SUFFIXES) candidates.push(base + suffix);
+  for (const suffix of RB_SUFFIXES) candidates.push(base + suffix);
   for (const candidate of candidates) {
     if (changedPaths.has(candidate)) return candidate;
   }
