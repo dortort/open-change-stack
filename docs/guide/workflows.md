@@ -3,7 +3,7 @@
 This page shows the three workflow files a consuming repository uses and explains each one line by line. Same-repository pull requests use the first; fork pull requests use the second; a repository that uses only the fork path adds the third for cleanup.
 
 ::: info Example files
-The example files live at `docs/examples/workflows/` in this repository. They are maintained alongside the Action, so copy them from there rather than retyping. The blocks below reproduce them for reference. Once the files are present in the docs source they will be embedded directly from disk instead of being pasted here.
+The example files live at `docs/examples/workflows/` in this repository. Copy them from there rather than retyping; the blocks below reproduce them for reference.
 :::
 
 ## Same-repository pull requests
