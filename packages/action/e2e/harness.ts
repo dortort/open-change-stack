@@ -6,6 +6,11 @@ import { fileURLToPath } from "node:url";
 
 export const DIST_ENTRY = join(dirname(fileURLToPath(import.meta.url)), "..", "dist", "index.mjs");
 
+export function resolveExitCode(code: number | null, signal: NodeJS.Signals | null): number {
+  if (code !== null) return code;
+  return signal !== null ? 128 : 0;
+}
+
 export interface EventPayload {
   action: string;
   number: number;
@@ -109,8 +114,8 @@ export async function runAction(opts: RunOptions): Promise<RunResult> {
       stderr += c.toString();
     });
     child.on("error", reject);
-    child.on("close", (code) => {
-      resolve({ exitCode: code ?? 0, stdout, stderr, outputs: {}, summary: "" });
+    child.on("close", (code, signal) => {
+      resolve({ exitCode: resolveExitCode(code, signal), stdout, stderr, outputs: {}, summary: "" });
     });
   });
 
