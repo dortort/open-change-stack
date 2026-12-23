@@ -30,7 +30,7 @@ import { createHost } from "../src/content/host.ts";
 import { PrController } from "../src/content/index.ts";
 import { type DecodeResult, decodeEnvelope, findEnvelope } from "../src/content/loader.ts";
 import { rpc } from "../src/content/rpc-client.ts";
-import { injectTab } from "../src/content/tab.ts";
+import { injectTab, removeTab } from "../src/content/tab.ts";
 import { App } from "../src/ui/App.tsx";
 
 const ENVELOPE = { mode: "inline", v: "1.0", sha: "sha_a", encoding: "gzip+base64", data: "x" } as TransportEnvelope;
@@ -172,10 +172,60 @@ describe("PrController surfaces an unfetchable git-ref payload", () => {
 
     const errorEl = hoisted.renders.at(-1);
     if (!errorEl) throw new Error("expected an error view render");
-    (errorEl.props.onRetry as () => void)();
+    const recovered = await (errorEl.props.onRetry as () => Promise<boolean>)();
     await flush();
 
+    expect(recovered).toBe(true);
     expect(createHost).toHaveBeenCalledTimes(2);
     expect(hoisted.renders.at(-1)?.type).toBe(App);
+  });
+
+  it("keeps the error view and allows another retry when the blob is still unavailable", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "unavailable" });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: true, login: "octocat", scopes: ["repo"], kind: "oauth" },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+    expect(createHost).toHaveBeenCalledTimes(1);
+
+    const errorEl = hoisted.renders.at(-1);
+    if (!errorEl) throw new Error("expected an error view render");
+    const retry = errorEl.props.onRetry as () => Promise<boolean>;
+
+    expect(await retry()).toBe(false);
+    await flush();
+    expect(createHost).toHaveBeenCalledTimes(1);
+    expect(hoisted.renders.at(-1)?.type).not.toBe(App);
+
+    expect(await retry()).toBe(false);
+    expect(vi.mocked(decodeEnvelope)).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows nothing and drops the tab when a retry returns an invalid payload", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValueOnce({ kind: "unavailable" }).mockResolvedValue({ kind: "invalid" });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: true, login: "octocat", scopes: ["repo"], kind: "oauth" },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+
+    const errorEl = hoisted.renders.at(-1);
+    if (!errorEl) throw new Error("expected an error view render");
+    expect(await (errorEl.props.onRetry as () => Promise<boolean>)()).toBe(false);
+    await flush();
+
+    expect(removeTab).toHaveBeenCalled();
+    expect(hoisted.renders.at(-1)?.type).not.toBe(App);
   });
 });

@@ -143,7 +143,7 @@ export class PrController {
         createElement(EnvelopeErrorView, {
           message: ENVELOPE_UNAVAILABLE_MESSAGE,
           initialAuth: auth,
-          onRetry: () => void this.retryDecode(),
+          onRetry: () => this.retryDecode(),
           onExit: () => this.exit(),
         }),
       );
@@ -152,16 +152,29 @@ export class PrController {
     }
   }
 
-  private async retryDecode(): Promise<void> {
-    if (this.disposed || !this.envelope) return;
+  private async retryDecode(): Promise<boolean> {
+    if (this.disposed || !this.envelope) return false;
     const result = await decodeEnvelope(this.coords, this.envelope);
-    if (this.disposed || result.kind !== "ok") return;
-    this.artifact = result.artifact;
-    this.mode = "ready";
-    this.tabSha = result.artifact.snapshot.head_sha;
-    injectTab(this.tabSha);
-    this.close();
-    if (isWorkspaceHash()) void this.open();
+    if (this.disposed) return false;
+    if (result.kind === "ok") {
+      this.artifact = result.artifact;
+      this.mode = "ready";
+      this.tabSha = result.artifact.snapshot.head_sha;
+      injectTab(this.tabSha);
+      this.close();
+      if (isWorkspaceHash()) void this.open();
+      return true;
+    }
+    if (result.kind === "invalid") {
+      this.mode = "none";
+      this.envelope = null;
+      this.artifact = null;
+      this.tabSha = null;
+      this.close();
+      removeTab();
+      return false;
+    }
+    return false;
   }
 
   private close(): void {

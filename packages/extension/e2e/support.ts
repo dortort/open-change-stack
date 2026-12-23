@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   buildInlineEnvelope,
+  buildRefPointerEnvelope,
   type ChangeStackArtifactV1,
   encodeArtifact,
   serializeEnvelope,
@@ -35,14 +36,24 @@ function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-export async function pageWithArtifact(artifact: ChangeStackArtifactV1): Promise<string> {
-  const enc = await encodeArtifact(artifact);
-  const envelope = serializeEnvelope(buildInlineEnvelope(artifact.snapshot.head_sha, enc.data));
+function pageWithEnvelope(envelope: string): string {
   const base = fixture("pr-page.html");
   return base.replace(
     /(<pre lang="changestack-v1"[^>]*><code[^>]*>)[\s\S]*?(<\/code><\/pre>)/,
     `$1${escapeHtml(envelope)}$2`,
   );
+}
+
+export async function pageWithArtifact(artifact: ChangeStackArtifactV1): Promise<string> {
+  const enc = await encodeArtifact(artifact);
+  return pageWithEnvelope(serializeEnvelope(buildInlineEnvelope(artifact.snapshot.head_sha, enc.data)));
+}
+
+export function pageWithRefEnvelope(artifact: ChangeStackArtifactV1, blobSha: string): string {
+  const envelope = serializeEnvelope(
+    buildRefPointerEnvelope(artifact.snapshot.head_sha, "refs/changestack/pr-42", blobSha, 1000),
+  );
+  return pageWithEnvelope(envelope);
 }
 
 export interface BlockedRequest {
@@ -117,6 +128,8 @@ export interface GitHubRouteOptions {
   onGraphql?: (operation: string, variables: Record<string, unknown>, token: string | null) => void;
   submitResult?: { id: string; state: string; url: string; submittedAt: string | null };
   prPageHtml?: string;
+  blobContent?: string;
+  blobFailuresBeforeSuccess?: number;
 }
 
 function json(body: unknown, status = 200) {
@@ -125,6 +138,7 @@ function json(body: unknown, status = 200) {
 
 export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOptions = {}): Promise<void> {
   const headShaFor = (): string => (typeof opts.headSha === "function" ? opts.headSha() : (opts.headSha ?? HEAD_SHA));
+  let blobCalls = 0;
   const prPageHtml = opts.prPageHtml ?? fixture("pr-page.html");
   const repoHtml = fixture("repo-home.html");
   const diff = fixture("pr-page.diff");
@@ -270,6 +284,16 @@ export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOpti
         return;
       }
       await route.fulfill(json({ data: {} }));
+      return;
+    }
+
+    if (path.startsWith(`/repos/${OWNER}/${REPO}/git/blobs/`)) {
+      blobCalls++;
+      if (opts.blobFailuresBeforeSuccess && blobCalls <= opts.blobFailuresBeforeSuccess) {
+        await route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+        return;
+      }
+      await route.fulfill(json({ content: opts.blobContent ?? "", encoding: "base64" }));
       return;
     }
 
