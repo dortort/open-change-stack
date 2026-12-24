@@ -19,7 +19,7 @@ jobs:
         if: github.event.action != 'closed'
         with:
           fetch-depth: 0
-      - uses: dortort/open-change-stack/packages/action@v1
+      - uses: dortort/open-change-stack@v1
         with:
           llm-provider: anthropic
           llm-model: claude-sonnet-4-6

@@ -73,7 +73,7 @@ describe("example consumer workflows (7.3)", () => {
     expect(checkout?.with?.["fetch-depth"]).toBe(0);
 
     const action = steps(wf, "analyze").find((s) => s.uses?.includes("open-change-stack"));
-    expect(action?.uses).toBe("dortort/open-change-stack/packages/action@v1");
+    expect(action?.uses).toBe("dortort/open-change-stack@v1");
   });
 
   test("changestack-forks.yml", () => {
@@ -87,7 +87,7 @@ describe("example consumer workflows (7.3)", () => {
     const all = steps(wf, "analyze-fork");
     expect(all.some((s) => s.uses?.startsWith("actions/checkout"))).toBe(false);
     const action = all.find((s) => s.uses?.includes("open-change-stack"));
-    expect(action?.uses).toBe("dortort/open-change-stack/packages/action@v1");
+    expect(action?.uses).toBe("dortort/open-change-stack@v1");
     expect(action?.with?.["api-only"]).toBe("true");
     expect(action?.with?.["force-label"]).toBe("changestack:run");
   });
@@ -110,7 +110,7 @@ describe("repository workflows (7.2)", () => {
     expect(wf.concurrency?.group).toBe(concurrencyGroup("changestack", "changestack:force"));
     expect(wf.concurrency?.["cancel-in-progress"]).toBe(true);
     const all = steps(wf, "analyze");
-    const action = all.find((s) => s.uses === "./packages/action");
+    const action = all.find((s) => s.uses === "./");
     expect(action).toBeDefined();
     const checkout = all.find((s) => s.uses?.startsWith("actions/checkout"));
     expect(collapse(String(checkout?.with?.ref ?? ""))).toBe(CLOSED_REF);

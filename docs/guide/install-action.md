@@ -36,9 +36,9 @@ By default every pull request is analyzed. To skip trivial ones, set lower-bound
 
 ## Using the Action from source
 
-The Action is not yet published to the GitHub Marketplace, and no release tag exists. The `dortort/open-change-stack/packages/action@v1` reference in the examples is the form a published release will take: a release builds the bundled `dist/` and tags it `v1`.
+The Action is prepared for the GitHub Marketplace: a root `action.yml` carries the listing metadata and branding. It is not listed there yet, and no release tag exists. Listing is a manual step the owner takes on a release. The `dortort/open-change-stack@v1` reference in the examples is the form a published release will take: a release builds the bundled `dist/` and tags it `v1`.
 
-No ref carries a prebuilt bundle. The compiled `dist/` is git-ignored on every branch, and only the release process adds it, on the detached commit it tags. Pinning the action at `@main` or any other branch therefore does not work, because the Action runs `dist/index.mjs` directly and that file is not committed. Until a release is tagged, check the repository out into a subdirectory, build the analyzer and the action, and reference the local path:
+No ref carries a prebuilt bundle. The compiled `dist/` is git-ignored on every branch, and only the release process adds it, on the detached commit it tags. Pinning the action at `@main` or any other branch therefore does not work, because the Action runs `packages/action/dist/index.mjs` directly and that file is not committed. Until a release is tagged, check the repository out into a subdirectory, build the analyzer and the action, and reference the local path:
 
 ```yaml
 - uses: actions/checkout@v7
@@ -57,15 +57,15 @@ No ref carries a prebuilt bundle. The compiled `dist/` is git-ignored on every b
   working-directory: ocs
 - run: pnpm --filter @open-changestack/analyzer build && pnpm --filter @open-changestack/action build
   working-directory: ocs
-- uses: ./ocs/packages/action
+- uses: ./ocs
   with:
     llm-provider: anthropic
     llm-model: claude-sonnet-4-6
     llm-api-key: ${{ secrets.LLM_API_KEY }}
 ```
 
-Because the checkout is in `ocs/` rather than the workflow repository's root, `pnpm/action-setup` reads the pnpm version through `package_json_file: ocs/package.json`, and `actions/setup-node` caches against `cache-dependency-path: ocs/pnpm-lock.yaml`. Build the analyzer first: its build copies the parser grammars that the action bundle then includes next to `dist/index.mjs`, the file `./ocs/packages/action` runs.
+Because the checkout is in `ocs/` rather than the workflow repository's root, `pnpm/action-setup` reads the pnpm version through `package_json_file: ocs/package.json`, and `actions/setup-node` caches against `cache-dependency-path: ocs/pnpm-lock.yaml`. Build the analyzer first: its build copies the parser grammars that the action bundle then includes next to `packages/action/dist/index.mjs`, the file `./ocs` runs through its root `action.yml`.
 
-This repository's own dogfooding workflow builds from source the same way and references `./packages/action`.
+This repository's own dogfooding workflow builds from source the same way and references `./`.
 
 When a release is cut, replace this with the `@v1` reference.
