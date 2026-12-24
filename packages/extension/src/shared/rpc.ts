@@ -71,6 +71,7 @@ export type RpcRequest =
   | { type: "gh.setThreadResolved"; threadId: string; resolved: boolean }
   | { type: "ai.status" }
   | { type: "ai.config.set"; provider: AiProvider; model: string; apiKey: string | null; consented: boolean }
+  | { type: "ai.consent.set"; consented: boolean }
   | {
       type: "ai.ask";
       provider: AiProvider;
@@ -126,6 +127,7 @@ export interface RpcResponseMap {
   "gh.setThreadResolved": { threadId: string; isResolved: boolean };
   "ai.status": AiStatus;
   "ai.config.set": AiStatus;
+  "ai.consent.set": AiStatus;
   "ai.ask": { answer: string };
 }
 
@@ -158,4 +160,5 @@ export const POPUP_ONLY_TYPES: ReadonlySet<RpcType> = new Set<RpcType>([
   "auth.signOut",
   "config.set",
   "ai.config.set",
+  "ai.consent.set",
 ]);

@@ -194,17 +194,19 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
       if (req.provider !== "ollama" && req.apiKey !== null) keys[req.provider] = req.apiKey;
       const consented = providerNeedsConsent(req.provider) ? req.consented === true : false;
       await setAi({ provider: req.provider, model: req.model, keys, consented });
-      // Switching providers drops the previous provider's optional origin, so a
-      // granted but no-longer-current origin cannot linger (least privilege).
       if (existing.provider !== req.provider) {
-        try {
-          await chrome.permissions.remove({ origins: [PROVIDER_ORIGIN[existing.provider]] });
-        } catch {
-          // best-effort; a failed removal never blocks saving the new provider
-        }
+        await chrome.permissions.remove({ origins: [PROVIDER_ORIGIN[existing.provider]] }).catch(() => undefined);
       }
       const ai = await getAi();
       return aiStatus(ai, await providerGranted(ai));
+    }
+    case "ai.consent.set": {
+      const ai = await getAi();
+      if (!ai) return aiStatus(null, false);
+      const consented = providerNeedsConsent(ai.provider) ? req.consented === true : false;
+      await setAi({ ...ai, consented });
+      const updated = await getAi();
+      return aiStatus(updated, await providerGranted(updated));
     }
     case "ai.ask": {
       const origin = PROVIDER_ORIGIN[req.provider];
@@ -214,8 +216,6 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
         throw err;
       }
       const ai = await getAi();
-      // Consent and the key belong to the stored provider only, so refuse any
-      // request for a provider that is not the current, consented one.
       if (!ai || ai.provider !== req.provider) {
         const err: RpcError = {
           code: "PERMISSION_MISSING",
