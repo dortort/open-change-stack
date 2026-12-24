@@ -45,7 +45,11 @@ export default withMermaid({
       { text: "Guide", link: "/guide/getting-started" },
       { text: "Architecture", link: "/architecture/overview" },
       { text: "Development", link: "/development/contributing" },
+      { text: "Privacy", link: "/privacy" },
     ],
+    footer: {
+      message: 'Open source. <a href="/privacy">Privacy policy</a>.',
+    },
     sidebar: {
       "/guide/": [
         {

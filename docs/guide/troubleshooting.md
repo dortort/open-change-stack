@@ -67,7 +67,7 @@ No provider is stored yet, so the workspace panel has nothing to use. You land h
 
 ### Ask AI returns "Enable this provider in the extension popup first."
 
-You have not granted the host permission for the provider. Open the popup and click **Enable** for the provider; the permission is requested from that click. See [Ask AI](/guide/ask-ai#enabling-a-provider).
+You have not granted the host permission for the provider. Open the popup and click **Enable** for the provider; the permission is requested from that click. For a hosted provider, **Enable** stays disabled until you tick the consent checkbox, so tick it first. See [Ask AI](/guide/ask-ai#enabling-a-provider).
 
 ### Ollama requests fail
 
