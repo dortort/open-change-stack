@@ -28,18 +28,18 @@ export function Popup(): React.JSX.Element {
   const [clientId, setClientId] = useState("");
   const [pat, setPat] = useState("");
   const [provider, setProvider] = useState<AiProvider>("openai");
+  const [storedProvider, setStoredProvider] = useState<AiProvider | null>(null);
   const [consent, setConsent] = useState(false);
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [aiEnabled, setAiEnabled] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // The button and checkbox always reflect the service worker's stored status,
-  // never a local, unsaved guess.
   const applyStatus = (
     status: { provider: AiProvider | null; consented: boolean; enabled: boolean },
     p: AiProvider,
   ) => {
+    setStoredProvider(status.provider);
     if (status.provider === p) {
       setConsent(status.consented);
       setAiEnabled(status.enabled);
@@ -124,16 +124,15 @@ export function Popup(): React.JSX.Element {
     }
   };
 
-  // Ticking or unticking consent writes it to storage immediately, so the stored
-  // state (which gates ai.ask) always matches the checkbox.
   const toggleConsent = async (next: boolean): Promise<void> => {
     setConsent(next);
-    const res = await persistConfig(next);
+    if (provider !== storedProvider) return;
+    const res = await rpc({ type: "ai.consent.set", consented: next });
     if (res.ok) applyStatus(res.data, provider);
   };
 
   const enableProvider = async (): Promise<void> => {
-    await persistConfig(consent);
+    // chrome.permissions.request must run during the click gesture, so nothing is awaited before it.
     const granted = await chrome.permissions.request({ origins: [PROVIDER_ORIGIN[provider]] });
     const s = await rpc({ type: "ai.status" });
     if (s.ok) applyStatus(s.data, provider);
@@ -141,7 +140,7 @@ export function Popup(): React.JSX.Element {
   };
 
   const consentRequired = providerNeedsConsent(provider);
-  const enableDisabled = consentRequired && !consent;
+  const enableDisabled = provider !== storedProvider || (consentRequired && !consent);
 
   return (
     <div className="flex flex-col gap-4 p-4">
