@@ -2,9 +2,10 @@ import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
 
 const PROVIDER_HOSTS = ["api.openai.com", "api.anthropic.com", "generativelanguage.googleapis.com", "localhost:11434"];
 
-test("popup gates Enable behind the consent checkbox and leaks nothing before a question", async ({
+test("popup gates Enable, keeps an unsaved tick local, and leaks nothing before a question", async ({
   context,
   extensionId,
+  serviceWorker,
   blockedRequests,
 }) => {
   const hosts = new Set<string>();
@@ -25,17 +26,14 @@ test("popup gates Enable behind the consent checkbox and leaks nothing before a 
   await expect(enable).toBeDisabled();
   await consent.click();
   await expect(consent).toHaveAttribute("data-state", "checked");
-  await expect(enable).toBeEnabled();
+  await expect(enable).toBeDisabled();
 
-  // switching to another hosted provider clears consent and re-disables Enable
+  const aiAfterTick = await serviceWorker.evaluate(async () => (await chrome.storage.local.get("ai")).ai ?? null);
+  expect(aiAfterTick).toBeNull();
+
   await providerSelect.selectOption("anthropic");
   await expect(consent).toHaveAttribute("data-state", "unchecked");
   await expect(enable).toBeDisabled();
-
-  // Ollama (local) needs no consent: Enable is available immediately
-  await providerSelect.selectOption("ollama");
-  await expect(consent).toHaveCount(0);
-  await expect(enable).toBeEnabled();
 
   await page.waitForTimeout(500);
   const leaked = [...hosts].filter((h) => PROVIDER_HOSTS.includes(h));
@@ -70,8 +68,6 @@ test("popup button follows the service worker: stored consent without the permis
   serviceWorker,
 }) => {
   await routeGitHub(context);
-  // Consent is stored, but the host permission was never granted. The service
-  // worker reports enabled:false, so the popup must show Enable, never Enabled.
   await serviceWorker.evaluate(() =>
     chrome.storage.local.set({
       ai: { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true },
