@@ -45,6 +45,7 @@ jobs:
               - 'packages/test-support/**'
             action:
               - *root
+              - 'action.yml'
               - 'packages/action/**'
               - 'packages/analyzer/**'
               - 'packages/schema/**'
@@ -59,6 +60,7 @@ jobs:
               - 'packages/test-support/**'
             integration:
               - *root
+              - 'action.yml'
               - 'tests/integration/**'
               - 'packages/**'
               - 'docs/examples/workflows/**'
