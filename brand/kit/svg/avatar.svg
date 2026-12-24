@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 512 512">
+  <title>Open Change Stack avatar</title>
+  <rect width="512" height="512" fill="#526F99"/>
+  <g transform="translate(256 120) scale(1.558845727 2.7)" fill="#FAF9F5">
+    <path d="M0 0 34 34H-34Z"/>
+    <path d="M-41 41H-4L-31 68H-68Z M4 41H41L68 68H31Z"/>
+    <path d="M-75 75H75L98 98H-98Z"/>
+  </g>
+</svg>
