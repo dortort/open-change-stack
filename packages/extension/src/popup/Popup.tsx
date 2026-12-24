@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import { type AiProvider, type AuthScope, type AuthStatus, OLLAMA_URL } from "../shared/rpc.ts";
+import { BrandMark } from "../ui/components/brand-mark.tsx";
 import { Button } from "../ui/components/ui/button.tsx";
 import { Input } from "../ui/components/ui/input.tsx";
 import { Separator } from "../ui/components/ui/separator.tsx";
@@ -105,7 +106,10 @@ export function Popup(): React.JSX.Element {
 
   return (
     <div className="flex flex-col gap-4 p-4">
-      <div className="text-[15px] font-semibold text-foreground">Open Change Stack</div>
+      <div className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
+        <BrandMark className="size-4 shrink-0" />
+        Open Change Stack
+      </div>
       {notice ? <div className="text-[12px] text-muted-foreground">{notice}</div> : null}
 
       <section className="flex flex-col gap-2.5 rounded-[var(--radius)] border border-border p-3">

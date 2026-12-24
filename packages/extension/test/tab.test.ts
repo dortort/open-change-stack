@@ -92,3 +92,65 @@ describe("injectTab against the legacy markup (tabs directly in the bar)", () =>
     });
   }
 });
+
+const OCTICON_CLASS = "octicon octicon-git-commit fg-muted mr-2 d-none d-sm-inline-block";
+const OCTICON_STYLE = "vertical-align:text-bottom";
+
+function markupWithOcticons(): void {
+  const icon = (name: string): string =>
+    `<svg aria-hidden="true" focusable="false" class="octicon octicon-${name} fg-muted mr-2 d-none d-sm-inline-block" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" display="inline-block" overflow="visible" style="${OCTICON_STYLE}"><path d="M0 0h16v16H0z"></path></svg>`;
+  document.body.innerHTML = `
+    <nav aria-label="Pull request navigation">
+      <div>
+        <a aria-current="page" class="${SELECTED_CLASS}" href="/o/r/pull/7">${icon("comment-discussion")}Conversation</a>
+        <a class="${UNSELECTED_CLASS}" href="/o/r/pull/7/commits">${icon("git-commit")}Commits</a>
+        <a class="${UNSELECTED_CLASS}" href="/o/r/pull/7/files">${icon("file-diff")}Files changed</a>
+      </div>
+    </nav>`;
+}
+
+function tabIcon(): SVGSVGElement | null {
+  return findTab()?.querySelector("svg") ?? null;
+}
+
+describe("the tab's brand glyph", () => {
+  it("leads the label with one decorative glyph and keeps the text 'Change Stack'", () => {
+    currentMarkup();
+    const tab = injectTab("sha_a");
+    const icons = tab?.querySelectorAll("svg") ?? [];
+    expect(icons).toHaveLength(1);
+    expect(tab?.firstChild).toBe(icons[0]);
+    expect(tab?.textContent).toBe("Change Stack");
+    const icon = tabIcon();
+    expect(icon?.getAttribute("aria-hidden")).toBe("true");
+    expect(icon?.getAttribute("focusable")).toBe("false");
+    expect(icon?.getAttribute("fill")).toBe("currentColor");
+    expect(icon?.getAttribute("viewBox")).toBe("0 0 16 16");
+    expect(icon?.querySelector("path")?.getAttribute("d")).toBeTruthy();
+  });
+
+  it("mirrors the reference tab's octicon classes and style under its own icon name", () => {
+    markupWithOcticons();
+    injectTab("sha_a");
+    const icon = tabIcon();
+    expect(icon?.getAttribute("class")).toBe(OCTICON_CLASS.replace("octicon-git-commit", "octicon-change-stack"));
+    expect(icon?.getAttribute("style")).toBe(OCTICON_STYLE);
+    expect(icon?.getAttribute("display")).toBe("inline-block");
+    expect(icon?.getAttribute("overflow")).toBe("visible");
+  });
+
+  it("falls back to its own spacing when native tabs carry no octicon", () => {
+    legacyMarkup('class="tabnav-tabs"');
+    injectTab("sha_a");
+    const icon = tabIcon();
+    expect(icon?.getAttribute("class")).toBe("octicon octicon-change-stack");
+    expect(icon?.getAttribute("style")).toContain("margin-right");
+  });
+
+  it("does not add a second glyph when re-injecting", () => {
+    markupWithOcticons();
+    injectTab("sha_a");
+    injectTab("sha_b");
+    expect(findTab()?.querySelectorAll("svg")).toHaveLength(1);
+  });
+});
