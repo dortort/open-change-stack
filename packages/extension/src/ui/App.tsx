@@ -612,7 +612,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
             onReplyPosted={onReplyPosted}
           />
         ) : null}
-        <Button variant="secondary" size="sm" onClick={openAskAi} disabled={!activeLayer}>
+        <Button variant="secondary" size="sm" onClick={openAskAi} disabled={!activeLayer} data-testid="ocs-askai-open">
           Ask AI about this hunk
         </Button>
         <SubmitBar

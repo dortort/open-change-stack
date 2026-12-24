@@ -34,7 +34,12 @@ describe("Ask AI enabled reflects the granted host permission and consent (AA53)
     const before = await routeMessage({ type: "ai.status" } as never, SENDER);
     expect(before.ok).toBe(true);
     if (!before.ok) return;
-    expect(before.data as AiStatus).toMatchObject({ provider: "openai", hasKey: true, consented: true, enabled: false });
+    expect(before.data as AiStatus).toMatchObject({
+      provider: "openai",
+      hasKey: true,
+      consented: true,
+      enabled: false,
+    });
 
     fake.permissions.granted.add(OPENAI_ORIGIN);
     const after = await routeMessage({ type: "ai.status" } as never, SENDER);

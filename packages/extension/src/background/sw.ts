@@ -206,7 +206,10 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
       }
       const ai = await getAi();
       if (providerNeedsConsent(req.provider) && ai?.consented !== true) {
-        const err: RpcError = { code: "PERMISSION_MISSING", message: `Consent to sending code to ${origin} in the popup first` };
+        const err: RpcError = {
+          code: "PERMISSION_MISSING",
+          message: `Consent to sending code to ${origin} in the popup first`,
+        };
         throw err;
       }
       const apiKey = ai && req.provider !== "ollama" ? (ai.keys[req.provider] ?? null) : null;
