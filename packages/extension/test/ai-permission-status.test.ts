@@ -142,4 +142,49 @@ describe("Ask AI enabled reflects the granted host permission and consent (AA53)
     if (res.ok) return;
     expect(res.error.code).toBe("PERMISSION_MISSING");
   });
+
+  it("ai.ask refuses a provider that is not the stored one, even if its origin stays granted", async () => {
+    // Scenario: the user enabled Anthropic (consent, origin granted), then switched
+    // to OpenAI and consented. The Anthropic origin lingers and keys.anthropic is
+    // still stored, but current consent covers OpenAI only.
+    const ANTHROPIC_ORIGIN = "https://api.anthropic.com/*";
+    fake.permissions.granted.add(OPENAI_ORIGIN);
+    fake.permissions.granted.add(ANTHROPIC_ORIGIN);
+    await fake.storage.local.set({
+      [AI_KEY]: { provider: "openai", model: "gpt-4", keys: { openai: "sk-o", anthropic: "sk-a" }, consented: true },
+    });
+    const { routeMessage } = await import("../src/background/sw.ts");
+
+    const res = await routeMessage(
+      {
+        type: "ai.ask",
+        provider: "anthropic",
+        question: "why?",
+        layer: { title: "t", rationale: "r" },
+        selection: { path: "a.ts", side: "RIGHT", startLine: 1, endLine: 2, code: "x" },
+      } as never,
+      SENDER,
+    );
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.error.code).toBe("PERMISSION_MISSING");
+  });
+
+  it("ai.config.set removes the previous provider's optional origin when the provider changes", async () => {
+    const ANTHROPIC_ORIGIN = "https://api.anthropic.com/*";
+    fake.permissions.granted.add(ANTHROPIC_ORIGIN);
+    const { routeMessage } = await import("../src/background/sw.ts");
+
+    await routeMessage(
+      { type: "ai.config.set", provider: "anthropic", model: "claude", apiKey: "sk-a", consented: true } as never,
+      POPUP_SENDER,
+    );
+    expect(fake.permissions.granted.has(ANTHROPIC_ORIGIN)).toBe(true);
+
+    await routeMessage(
+      { type: "ai.config.set", provider: "openai", model: "gpt-4", apiKey: "sk-o", consented: true } as never,
+      POPUP_SENDER,
+    );
+    expect(fake.permissions.granted.has(ANTHROPIC_ORIGIN)).toBe(false);
+  });
 });
