@@ -194,6 +194,15 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
       if (req.provider !== "ollama" && req.apiKey !== null) keys[req.provider] = req.apiKey;
       const consented = providerNeedsConsent(req.provider) ? req.consented === true : false;
       await setAi({ provider: req.provider, model: req.model, keys, consented });
+      // Switching providers drops the previous provider's optional origin, so a
+      // granted but no-longer-current origin cannot linger (least privilege).
+      if (existing.provider !== req.provider) {
+        try {
+          await chrome.permissions.remove({ origins: [PROVIDER_ORIGIN[existing.provider]] });
+        } catch {
+          // best-effort; a failed removal never blocks saving the new provider
+        }
+      }
       const ai = await getAi();
       return aiStatus(ai, await providerGranted(ai));
     }
@@ -205,15 +214,24 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
         throw err;
       }
       const ai = await getAi();
-      if (providerNeedsConsent(req.provider) && ai?.consented !== true) {
+      // Consent and the key belong to the stored provider only, so refuse any
+      // request for a provider that is not the current, consented one.
+      if (!ai || ai.provider !== req.provider) {
+        const err: RpcError = {
+          code: "PERMISSION_MISSING",
+          message: `Set ${origin} as the current Ask AI provider in the popup first`,
+        };
+        throw err;
+      }
+      if (providerNeedsConsent(req.provider) && ai.consented !== true) {
         const err: RpcError = {
           code: "PERMISSION_MISSING",
           message: `Consent to sending code to ${origin} in the popup first`,
         };
         throw err;
       }
-      const apiKey = ai && req.provider !== "ollama" ? (ai.keys[req.provider] ?? null) : null;
-      const model = ai?.model ?? "";
+      const apiKey = req.provider !== "ollama" ? (ai.keys[req.provider] ?? null) : null;
+      const model = ai.model ?? "";
       const answer = await askAi(boundFetch, {
         provider: req.provider,
         model,

@@ -32,6 +32,7 @@ export interface FakePermissions {
   granted: Set<string>;
   contains(query: { origins?: string[] }): Promise<boolean>;
   request(query: { origins?: string[] }): Promise<boolean>;
+  remove(query: { origins?: string[] }): Promise<boolean>;
 }
 
 function makePermissions(): FakePermissions {
@@ -42,6 +43,10 @@ function makePermissions(): FakePermissions {
     },
     async request(query) {
       for (const o of query.origins ?? []) perms.granted.add(o);
+      return true;
+    },
+    async remove(query) {
+      for (const o of query.origins ?? []) perms.granted.delete(o);
       return true;
     },
   };
