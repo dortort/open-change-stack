@@ -32,6 +32,10 @@ jobs:
             echo "version must match X.Y.Z, got $VERSION"
             exit 1
           fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" >/dev/null 2>&1; then
+            echo "tag v${VERSION} already exists on origin; bump the version or delete the tag first"
+            exit 1
+          fi
           ACTION_VERSION=$(node -p "require('./packages/action/package.json').version")
           EXT_VERSION=$(node -p "require('./packages/extension/manifest.json').version")
           if [ "$VERSION" != "$ACTION_VERSION" ]; then
@@ -64,8 +68,25 @@ jobs:
           git push -f origin "v${MAJOR}"
       - name: Package extension
         run: pnpm --filter @open-changestack/extension zip
-      - name: Create release
+      - name: Create draft release
         run: |
           gh release create "v${VERSION}" \
+            --draft \
+            --generate-notes \
+            --title "v${VERSION}" \
             packages/extension/open-change-stack-extension-v${VERSION}.zip \
             packages/schema/generated/*.schema.json
+      - name: Summarize publishing steps
+        run: |
+          MAJOR="${VERSION%%.*}"
+          {
+            echo "## Release v${VERSION} drafted"
+            echo ""
+            echo "A draft GitHub release for tag v${VERSION} is ready, with the built action bundle committed at that tag. To publish the Action to the GitHub Marketplace:"
+            echo ""
+            echo "1. Open the draft release under Releases, then choose Edit."
+            echo "2. Tick \"Publish this Action to the GitHub Marketplace\" and pick a category."
+            echo "3. Click \"Publish release\"."
+            echo ""
+            echo "Consumers then pin dortort/open-change-stack@v${VERSION} or the moving dortort/open-change-stack@v${MAJOR}."
+          } >> "$GITHUB_STEP_SUMMARY"
