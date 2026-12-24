@@ -105,3 +105,16 @@ describe("WorkspaceHeader Search/Focus controls (item 6)", () => {
     expect(container?.querySelector('button[aria-label="Close workspace"]')).not.toBeNull();
   });
 });
+
+describe("WorkspaceHeader brand glyph", () => {
+  it("leads the title with one decorative, single-colour glyph", () => {
+    render(createElement(WorkspaceHeader, { auth, onSignedIn: vi.fn(), onExit: vi.fn() }));
+    const marks = container?.querySelectorAll('[data-testid="ocs-brand-mark"]') ?? [];
+    expect(marks).toHaveLength(1);
+    const mark = marks[0];
+    expect(mark?.getAttribute("aria-hidden")).toBe("true");
+    expect(mark?.getAttribute("fill")).toBe("currentColor");
+    expect(mark?.parentElement?.textContent).toBe("Change Stack");
+    expect(mark?.parentElement?.firstElementChild).toBe(mark);
+  });
+});

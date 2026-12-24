@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useCallback, useState } from "react";
 import type { AuthStatus } from "../shared/rpc.ts";
+import { BrandMark } from "./components/brand-mark.tsx";
 import { useEscapeLayer } from "./components/escape-layer.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { Kbd } from "./components/ui/kbd.tsx";
@@ -50,7 +51,10 @@ export function WorkspaceHeader({
 }: WorkspaceHeaderProps): React.JSX.Element {
   return (
     <header className="ocs-header">
-      <span className="text-[14px] font-semibold text-foreground">Change Stack</span>
+      <span className="flex items-center gap-2 text-[14px] font-semibold text-foreground">
+        <BrandMark className="size-4 shrink-0" />
+        Change Stack
+      </span>
       {onOpenSearch ? (
         <Button variant="secondary" size="sm" onClick={onOpenSearch} className="gap-2">
           Search
