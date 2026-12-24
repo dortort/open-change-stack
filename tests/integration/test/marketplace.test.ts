@@ -64,6 +64,22 @@ describe("GitHub Marketplace readiness", () => {
     expect(readMetadata().name).toBe("Open Change Stack");
   });
 
+  test("no docs page keeps the old subdirectory action reference", () => {
+    const subdirRef = /dortort\/open-change-stack\/[^\s@`)"']+@/g;
+    const docsMarkdown = trackedFiles().filter(
+      (p) => p.startsWith("docs/") && p.endsWith(".md") && !p.startsWith("docs/design/"),
+    );
+    const offenders: string[] = [];
+    for (const rel of docsMarkdown) {
+      const text = readFileSync(join(root, rel), "utf8");
+      for (const m of text.matchAll(subdirRef)) offenders.push(`${rel}: ${m[0]}`);
+    }
+    expect(
+      offenders,
+      `the action is listed from the repository root, not a subdirectory:\n${offenders.join("\n")}`,
+    ).toEqual([]);
+  });
+
   test("every example workflow and README snippet pins dortort/open-change-stack@v1", () => {
     const files = [
       join(root, "README.md"),
