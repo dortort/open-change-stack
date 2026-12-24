@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
 import { type AiProvider, type AuthScope, type AuthStatus, OLLAMA_URL, providerNeedsConsent } from "../shared/rpc.ts";
 import { BrandMark } from "../ui/components/brand-mark.tsx";
@@ -34,6 +34,8 @@ export function Popup(): React.JSX.Element {
   const [apiKey, setApiKey] = useState("");
   const [aiEnabled, setAiEnabled] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // Each async Ask AI op captures this; a response is applied only if it is still current.
+  const seqRef = useRef(0);
 
   const applyStatus = (
     status: { provider: AiProvider | null; consented: boolean; enabled: boolean },
@@ -50,6 +52,7 @@ export function Popup(): React.JSX.Element {
   };
 
   const refresh = async (): Promise<void> => {
+    const seq = ++seqRef.current;
     const [a, c, ai] = await Promise.all([
       rpc({ type: "auth.status" }),
       rpc({ type: "config.get" }),
@@ -60,6 +63,7 @@ export function Popup(): React.JSX.Element {
       setScope(c.data.scope);
       setClientId(c.data.clientId ?? "");
     }
+    if (seqRef.current !== seq) return;
     if (ai.ok) {
       if (ai.data.provider) {
         setProvider(ai.data.provider);
@@ -71,12 +75,12 @@ export function Popup(): React.JSX.Element {
 
   const selectProvider = async (next: AiProvider): Promise<void> => {
     setProvider(next);
+    setConsent(false);
+    setAiEnabled(false);
+    const seq = ++seqRef.current;
     const s = await rpc({ type: "ai.status" });
+    if (seqRef.current !== seq) return;
     if (s.ok) applyStatus(s.data, next);
-    else {
-      setConsent(false);
-      setAiEnabled(false);
-    }
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load current state once when the popup opens
@@ -116,26 +120,34 @@ export function Popup(): React.JSX.Element {
     });
 
   const saveAi = async (): Promise<void> => {
+    const p = provider;
+    const seq = ++seqRef.current;
     const res = await persistConfig(consent);
+    if (seqRef.current !== seq) return;
     if (res.ok) {
       setApiKey("");
-      applyStatus(res.data, provider);
+      applyStatus(res.data, p);
       setNotice("Ask AI provider saved.");
     }
   };
 
   const toggleConsent = async (next: boolean): Promise<void> => {
     setConsent(next);
-    if (provider !== storedProvider) return;
+    const p = provider;
+    if (p !== storedProvider) return;
+    const seq = ++seqRef.current;
     const res = await rpc({ type: "ai.consent.set", consented: next });
-    if (res.ok) applyStatus(res.data, provider);
+    if (seqRef.current !== seq) return;
+    if (res.ok) applyStatus(res.data, p);
   };
 
   const enableProvider = async (): Promise<void> => {
+    const p = provider;
+    const seq = ++seqRef.current;
     // chrome.permissions.request must run during the click gesture, so nothing is awaited before it.
-    const granted = await chrome.permissions.request({ origins: [PROVIDER_ORIGIN[provider]] });
+    const granted = await chrome.permissions.request({ origins: [PROVIDER_ORIGIN[p]] });
     const s = await rpc({ type: "ai.status" });
-    if (s.ok) applyStatus(s.data, provider);
+    if (seqRef.current === seq && s.ok) applyStatus(s.data, p);
     setNotice(granted ? "Provider enabled." : "Permission was not granted.");
   };
 

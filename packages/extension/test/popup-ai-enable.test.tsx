@@ -20,6 +20,20 @@ let grantedOrigins: Set<string>;
 let grantOnRequest = true;
 let removeCount = 0;
 let events: string[] = [];
+let deferStatus = false;
+let statusQueue: Array<() => void> = [];
+
+function resolveStatusAt(index: number): void {
+  const fn = statusQueue.splice(index, 1)[0];
+  if (fn) fn();
+}
+
+function resolveAllStatus(): void {
+  while (statusQueue.length > 0) {
+    const fn = statusQueue.shift();
+    fn?.();
+  }
+}
 
 function statusData(): AiStatus {
   if (!stored) return { provider: null, model: null, enabled: false, hasKey: false, consented: false };
@@ -52,6 +66,11 @@ function installRpc(): void {
         case "config.get":
           return { ok: true, data: { clientId: "", scope: "repo", deviceFlowAvailable: true } };
         case "ai.status":
+          if (deferStatus) {
+            return new Promise((resolve) => {
+              statusQueue.push(() => resolve({ ok: true, data: statusData() }));
+            });
+          }
           return { ok: true, data: statusData() };
         case "ai.config.set": {
           const provider = req.provider ?? "openai";
@@ -152,6 +171,8 @@ beforeEach(() => {
   grantOnRequest = true;
   removeCount = 0;
   events = [];
+  deferStatus = false;
+  statusQueue = [];
   rpcMock.mockReset();
   installRpc();
   (globalThis as unknown as { chrome: unknown }).chrome = {
@@ -281,5 +302,47 @@ describe("Popup Ask AI button reflects the stored status (AA53)", () => {
     await selectAnthropic();
     expect(consentChecked()).toBe(false);
     expect(enableButton().disabled).toBe(true);
+  });
+
+  it("Save after switching providers stores consent:false even while the status RPC is pending", async () => {
+    stored = { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true };
+    grantedOrigins.add(ORIGIN.openai);
+    await mount();
+    expect(consentChecked()).toBe(true);
+
+    deferStatus = true;
+    await selectAnthropic();
+    expect(consentChecked()).toBe(false);
+
+    await click(saveProviderButton());
+    const configSet = rpcMock.mock.calls
+      .map((c) => c[0] as { type: string; consented?: boolean })
+      .find((r) => r.type === "ai.config.set");
+    expect(configSet?.consented).toBe(false);
+    expect(stored).toMatchObject({ provider: "anthropic", consented: false });
+    expect(consentChecked()).toBe(false);
+
+    resolveAllStatus();
+    await settle();
+    expect(consentChecked()).toBe(false);
+    expect(stored).toMatchObject({ provider: "anthropic", consented: false });
+  });
+
+  it("ignores a late status response for a provider that is no longer selected", async () => {
+    stored = { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true };
+    grantedOrigins.add(ORIGIN.openai);
+    deferStatus = true;
+    await mount();
+
+    await selectAnthropic();
+    // queue order: refresh (openai) then the anthropic selection; resolve anthropic first, openai late
+    resolveStatusAt(1);
+    await settle();
+    resolveStatusAt(0);
+    await settle();
+
+    expect(providerSelect().value).toBe("anthropic");
+    expect(consentChecked()).toBe(false);
+    expect(enableButtonText()).toBe("Enable");
   });
 });
