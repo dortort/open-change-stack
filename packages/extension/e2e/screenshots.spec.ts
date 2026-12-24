@@ -23,17 +23,12 @@ async function shot(page: Page, selector: string, name: string): Promise<void> {
   expect(stat.size, `${name}.png should be non-empty`).toBeGreaterThan(0);
 }
 
-// Store screenshots show the workspace only, full-bleed, at exactly 1280x800.
-// The host page around the workspace is unstyled, so the overlay is forced to
-// cover the viewport and the whole viewport is captured (square corners).
 async function fillViewport(page: Page): Promise<void> {
   await page.addStyleTag({
     content: `#ocs-root{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;z-index:2147483647!important}`,
   });
 }
 
-// Always forces the overlay to fill the viewport and asserts it does, so the
-// flow runs in every `test:e2e`. Only the PNG write is gated on the store flag.
 async function storeShot(page: Page, name: string): Promise<void> {
   await fillViewport(page);
   const box = await page.locator("#ocs-root").boundingBox();

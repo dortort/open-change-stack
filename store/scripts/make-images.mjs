@@ -45,7 +45,6 @@ async function main() {
   mkdirSync(storeDir, { recursive: true });
   const browser = await chromium.launch();
 
-  // Store icon: the branded tile as 96x96 artwork with 16px transparent padding -> 128x128.
   const tile = dataUri(join(brandKit, "png", "mark-1024-on-bg.png"), "image/png");
   const iconHtml = `<div style="width:128px;height:128px;display:flex;align-items:center;justify-content:center;background:transparent">
       <img src="${tile}" style="width:96px;height:96px;display:block;border-radius:18px" alt="">
@@ -55,7 +54,6 @@ async function main() {
   mkdirSync(publicIcons, { recursive: true });
   writeFileSync(join(publicIcons, "icon-128.png"), icon);
 
-  // Promotional tiles: the reversed lockup centered on the brand ink colour.
   const lockup = readSvg("logo-reversed.svg");
   const promoHtml = (logoWidth, tag) => `<div style="width:100%;height:100%;display:flex;flex-direction:column;
       align-items:center;justify-content:center;gap:${tag}px;background:${INK}">
