@@ -50,8 +50,7 @@ function sleepSync(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-// Serialize concurrent callers (vitest runs test files in parallel, and more than
-// one depends on a fresh dist) so two `vite build` runs never race on the same dist.
+// A lock lets parallel test files that need a fresh dist avoid racing on `vite build`.
 export function buildIfStale(): void {
   if (!isDistStale()) return;
   const lockDir = join(tmpdir(), "ocs-extension-dist-build.lock");
