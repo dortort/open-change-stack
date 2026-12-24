@@ -8,8 +8,8 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const schemaDir = join(repoRoot, "packages", "schema", "generated");
 const genScript = join(repoRoot, "packages", "schema", "scripts", "gen-json-schema.ts");
 const PUBLISHED_SCHEMAS = ["changestack-artifact-v1.schema.json"];
-const BASE = "/open-change-stack/";
-const SITE_URL = `https://dortort.com${BASE}`;
+const BASE = "/";
+const SITE_URL = `https://open-change-stack.dortort.dev${BASE}`;
 
 export default withMermaid({
   base: BASE,
