@@ -11,6 +11,15 @@ export function tabHref(sha: string): string {
   return `#changestack/overview?sha=${sha}`;
 }
 
+function isSelected(tab: Element): boolean {
+  const current = tab.getAttribute("aria-current");
+  return current !== null && current !== "false";
+}
+
+function nativeTabs(bar: Element): HTMLAnchorElement[] {
+  return Array.from(bar.querySelectorAll<HTMLAnchorElement>("a")).filter((a) => !a.hasAttribute(TAB_ATTR));
+}
+
 export function injectTab(sha: string): HTMLAnchorElement | null {
   const bar = findTabBar();
   if (!bar) return null;
@@ -19,13 +28,19 @@ export function injectTab(sha: string): HTMLAnchorElement | null {
     existing.setAttribute("href", tabHref(sha));
     return existing;
   }
-  const nativeLink = bar.querySelector("a");
+
+  const tabs = nativeTabs(bar);
+  const lastTab = tabs.at(-1) ?? null;
+
   const tab = document.createElement("a");
   tab.setAttribute(TAB_ATTR, "");
   tab.textContent = TAB_TEXT;
   tab.setAttribute("href", tabHref(sha));
-  if (nativeLink) tab.className = nativeLink.className;
-  bar.appendChild(tab);
+  const reference = tabs.find((t) => !isSelected(t)) ?? lastTab;
+  if (reference) tab.className = reference.className;
+
+  const container = lastTab?.parentElement ?? bar;
+  container.appendChild(tab);
   return tab;
 }
 
