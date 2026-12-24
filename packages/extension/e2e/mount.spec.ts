@@ -12,6 +12,41 @@ test("T4: injects the tab and mounts the shadow workspace", async ({ context }) 
   await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
 });
 
+test("T4 + I4: the injected tab joins the native tab list as the last, unselected tab", async ({ context }) => {
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.goto(PR_URL);
+  await expect(page.locator(NAV_TAB)).toHaveCount(1);
+
+  const placement = await page.evaluate(() => {
+    const bar = document.querySelector('nav[aria-label="Pull request navigation"]') as Element;
+    const native = Array.from(bar.querySelectorAll<HTMLAnchorElement>("a")).filter(
+      (a) => !a.hasAttribute("data-ocs-tab"),
+    );
+    const files = native[native.length - 1];
+    const tab = document.querySelector("a[data-ocs-tab]") as HTMLAnchorElement;
+    const unselected = native.find((a) => !a.hasAttribute("aria-current")) as HTMLAnchorElement;
+    return {
+      filesText: (files.textContent ?? "").trim(),
+      sameParent: tab.parentElement === files.parentElement,
+      parentIsBar: tab.parentElement === bar,
+      isLast: files.parentElement?.lastElementChild === tab,
+      afterFiles: tab.previousElementSibling === files,
+      className: tab.className,
+      unselectedClassName: unselected.className,
+      copiedSelectedState: tab.hasAttribute("aria-current") || /\bselected__/.test(tab.className),
+    };
+  });
+
+  expect(placement.filesText).toContain("Files changed");
+  expect(placement.sameParent).toBe(true);
+  expect(placement.parentIsBar).toBe(false);
+  expect(placement.isLast).toBe(true);
+  expect(placement.afterFiles).toBe(true);
+  expect(placement.className).toBe(placement.unselectedClassName);
+  expect(placement.copiedSelectedState).toBe(false);
+});
+
 test("T4: re-injects the tab after a React re-render removes it", async ({ context }) => {
   await routeGitHub(context);
   const page = await context.newPage();
