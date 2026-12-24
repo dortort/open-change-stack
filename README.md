@@ -7,7 +7,7 @@
 
 Open Change Stack is layered code review for GitHub pull requests, built from two parts: a **GitHub Action** that analyzes each pull request and a **Chrome extension** that turns the analysis into a review workspace on the pull request page. It is an open source alternative to CodeRabbit, with one difference that shapes everything else: there is nothing to host.
 
-Documentation: <https://dortort.com/open-change-stack/>
+Documentation: <https://open-change-stack.dortort.dev/>
 
 ## Why there is no hosting
 
@@ -69,9 +69,9 @@ jobs:
             .github/workflows/**
 ```
 
-Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the analysis on same-repo pull requests and still lets the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again. Fork pull requests use a separate workflow; see the [documentation](https://dortort.com/open-change-stack/guide/fork-prs).
+Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the analysis on same-repo pull requests and still lets the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again. Fork pull requests use a separate workflow; see the [documentation](https://open-change-stack.dortort.dev/guide/fork-prs).
 
-No release is cut yet, so `dortort/open-change-stack/packages/action@v1` does not resolve. Until the owner tags the first release, no branch or commit carries the compiled bundle (`dist/` is git-ignored), so you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](https://dortort.com/open-change-stack/guide/install-action#using-the-action-from-source) for the from-source workflow, the full inputs and the lower-bound gate.
+No release is cut yet, so `dortort/open-change-stack/packages/action@v1` does not resolve. Until the owner tags the first release, no branch or commit carries the compiled bundle (`dist/` is git-ignored), so you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action#using-the-action-from-source) for the from-source workflow, the full inputs and the lower-bound gate.
 
 ## Quick start: the extension
 
@@ -80,7 +80,7 @@ pnpm install --frozen-lockfile
 pnpm --filter @open-changestack/extension build
 ```
 
-Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select `packages/extension/dist`. Open a pull request that has a Change Stack comment and click the **Change Stack** tab. Signing in is covered in the [documentation](https://dortort.com/open-change-stack/guide/authentication).
+Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select `packages/extension/dist`. Open a pull request that has a Change Stack comment and click the **Change Stack** tab. Signing in is covered in the [documentation](https://open-change-stack.dortort.dev/guide/authentication).
 
 ## Status
 
@@ -90,7 +90,7 @@ Nothing is published yet:
 - The Action is **not** in the GitHub Marketplace.
 - **No release has been cut.**
 
-So both are used from source today. The `@v1` reference is the form a published release will take; until then, the Action is built from source as shown above, because no branch carries the compiled bundle. See [Installing the Action](https://dortort.com/open-change-stack/guide/install-action#using-the-action-from-source) and [Loading the extension](https://dortort.com/open-change-stack/guide/extension#loading-the-extension).
+So both are used from source today. The `@v1` reference is the form a published release will take; until then, the Action is built from source as shown above, because no branch carries the compiled bundle. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action#using-the-action-from-source) and [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
 
 ## Development
 
@@ -105,7 +105,7 @@ pnpm test
 pnpm build
 ```
 
-The packages are `schema`, `analyzer`, `action` and `extension`, with shared test fixtures in `test-support` and cross-package flows in `tests/integration`. The documentation site is in `docs/`. See the [Contributing guide](https://dortort.com/open-change-stack/development/contributing).
+The packages are `schema`, `analyzer`, `action` and `extension`, with shared test fixtures in `test-support` and cross-package flows in `tests/integration`. The documentation site is in `docs/`. See the [Contributing guide](https://open-change-stack.dortort.dev/development/contributing).
 
 ## License
 

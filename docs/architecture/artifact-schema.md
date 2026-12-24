@@ -4,7 +4,7 @@ The artifact is the document the Action produces and the extension consumes. It 
 
 The artifact stores structure, coordinates, ids and prose. It never stores file bodies: the code is reconstructed by mapping the artifact's hunk coordinates onto the live diff. This is what keeps the artifact small enough to travel in a comment and what prevents it from duplicating your source.
 
-A machine-readable JSON Schema is generated from the same definitions by the schema package's build and published with this site, at [`changestack-artifact-v1.schema.json`](https://dortort.com/open-change-stack/changestack-artifact-v1.schema.json). The tables below describe the same shape in prose.
+A machine-readable JSON Schema is generated from the same definitions by the schema package's build and published with this site, at [`changestack-artifact-v1.schema.json`](https://open-change-stack.dortort.dev/changestack-artifact-v1.schema.json). The tables below describe the same shape in prose.
 
 ## Top level
 
