@@ -32,11 +32,17 @@ async function fillViewport(page: Page): Promise<void> {
   });
 }
 
+// Always forces the overlay to fill the viewport and asserts it does, so the
+// flow runs in every `test:e2e`. Only the PNG write is gated on the store flag.
 async function storeShot(page: Page, name: string): Promise<void> {
+  await fillViewport(page);
+  const box = await page.locator("#ocs-root").boundingBox();
+  expect(box, `${name}: the workspace host should have a box`).not.toBeNull();
+  expect(box?.width, `${name}: the workspace should fill the viewport width`).toBe(STORE_WIDTH);
+  expect(box?.height, `${name}: the workspace should fill the viewport height`).toBe(STORE_HEIGHT);
   if (!STORE) return;
   mkdirSync(STORE_DIR, { recursive: true });
   const path = join(STORE_DIR, `${name}.png`);
-  await fillViewport(page);
   await page.screenshot({ path, clip: { x: 0, y: 0, width: STORE_WIDTH, height: STORE_HEIGHT } });
   const stat = statSync(path);
   expect(stat.isFile(), `${name}.png should be written`).toBe(true);
@@ -104,7 +110,6 @@ test("@screenshot popup sign-in", async ({ context, serviceWorker, extensionId }
 });
 
 test("@store listing screenshots at 1280x800", async ({ context }) => {
-  test.skip(!STORE, "store screenshots run only with OCS_STORE_SCREENSHOTS=1");
   await routeGitHub(context);
   const page = await context.newPage();
   await page.setViewportSize({ width: STORE_WIDTH, height: STORE_HEIGHT });
