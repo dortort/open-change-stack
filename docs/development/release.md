@@ -15,24 +15,28 @@ The release workflow fails if `OCS_GITHUB_CLIENT_ID` is empty, because a publish
 
 The release runs through a manually dispatched workflow with a `version` input (`MAJOR.MINOR.PATCH`). It only runs on `main`. In outline it:
 
-1. checks that the input version matches the action and extension manifest versions, and that `OCS_GITHUB_CLIENT_ID` is set;
+1. checks that the input version matches the action and extension manifest versions, and that `OCS_GITHUB_CLIENT_ID` is set, and refuses a version whose tag already exists on the remote;
 2. runs the full gate: lint, type check, tests, build and end-to-end tests;
 3. builds the action bundle and commits the `dist/` on a detached commit;
 4. tags that commit `vMAJOR.MINOR.PATCH` and moves the `vMAJOR` tag to it, then pushes both;
 5. zips the extension build;
-6. creates a GitHub release with the extension zip and the generated JSON Schemas attached.
+6. creates a **draft** GitHub release for that tag, with generated notes, the extension zip and the generated JSON Schemas attached.
 
 The moving `vMAJOR` tag is what lets consumers pin `@v1` and still receive patch and minor updates.
 
+## Publishing to the Marketplace
+
+The release is left as a draft so the owner can list the Action on the GitHub Marketplace by hand. The repository must be public first. Then open the drafted release under Releases, choose Edit, tick "Publish this Action to the GitHub Marketplace", pick a category, and click Publish release. The workflow's job summary prints these same steps. No release has been cut yet, so the Action is not listed on the Marketplace.
+
 ## What consumers reference
 
-After a release, a consuming workflow uses the subdirectory action reference:
+After a release, a consuming workflow uses the action from the repository root:
 
 ```yaml
-- uses: dortort/open-change-stack/packages/action@v1
+- uses: dortort/open-change-stack@v1
 ```
 
-The `packages/action` path is required because the action lives in a subdirectory of the repository, not at its root. Until a release exists, consumers build the action from source and reference the local path, because no branch or commit carries the compiled bundle; see [Installing the Action](/guide/install-action#using-the-action-from-source).
+The metadata lives in a root `action.yml`, which is what the Marketplace lists. Until a release exists, consumers build the action from source and reference the local path, because no branch or commit carries the compiled bundle; see [Installing the Action](/guide/install-action#using-the-action-from-source).
 
 ## Distributing the extension
 
