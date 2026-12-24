@@ -231,9 +231,9 @@ export function Popup(): React.JSX.Element {
         {consentRequired ? (
           <p className="text-[12px] leading-snug text-muted-foreground" data-testid="ocs-ai-disclosure">
             When you ask a question, Open Change Stack sends your question, the layer's title and rationale, and the
-            code of the hunk you selected to {PROVIDER_LABEL[provider]} at {PROVIDER_ORIGIN[provider].replace(/^https?:\/\//, "").replace(/\/\*$/, "")}, straight
-            from your browser with the key you enter here. It goes nowhere else, and nothing is sent until you ask a
-            question.
+            code of the hunk you selected to {PROVIDER_LABEL[provider]} at{" "}
+            {PROVIDER_ORIGIN[provider].replace(/^https?:\/\//, "").replace(/\/\*$/, "")}, straight from your browser
+            with the key you enter here. It goes nowhere else, and nothing is sent until you ask a question.
           </p>
         ) : (
           <p className="text-[12px] leading-snug text-muted-foreground" data-testid="ocs-ai-disclosure">
@@ -243,8 +243,9 @@ export function Popup(): React.JSX.Element {
           </p>
         )}
         {consentRequired ? (
-          <label className="flex items-start gap-2 text-[12px] leading-snug text-foreground">
+          <label htmlFor="ocs-ai-consent" className="flex items-start gap-2 text-[12px] leading-snug text-foreground">
             <Checkbox
+              id="ocs-ai-consent"
               className="mt-0.5"
               checked={consent}
               onCheckedChange={(v) => setConsent(v === true)}
