@@ -44,10 +44,6 @@ send one selected hunk and its layer context to a model provider you choose
 (OpenAI, Anthropic, Gemini, or a local Ollama) using a key you supply, and only
 when you ask a question.
 
-The extension does not need the extension to be published to work: this listing
-prepares it for the Chrome Web Store. No account, subscription or licence is
-required to read this listing.
-
 ## Single purpose
 
 Open Change Stack has one purpose: to add a layered code-review workspace to
@@ -63,10 +59,13 @@ test fails otherwise.
 
 ### Standard permissions
 
-- **`storage`**: stores everything locally on the device: the GitHub token, an
-  optional OAuth client-id override, the Ask AI provider config, review drafts,
-  and per-pull-request viewed state. No narrower option exists; the extension
-  keeps no server-side state, so local storage is the only place this can live.
+- **`storage`**: keeps the extension's state in `chrome.storage`. Local holds the
+  GitHub token, an optional OAuth client-id override, the Ask AI provider config
+  and key, review drafts, and workspace preferences. Sync (falling back to local)
+  holds per-pull-request viewed state, so it can follow your Chrome profile.
+  Session holds an in-progress sign-in while it is pending. The extension keeps no
+  server-side state, so this is the only place the state can live; there is no
+  narrower permission for it.
 
 ### Host permissions (required)
 

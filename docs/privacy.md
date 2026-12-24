@@ -11,8 +11,11 @@ authors never receive your data.
 
 ## What the extension stores, and where
 
-The extension keeps everything in local extension storage on your own device
-(`chrome.storage`). It is never sent to the project authors. The stored items are:
+The extension keeps its state in the browser's extension storage (`chrome.storage`)
+on your own device, never on a server, and never sends it to the project authors.
+Most of it is in local storage; per-pull-request viewed state uses synced storage
+when available (so it can follow your Chrome profile), and an in-progress sign-in
+uses session storage. The stored items are:
 
 - **Your GitHub token.** When you sign in with GitHub Device Flow or paste a
   personal access token, the token is stored under the `auth` key together with
@@ -28,8 +31,9 @@ The extension keeps everything in local extension storage on your own device
   request under `viewed:{owner}/{repo}#{number}`. This uses Chrome's synced
   storage when available, so it can follow your Chrome profile; otherwise it
   stays local.
-- **Workspace preferences.** A small `ui` record remembers Focus Mode, and a
-  `deviceFlow` record holds an in-progress sign-in while it is pending.
+- **Workspace preferences.** A small `ui` record in local storage remembers Focus
+  Mode. A `deviceFlow` record in session storage holds an in-progress sign-in
+  while it is pending.
 
 The extension loads no remote images; your GitHub avatar is never fetched.
 
@@ -65,11 +69,11 @@ your control; the project authors receive nothing from it.
 Everything the extension stores is on your device and stays until you remove it.
 
 - **Sign out** in the popup to delete the stored GitHub token (`auth`).
+- **Stop Ask AI from sending** by unticking the consent checkbox in the popup,
+  which withdraws consent so no further questions are sent.
 - **Remove the extension** from `chrome://extensions` to delete all of its
-  storage, including the Ask AI key, drafts and preferences.
-- **Clear individual items** by clearing the extension's storage keys listed
-  above; synced viewed state is removed when you remove the extension or clear
-  Chrome's synced data.
+  storage, including the Ask AI key, drafts and preferences. Synced viewed state
+  is removed when you remove the extension or clear Chrome's synced data.
 
 The Action keeps no data of its own beyond the comment (and, for large analyses,
 a git ref) it writes in your repository, which you control and can delete.
