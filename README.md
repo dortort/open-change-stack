@@ -1,11 +1,9 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/public/brand/logo-dark.svg">
     <img src="docs/public/brand/logo-light.svg" alt="Open Change Stack" width="440">
   </picture>
-</p>
-
-# Open Change Stack
+</h1>
 
 Open Change Stack is layered code review for GitHub pull requests, built from two parts: a **GitHub Action** that analyzes each pull request and a **Chrome extension** that turns the analysis into a review workspace on the pull request page. It is an open source alternative to CodeRabbit, with one difference that shapes everything else: there is nothing to host.
 
