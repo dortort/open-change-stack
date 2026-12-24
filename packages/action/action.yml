@@ -74,3 +74,6 @@ outputs:
 runs:
   using: node24
   main: dist/index.mjs
+branding:
+  icon: "triangle"
+  color: "blue"
