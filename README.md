@@ -86,7 +86,8 @@ Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and
 
 Nothing is published yet:
 
-- The extension is **not** in the Chrome Web Store.
+- The extension is prepared for the Chrome Web Store (listing, assets and privacy policy are in the repository) but **not yet published** there.
+- Privacy policy: <https://open-change-stack.dortort.dev/privacy>.
 - The Action is **prepared** for the GitHub Marketplace (root `action.yml` with branding and metadata), but it is **not** listed there yet. Listing is a manual step the owner takes on a release.
 - **No release has been cut.**
 
