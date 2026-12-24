@@ -14,6 +14,7 @@
     "build": "vite build",
     "test:e2e": "playwright test",
     "screenshots": "OCS_CAPTURE_SCREENSHOTS=1 playwright test --grep @screenshot",
+    "store:screenshots": "OCS_STORE_SCREENSHOTS=1 playwright test --grep @store",
     "zip": "node scripts/zip.mjs"
   },
   "dependencies": {
