@@ -219,7 +219,7 @@ describe("documentation site markdown", () => {
   it("never presents a branch or commit as a working action ref", () => {
     const offenders: string[] = [];
     for (const page of pages) {
-      for (const m of page.raw.matchAll(/open-change-stack\/packages\/action@([^\s`)"'/]+)/g)) {
+      for (const m of page.raw.matchAll(/open-change-stack(?:\/packages\/action)?@([^\s`)"'/]+)/g)) {
         if (m[1] !== "v1") offenders.push(`${relative(repoRoot, page.file)}: @${m[1]}`);
       }
     }

@@ -7,7 +7,7 @@ The example files live at `docs/examples/workflows/` in this repository, and the
 :::
 
 ::: warning No release has been cut yet
-The `dortort/open-change-stack/packages/action@v1` reference in these workflows is the form a published release will take; it does not resolve yet. No branch or commit carries the compiled action bundle (`dist/` is git-ignored), so until a release exists you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](/guide/install-action#using-the-action-from-source).
+The `dortort/open-change-stack@v1` reference in these workflows is the form a published release will take; it does not resolve yet. No branch or commit carries the compiled action bundle (`dist/` is git-ignored), so until a release exists you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](/guide/install-action#using-the-action-from-source).
 :::
 
 ## Same-repository pull requests

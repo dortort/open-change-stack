@@ -30,7 +30,7 @@ jobs:
       - if: env.HAS_LLM_KEY == 'true' || github.event.action == 'closed'
         run: pnpm --filter @open-changestack/analyzer build && pnpm --filter @open-changestack/action build
       - if: env.HAS_LLM_KEY == 'true' || github.event.action == 'closed'
-        uses: ./packages/action
+        uses: ./
         with:
           llm-provider: anthropic
           llm-model: claude-sonnet-4-6

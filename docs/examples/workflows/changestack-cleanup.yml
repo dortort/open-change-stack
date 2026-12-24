@@ -8,6 +8,6 @@ jobs:
   cleanup:
     runs-on: ubuntu-latest
     steps:
-      - uses: dortort/open-change-stack/packages/action@v1
+      - uses: dortort/open-change-stack@v1
         with:
           api-only: "true"

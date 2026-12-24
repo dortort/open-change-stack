@@ -56,7 +56,7 @@ jobs:
         if: github.event.action != 'closed'
         with:
           fetch-depth: 0
-      - uses: dortort/open-change-stack/packages/action@v1
+      - uses: dortort/open-change-stack@v1
         with:
           llm-provider: anthropic
           llm-model: claude-sonnet-4-6
@@ -71,7 +71,7 @@ jobs:
 
 Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the analysis on same-repo pull requests and still lets the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again. Fork pull requests use a separate workflow; see the [documentation](https://open-change-stack.dortort.dev/guide/fork-prs).
 
-No release is cut yet, so `dortort/open-change-stack/packages/action@v1` does not resolve. Until the owner tags the first release, no branch or commit carries the compiled bundle (`dist/` is git-ignored), so you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action#using-the-action-from-source) for the from-source workflow, the full inputs and the lower-bound gate.
+No release is cut yet, so `dortort/open-change-stack@v1` does not resolve. Until the owner tags the first release, no branch or commit carries the compiled bundle (`dist/` is git-ignored), so you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action#using-the-action-from-source) for the from-source workflow, the full inputs and the lower-bound gate.
 
 ## Quick start: the extension
 
@@ -87,7 +87,7 @@ Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and
 Nothing is published yet:
 
 - The extension is **not** in the Chrome Web Store.
-- The Action is **not** in the GitHub Marketplace.
+- The Action is **prepared** for the GitHub Marketplace (root `action.yml` with branding and metadata), but it is **not** listed there yet. Listing is a manual step the owner takes on a release.
 - **No release has been cut.**
 
 So both are used from source today. The `@v1` reference is the form a published release will take; until then, the Action is built from source as shown above, because no branch carries the compiled bundle. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action#using-the-action-from-source) and [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
