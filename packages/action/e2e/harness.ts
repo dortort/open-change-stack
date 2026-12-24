@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -8,8 +8,19 @@ import { fileURLToPath } from "node:url";
 const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const WORKSPACE_DIR = resolve(PACKAGE_DIR, "..", "..");
 
-export const DIST_ENTRY = join(PACKAGE_DIR, "dist", "index.mjs");
-const DIST_GRAMMARS_ENTRY = join(PACKAGE_DIR, "dist", "grammars", "web-tree-sitter.wasm");
+export const ACTION_YML = join(WORKSPACE_DIR, "action.yml");
+
+export function readRunsMain(actionYmlPath: string = ACTION_YML): string {
+  const text = readFileSync(actionYmlPath, "utf8");
+  const runsIndex = text.search(/^runs:\s*$/m);
+  const section = runsIndex === -1 ? text : text.slice(runsIndex);
+  const match = /^\s+main:\s*["']?([^"'\n]+?)["']?\s*$/m.exec(section);
+  if (!match?.[1]) throw new Error(`action.yml at ${actionYmlPath} declares no runs.main`);
+  return match[1];
+}
+
+export const DIST_ENTRY = resolve(WORKSPACE_DIR, readRunsMain());
+const DIST_GRAMMARS_ENTRY = join(dirname(DIST_ENTRY), "grammars", "web-tree-sitter.wasm");
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -21,7 +32,7 @@ function walk(dir: string): string[] {
   return out;
 }
 
-function newestMtimeMs(paths: string[]): number {
+export function newestMtimeMs(paths: string[]): number {
   let newest = 0;
   for (const p of paths) {
     if (!existsSync(p)) continue;
@@ -31,7 +42,7 @@ function newestMtimeMs(paths: string[]): number {
   return newest;
 }
 
-function bundleSources(): string[] {
+export function bundleSources(): string[] {
   return [
     join(PACKAGE_DIR, "src"),
     join(PACKAGE_DIR, "package.json"),
