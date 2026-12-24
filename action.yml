@@ -1,4 +1,5 @@
 name: "Open Change Stack"
+author: "dortort"
 description: "AI-native layered code review for GitHub pull requests."
 inputs:
   github-token:
@@ -73,7 +74,7 @@ outputs:
     description: "Effective hunks the gate measured."
 runs:
   using: node24
-  main: dist/index.mjs
+  main: packages/action/dist/index.mjs
 branding:
-  icon: "triangle"
+  icon: "layers"
   color: "blue"
