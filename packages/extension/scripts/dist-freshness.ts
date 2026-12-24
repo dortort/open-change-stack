@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -45,8 +46,28 @@ export function isDistStale(): boolean {
   return !existsSync(distManifest) || newestMtime(distSources()) > statSync(distManifest).mtimeMs;
 }
 
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+// Serialize concurrent callers (vitest runs test files in parallel, and more than
+// one depends on a fresh dist) so two `vite build` runs never race on the same dist.
 export function buildIfStale(): void {
-  if (isDistStale()) {
-    execFileSync("pnpm", ["run", "build"], { cwd: packageDir, stdio: "inherit" });
+  if (!isDistStale()) return;
+  const lockDir = join(tmpdir(), "ocs-extension-dist-build.lock");
+  let acquired = false;
+  for (let i = 0; i < 600 && !acquired; i++) {
+    try {
+      mkdirSync(lockDir);
+      acquired = true;
+    } catch {
+      if (!isDistStale()) return;
+      sleepSync(500);
+    }
+  }
+  try {
+    if (isDistStale()) execFileSync("pnpm", ["run", "build"], { cwd: packageDir, stdio: "inherit" });
+  } finally {
+    if (acquired) rmSync(lockDir, { recursive: true, force: true });
   }
 }
