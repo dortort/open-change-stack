@@ -8,9 +8,11 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const schemaDir = join(repoRoot, "packages", "schema", "generated");
 const genScript = join(repoRoot, "packages", "schema", "scripts", "gen-json-schema.ts");
 const PUBLISHED_SCHEMAS = ["changestack-artifact-v1.schema.json"];
+const BASE = "/open-change-stack/";
+const SITE_URL = `https://dortort.com${BASE}`;
 
 export default withMermaid({
-  base: "/open-change-stack/",
+  base: BASE,
   async buildEnd(siteConfig) {
     execFileSync(process.execPath, [genScript], { stdio: "inherit" });
     mkdirSync(siteConfig.outDir, { recursive: true });
@@ -24,7 +26,18 @@ export default withMermaid({
   srcExclude: ["design/**"],
   cleanUrls: true,
   lastUpdated: true,
+  head: [
+    ["link", { rel: "icon", href: `${BASE}favicon.ico`, sizes: "32x32" }],
+    ["link", { rel: "icon", href: `${BASE}icon.svg`, type: "image/svg+xml" }],
+    ["link", { rel: "apple-touch-icon", href: `${BASE}apple-touch-icon.png` }],
+    ["link", { rel: "manifest", href: `${BASE}site.webmanifest` }],
+    ["meta", { name: "theme-color", content: "#233651" }],
+    ["meta", { property: "og:image", content: `${SITE_URL}brand/social-card.png` }],
+    ["meta", { name: "twitter:card", content: "summary_large_image" }],
+  ],
   themeConfig: {
+    logo: { light: "/brand/logo-light.svg", dark: "/brand/logo-dark.svg", alt: "Open Change Stack" },
+    siteTitle: false,
     search: {
       provider: "local",
     },
@@ -87,6 +100,7 @@ export default withMermaid({
             { text: "Contributing", link: "/development/contributing" },
             { text: "Testing", link: "/development/testing" },
             { text: "Releasing", link: "/development/release" },
+            { text: "Logo and brand", link: "/development/brand" },
           ],
         },
       ],

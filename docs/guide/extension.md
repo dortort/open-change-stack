@@ -18,13 +18,13 @@ The extension is not in the Chrome Web Store. You build it from source and load 
 4. Turn on **Developer mode** (top right).
 5. Click **Load unpacked** and select `packages/extension/dist`.
 
-The extension's action icon appears in the toolbar. A build without an embedded OAuth client id still works; you sign in with a personal access token, or with Device Flow after setting a client id in the popup. See [Authentication](/guide/authentication).
+The extension's icon, the Open Change Stack delta on a dark blue tile, appears in the toolbar; pin it from the extensions menu to keep it visible. A build without an embedded OAuth client id still works; you sign in with a personal access token, or with Device Flow after setting a client id in the popup. See [Authentication](/guide/authentication).
 
 When the extension updates, rebuild and press the reload button on the card in `chrome://extensions`.
 
 ## The Change Stack tab
 
-Open a pull request that has a Change Stack comment. The content script adds a **Change Stack** tab to the pull request's tab bar, next to Conversation, Commits and Files changed.
+Open a pull request that has a Change Stack comment. The content script adds a **Change Stack** tab to the pull request's tab bar, next to Conversation, Commits and Files changed. Like GitHub's own tabs it starts with a small monochrome icon, the Open Change Stack delta, drawn in the tab's text colour.
 
 ![The Change Stack workspace: the overview as the stack's table of contents, with the layer rail on the left](/screenshots/workspace-overview.png)
 

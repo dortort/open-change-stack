@@ -4,6 +4,10 @@ hero:
   name: Open Change Stack
   text: Layered code review inside GitHub pull requests
   tagline: A GitHub Action and a Chrome extension. No servers, no databases, no OAuth backend to run.
+  image:
+    light: /brand/mark-light.svg
+    dark: /brand/mark-dark.svg
+    alt: The Open Change Stack mark, a delta cut into three stacked courses
   actions:
     - theme: brand
       text: Get started
