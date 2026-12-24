@@ -31,6 +31,7 @@ export function distSources(): string[] {
   const schemaDir = join(workspaceDir, "packages", "schema");
   return [
     join(packageDir, "src"),
+    join(packageDir, "public"),
     join(packageDir, "manifest.json"),
     join(packageDir, "vite.config.ts"),
     join(packageDir, "package.json"),
