@@ -22,7 +22,7 @@ Any model from the four supported providers: OpenAI, Anthropic, Gemini, or an Op
 
 ## Is my code sent to the model?
 
-The Action sends the diff to the model you configure so it can analyze the change. The prompt wraps all untrusted content and instructs the model to ignore any instructions inside the diff. The artifact that ends up in your repository stores coordinates and prose, never file bodies. The extension's Ask AI sends only the selection you ask about, and only after you enable a provider. See the [security model](/architecture/security).
+The Action sends the diff to the model you configure so it can analyze the change. The prompt wraps all untrusted content and instructs the model to ignore any instructions inside the diff. The artifact that ends up in your repository stores coordinates and prose, never file bodies. The extension's Ask AI sends only the selection you ask about, and only after you consent and enable a provider in the popup. See the [security model](/architecture/security) and the [privacy policy](/privacy).
 
 ## Why is a change in the "Remaining changes" group?
 
@@ -42,4 +42,4 @@ The Action reads `GITHUB_API_URL` and `GITHUB_SERVER_URL`, so it follows the ser
 
 ## Is it published anywhere?
 
-Not yet. The extension is not in the Chrome Web Store, the Action is not in the GitHub Marketplace, and no release has been cut. Both are used from source. See [Installing the Action](/guide/install-action#using-the-action-from-source) and [Loading the extension](/guide/extension#loading-the-extension).
+Not yet. The extension is prepared for the Chrome Web Store (the listing copy, graphic assets and [privacy policy](/privacy) are ready in the repository), but it is not published there. The Action is not in the GitHub Marketplace, and no release has been cut. Both are used from source. See [Installing the Action](/guide/install-action#using-the-action-from-source) and [Loading the extension](/guide/extension#loading-the-extension).

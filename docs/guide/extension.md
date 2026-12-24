@@ -4,7 +4,7 @@ The extension adds a review workspace to the GitHub pull request page. It reads 
 
 ## Loading the extension
 
-The extension is not in the Chrome Web Store. You build it from source and load the unpacked build. This is the only supported way to install it today.
+The extension is prepared for the Chrome Web Store (the listing copy, graphic assets and [privacy policy](/privacy) are ready in the repository), but it is not yet published. Until it is, you build it from source and load the unpacked build. This is the only supported way to install it today.
 
 1. Clone the repository and install dependencies with pnpm (see [Contributing](/development/contributing) for the toolchain).
 2. Build the extension:
