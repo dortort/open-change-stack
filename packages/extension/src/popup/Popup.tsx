@@ -28,16 +28,26 @@ export function Popup(): React.JSX.Element {
   const [clientId, setClientId] = useState("");
   const [pat, setPat] = useState("");
   const [provider, setProvider] = useState<AiProvider>("openai");
-  const [storedProvider, setStoredProvider] = useState<AiProvider | null>(null);
-  const [storedConsented, setStoredConsented] = useState(false);
   const [consent, setConsent] = useState(false);
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [aiEnabled, setAiEnabled] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const computeEnabled = (p: AiProvider, granted: boolean, consentedForP: boolean): boolean =>
-    granted && p === storedProvider && (!providerNeedsConsent(p) || consentedForP);
+  // The button and checkbox always reflect the service worker's stored status,
+  // never a local, unsaved guess.
+  const applyStatus = (
+    status: { provider: AiProvider | null; consented: boolean; enabled: boolean },
+    p: AiProvider,
+  ) => {
+    if (status.provider === p) {
+      setConsent(status.consented);
+      setAiEnabled(status.enabled);
+    } else {
+      setConsent(false);
+      setAiEnabled(false);
+    }
+  };
 
   const refresh = async (): Promise<void> => {
     const [a, c, ai] = await Promise.all([
@@ -51,27 +61,22 @@ export function Popup(): React.JSX.Element {
       setClientId(c.data.clientId ?? "");
     }
     if (ai.ok) {
-      setStoredProvider(ai.data.provider);
-      setStoredConsented(ai.data.consented);
       if (ai.data.provider) {
         setProvider(ai.data.provider);
         if (ai.data.model) setModel(ai.data.model);
-        setConsent(ai.data.consented);
-        setAiEnabled(ai.data.enabled);
-      } else {
-        setConsent(false);
-        setAiEnabled(false);
       }
+      applyStatus(ai.data, ai.data.provider ?? provider);
     }
   };
 
   const selectProvider = async (next: AiProvider): Promise<void> => {
     setProvider(next);
-    const consentedForNext = next === storedProvider ? storedConsented : false;
-    setConsent(consentedForNext);
-    const granted =
-      next === storedProvider && (await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[next]] }));
-    setAiEnabled(computeEnabled(next, granted, consentedForNext));
+    const s = await rpc({ type: "ai.status" });
+    if (s.ok) applyStatus(s.data, next);
+    else {
+      setConsent(false);
+      setAiEnabled(false);
+    }
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load current state once when the popup opens
@@ -101,28 +106,37 @@ export function Popup(): React.JSX.Element {
     if (res.ok) setAuth(res.data);
   };
 
-  const saveAi = async (): Promise<void> => {
-    const consented = providerNeedsConsent(provider) ? consent : false;
-    const res = await rpc({
+  const persistConfig = async (consented: boolean) =>
+    rpc({
       type: "ai.config.set",
       provider,
       model,
       apiKey: provider === "ollama" ? null : apiKey.trim() === "" ? null : apiKey.trim(),
-      consented,
+      consented: providerNeedsConsent(provider) ? consented : false,
     });
+
+  const saveAi = async (): Promise<void> => {
+    const res = await persistConfig(consent);
     if (res.ok) {
       setApiKey("");
-      setStoredProvider(res.data.provider);
-      setStoredConsented(res.data.consented);
-      setConsent(res.data.consented);
-      setAiEnabled(res.data.enabled);
+      applyStatus(res.data, provider);
       setNotice("Ask AI provider saved.");
     }
   };
 
+  // Ticking or unticking consent writes it to storage immediately, so the stored
+  // state (which gates ai.ask) always matches the checkbox.
+  const toggleConsent = async (next: boolean): Promise<void> => {
+    setConsent(next);
+    const res = await persistConfig(next);
+    if (res.ok) applyStatus(res.data, provider);
+  };
+
   const enableProvider = async (): Promise<void> => {
+    await persistConfig(consent);
     const granted = await chrome.permissions.request({ origins: [PROVIDER_ORIGIN[provider]] });
-    setAiEnabled(computeEnabled(provider, granted, consent));
+    const s = await rpc({ type: "ai.status" });
+    if (s.ok) applyStatus(s.data, provider);
     setNotice(granted ? "Provider enabled." : "Permission was not granted.");
   };
 
@@ -248,7 +262,7 @@ export function Popup(): React.JSX.Element {
               id="ocs-ai-consent"
               className="mt-0.5"
               checked={consent}
-              onCheckedChange={(v) => setConsent(v === true)}
+              onCheckedChange={(v) => void toggleConsent(v === true)}
               data-testid="ocs-ai-consent"
             />
             <span>

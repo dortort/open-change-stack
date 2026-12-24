@@ -8,53 +8,65 @@ vi.mock("../src/content/rpc-client.ts", () => ({ rpc: (req: unknown) => rpcMock(
 
 import { Popup } from "../src/popup/Popup.tsx";
 
-let granted = false;
-let statusProvider: AiProvider | null = "openai";
-let consentedStored = false;
+const ORIGIN: Record<AiProvider, string> = {
+  openai: "https://api.openai.com/*",
+  anthropic: "https://api.anthropic.com/*",
+  gemini: "https://generativelanguage.googleapis.com/*",
+  ollama: "http://localhost:11434/*",
+};
 
-function enabledFor(provider: AiProvider | null, consent: boolean): boolean {
-  if (!provider) return false;
-  return granted && (provider === "ollama" || consent);
+// In-memory service worker: storage + granted origins, so the popup's displayed
+// state is driven by the same rules as the real background.
+let stored: { provider: AiProvider; model: string; keys: Record<string, string>; consented: boolean } | null = null;
+let grantedOrigins: Set<string>;
+let grantOnRequest = true;
+
+function statusData(): AiStatus {
+  if (!stored) return { provider: null, model: null, enabled: false, hasKey: false, consented: false };
+  const needs = stored.provider !== "ollama";
+  const hasKey = stored.provider === "ollama" || Boolean(stored.keys[stored.provider]);
+  const consented = stored.consented === true;
+  const grantedPerm = grantedOrigins.has(ORIGIN[stored.provider]);
+  return {
+    provider: stored.provider,
+    model: stored.model,
+    enabled: grantedPerm && (!needs || consented),
+    hasKey,
+    consented,
+  };
 }
 
 function installRpc(): void {
-  rpcMock.mockImplementation(async (req: { type: string; provider?: AiProvider; consented?: boolean }) => {
-    switch (req.type) {
-      case "auth.status":
-        return { ok: true, data: { signedIn: false, login: null, scopes: [], kind: null } };
-      case "config.get":
-        return { ok: true, data: { clientId: "", scope: "repo", deviceFlowAvailable: true } };
-      case "ai.status":
-        return {
-          ok: true,
-          data: {
-            provider: statusProvider,
-            model: statusProvider ? "gpt-4" : null,
-            enabled: enabledFor(statusProvider, consentedStored),
-            hasKey: true,
-            consented: statusProvider ? consentedStored : false,
-          } satisfies AiStatus,
-        };
-      case "ai.config.set": {
-        const provider = req.provider ?? "openai";
-        const consent = provider === "ollama" ? false : req.consented === true;
-        return {
-          ok: true,
-          data: {
-            provider,
-            model: "gpt-4",
-            enabled: enabledFor(provider, consent),
-            hasKey: true,
-            consented: consent,
-          } satisfies AiStatus,
-        };
+  rpcMock.mockImplementation(
+    async (req: {
+      type: string;
+      provider?: AiProvider;
+      model?: string;
+      apiKey?: string | null;
+      consented?: boolean;
+    }) => {
+      switch (req.type) {
+        case "auth.status":
+          return { ok: true, data: { signedIn: false, login: null, scopes: [], kind: null } };
+        case "config.get":
+          return { ok: true, data: { clientId: "", scope: "repo", deviceFlowAvailable: true } };
+        case "ai.status":
+          return { ok: true, data: statusData() };
+        case "ai.config.set": {
+          const provider = req.provider ?? "openai";
+          const keys = { ...(stored?.keys ?? {}) };
+          if (provider !== "ollama" && req.apiKey != null) keys[provider] = req.apiKey;
+          const consented = provider !== "ollama" ? req.consented === true : false;
+          stored = { provider, model: req.model || stored?.model || "", keys, consented };
+          return { ok: true, data: statusData() };
+        }
+        case "auth.deviceFlow.state":
+          return { ok: true, data: { status: "idle" } };
+        default:
+          return { ok: true, data: {} };
       }
-      case "auth.deviceFlow.state":
-        return { ok: true, data: { status: "idle" } };
-      default:
-        return { ok: true, data: {} };
-    }
-  });
+    },
+  );
 }
 
 let root: Root | null = null;
@@ -67,15 +79,15 @@ async function mount(): Promise<void> {
   await act(async () => {
     root?.render(createElement(Popup));
   });
-  await act(async () => {
-    await Promise.resolve();
-  });
+  await settle();
 }
 
 async function settle(): Promise<void> {
-  await act(async () => {
-    await Promise.resolve();
-  });
+  for (let i = 0; i < 6; i++) {
+    await act(async () => {
+      await Promise.resolve();
+    });
+  }
 }
 
 function enableButton(): HTMLButtonElement {
@@ -112,11 +124,10 @@ function providerSelect(): HTMLSelectElement {
   return select;
 }
 
-async function clickConsent(): Promise<void> {
-  const box = consentCheckbox();
-  if (!box) throw new Error("no consent checkbox");
+async function click(el: HTMLElement | null): Promise<void> {
+  if (!el) throw new Error("no element to click");
   await act(async () => {
-    box.click();
+    el.click();
   });
   await settle();
 }
@@ -131,16 +142,24 @@ async function selectAnthropic(): Promise<void> {
 }
 
 beforeEach(() => {
-  granted = false;
-  statusProvider = "openai";
-  consentedStored = false;
+  stored = null;
+  grantedOrigins = new Set<string>();
+  grantOnRequest = true;
   rpcMock.mockReset();
   installRpc();
   (globalThis as unknown as { chrome: unknown }).chrome = {
     runtime: { id: "test-extension-id" },
     permissions: {
-      contains: async (q: { origins?: string[] }) => (q.origins ?? []).every(() => granted),
-      request: async () => granted,
+      contains: async (q: { origins?: string[] }) => (q.origins ?? []).every((o) => grantedOrigins.has(o)),
+      request: async (q: { origins?: string[] }) => {
+        if (!grantOnRequest) return false;
+        for (const o of q.origins ?? []) grantedOrigins.add(o);
+        return true;
+      },
+      remove: async (q: { origins?: string[] }) => {
+        for (const o of q.origins ?? []) grantedOrigins.delete(o);
+        return true;
+      },
     },
     storage: {},
   };
@@ -157,76 +176,80 @@ afterEach(() => {
   (globalThis as unknown as { chrome: unknown }).chrome = undefined;
 });
 
-describe("Popup Ask AI reflects granted permission plus consent (AA53)", () => {
+describe("Popup Ask AI button reflects the service worker's stored status (AA53)", () => {
   it("shows Enabled when the origin is granted and consent is stored", async () => {
-    granted = true;
-    consentedStored = true;
+    stored = { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true };
+    grantedOrigins.add(ORIGIN.openai);
     await mount();
     expect(enableButtonText()).toBe("Enabled");
   });
 
-  it("shows Enable when the origin is not granted, even with a consented stored provider", async () => {
-    granted = false;
-    consentedStored = true;
+  it("shows Enable when the origin is not granted, even with consent stored", async () => {
+    stored = { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true };
     await mount();
     expect(enableButtonText()).toBe("Enable");
   });
 
   it("shows Enable when no provider is stored, even if the origin is already granted", async () => {
-    granted = true;
-    statusProvider = null;
+    grantedOrigins.add(ORIGIN.openai);
     await mount();
     expect(enableButtonText()).toBe("Enable");
   });
 
   it("disables Enable for a hosted provider until consent is ticked", async () => {
-    granted = true;
-    statusProvider = null;
     await mount();
     expect(enableButton().disabled).toBe(true);
-    await clickConsent();
+    await click(consentCheckbox());
     expect(enableButton().disabled).toBe(false);
   });
 
-  it("ends with Enabled after consent, Enable, then Save provider when no provider was stored", async () => {
-    granted = true;
-    statusProvider = null;
+  it("Save unticked, then tick, then Enable ends Enabled and agrees with the stored status", async () => {
     await mount();
+    await click(saveProviderButton());
     expect(enableButtonText()).toBe("Enable");
+    expect(stored).toMatchObject({ provider: "openai", consented: false });
 
-    await clickConsent();
-    await act(async () => {
-      enableButton().click();
-    });
-    await settle();
-    expect(enableButtonText()).toBe("Enable");
+    await click(consentCheckbox());
+    expect(stored).toMatchObject({ consented: true });
+    expect(enableButtonText()).toBe("Enable"); // consent stored, but origin not granted yet
 
-    await act(async () => {
-      saveProviderButton().click();
-    });
-    await settle();
+    await click(enableButton());
     expect(enableButtonText()).toBe("Enabled");
+    expect(statusData().enabled).toBe(true);
   });
 
-  it("shows Enable after selecting a different, unsaved provider", async () => {
-    granted = true;
-    statusProvider = "openai";
-    consentedStored = true;
+  it("unticking a stored consent withdraws it and makes Ask AI unavailable again", async () => {
+    stored = { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true };
+    grantedOrigins.add(ORIGIN.openai);
     await mount();
     expect(enableButtonText()).toBe("Enabled");
 
-    await selectAnthropic();
+    await click(consentCheckbox());
+    expect(consentChecked()).toBe(false);
+    expect(stored).toMatchObject({ consented: false });
     expect(enableButtonText()).toBe("Enable");
+    expect(statusData().enabled).toBe(false);
   });
 
-  it("clears the consent checkbox when the provider changes", async () => {
-    granted = true;
-    statusProvider = "openai";
-    consentedStored = true;
+  it("keeps showing Enable when the permission request is denied, even with consent ticked", async () => {
+    grantOnRequest = false;
     await mount();
+    await click(consentCheckbox());
+    expect(stored).toMatchObject({ consented: true });
+    await click(enableButton());
+    expect(enableButtonText()).toBe("Enable");
+    expect(statusData().enabled).toBe(false);
+  });
+
+  it("shows Enable and clears consent after selecting a different, unsaved provider", async () => {
+    stored = { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true };
+    grantedOrigins.add(ORIGIN.openai);
+    await mount();
+    expect(enableButtonText()).toBe("Enabled");
     expect(consentChecked()).toBe(true);
 
     await selectAnthropic();
+    expect(enableButtonText()).toBe("Enable");
     expect(consentChecked()).toBe(false);
     expect(enableButton().disabled).toBe(true);
   });

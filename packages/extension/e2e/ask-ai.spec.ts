@@ -64,6 +64,28 @@ test("popup reflects a stored config: no consent reads as not enabled", async ({
   await expect(page.locator('[data-testid="ocs-ai-enable"]')).toBeDisabled();
 });
 
+test("popup button follows the service worker: stored consent without the permission still shows Enable", async ({
+  context,
+  extensionId,
+  serviceWorker,
+}) => {
+  await routeGitHub(context);
+  // Consent is stored, but the host permission was never granted. The service
+  // worker reports enabled:false, so the popup must show Enable, never Enabled.
+  await serviceWorker.evaluate(() =>
+    chrome.storage.local.set({
+      ai: { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true },
+    }),
+  );
+
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/src/popup/index.html`);
+  await expect(page.locator('select:has(option[value="ollama"])')).toBeVisible();
+
+  await expect(page.locator('[data-testid="ocs-ai-consent"]')).toHaveAttribute("data-state", "checked");
+  await expect(page.locator('[data-testid="ocs-ai-enable"]')).toHaveText("Enable");
+});
+
 test("the workspace Ask AI panel names the provider and sends nothing on open", async ({ context, serviceWorker }) => {
   const hosts = new Set<string>();
   await routeGitHub(context, { recordHosts: hosts });
