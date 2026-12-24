@@ -76,7 +76,9 @@ export async function setAi(ai: StoredAi): Promise<void> {
 }
 
 export function aiStatus(ai: StoredAi | null, granted: boolean): AiStatus {
-  if (!ai) return { provider: null, model: null, enabled: false, hasKey: false };
+  if (!ai) return { provider: null, model: null, enabled: false, hasKey: false, consented: false };
   const hasKey = ai.provider === "ollama" ? true : Boolean(ai.keys[ai.provider as Exclude<AiProvider, "ollama">]);
-  return { provider: ai.provider, model: ai.model, enabled: granted, hasKey };
+  const consented = ai.consented === true;
+  const enabled = granted && (ai.provider === "ollama" || consented);
+  return { provider: ai.provider, model: ai.model, enabled, hasKey, consented };
 }

@@ -5,6 +5,13 @@ import { Button } from "./components/ui/button.tsx";
 import { Textarea } from "./components/ui/textarea.tsx";
 import { Overlay, useAutoFocus } from "./Overlay.tsx";
 
+const PROVIDER_LABEL: Record<AiProvider, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  gemini: "Gemini",
+  ollama: "Ollama",
+};
+
 export interface AskAiTarget {
   layer: { title: string; rationale: string };
   selection: { path: string; side: "LEFT" | "RIGHT"; startLine: number; endLine: number; code: string };
@@ -69,7 +76,10 @@ export function AskAiPanel({ target, onClose }: AskAiPanelProps): React.JSX.Elem
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-end gap-2">
+              <span className="mr-auto text-[12px] text-muted-foreground" data-testid="ocs-askai-provider">
+                Sends to {PROVIDER_LABEL[provider]}
+              </span>
               <Button variant="secondary" size="sm" onClick={onClose}>
                 Close
               </Button>

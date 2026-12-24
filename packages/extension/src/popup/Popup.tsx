@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { rpc } from "../content/rpc-client.ts";
-import { type AiProvider, type AuthScope, type AuthStatus, OLLAMA_URL } from "../shared/rpc.ts";
+import { type AiProvider, type AuthScope, type AuthStatus, OLLAMA_URL, providerNeedsConsent } from "../shared/rpc.ts";
 import { BrandMark } from "../ui/components/brand-mark.tsx";
 import { Button } from "../ui/components/ui/button.tsx";
+import { Checkbox } from "../ui/components/ui/checkbox.tsx";
 import { Input } from "../ui/components/ui/input.tsx";
 import { Separator } from "../ui/components/ui/separator.tsx";
 import { SignIn } from "../ui/SignIn.tsx";
@@ -14,6 +15,13 @@ const PROVIDER_ORIGIN: Record<AiProvider, string> = {
   ollama: "http://localhost:11434/*",
 };
 
+const PROVIDER_LABEL: Record<AiProvider, string> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  gemini: "Gemini",
+  ollama: "Ollama (local)",
+};
+
 export function Popup(): React.JSX.Element {
   const [auth, setAuth] = useState<AuthStatus>({ signedIn: false, login: null, scopes: [], kind: null });
   const [scope, setScope] = useState<AuthScope>("repo");
@@ -21,10 +29,15 @@ export function Popup(): React.JSX.Element {
   const [pat, setPat] = useState("");
   const [provider, setProvider] = useState<AiProvider>("openai");
   const [storedProvider, setStoredProvider] = useState<AiProvider | null>(null);
+  const [storedConsented, setStoredConsented] = useState(false);
+  const [consent, setConsent] = useState(false);
   const [model, setModel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [aiEnabled, setAiEnabled] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const computeEnabled = (p: AiProvider, granted: boolean, consentedForP: boolean): boolean =>
+    granted && p === storedProvider && (!providerNeedsConsent(p) || consentedForP);
 
   const refresh = async (): Promise<void> => {
     const [a, c, ai] = await Promise.all([
@@ -39,11 +52,14 @@ export function Popup(): React.JSX.Element {
     }
     if (ai.ok) {
       setStoredProvider(ai.data.provider);
+      setStoredConsented(ai.data.consented);
       if (ai.data.provider) {
         setProvider(ai.data.provider);
         if (ai.data.model) setModel(ai.data.model);
-        setAiEnabled(await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[ai.data.provider]] }));
+        setConsent(ai.data.consented);
+        setAiEnabled(ai.data.enabled);
       } else {
+        setConsent(false);
         setAiEnabled(false);
       }
     }
@@ -51,9 +67,11 @@ export function Popup(): React.JSX.Element {
 
   const selectProvider = async (next: AiProvider): Promise<void> => {
     setProvider(next);
+    const consentedForNext = next === storedProvider ? storedConsented : false;
+    setConsent(consentedForNext);
     const granted =
       next === storedProvider && (await chrome.permissions.contains({ origins: [PROVIDER_ORIGIN[next]] }));
-    setAiEnabled(granted);
+    setAiEnabled(computeEnabled(next, granted, consentedForNext));
   };
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: load current state once when the popup opens
@@ -84,15 +102,19 @@ export function Popup(): React.JSX.Element {
   };
 
   const saveAi = async (): Promise<void> => {
+    const consented = providerNeedsConsent(provider) ? consent : false;
     const res = await rpc({
       type: "ai.config.set",
       provider,
       model,
       apiKey: provider === "ollama" ? null : apiKey.trim() === "" ? null : apiKey.trim(),
+      consented,
     });
     if (res.ok) {
       setApiKey("");
       setStoredProvider(res.data.provider);
+      setStoredConsented(res.data.consented);
+      setConsent(res.data.consented);
       setAiEnabled(res.data.enabled);
       setNotice("Ask AI provider saved.");
     }
@@ -100,9 +122,12 @@ export function Popup(): React.JSX.Element {
 
   const enableProvider = async (): Promise<void> => {
     const granted = await chrome.permissions.request({ origins: [PROVIDER_ORIGIN[provider]] });
-    setAiEnabled(granted && provider === storedProvider);
+    setAiEnabled(computeEnabled(provider, granted, consent));
     setNotice(granted ? "Provider enabled." : "Permission was not granted.");
   };
+
+  const consentRequired = providerNeedsConsent(provider);
+  const enableDisabled = consentRequired && !consent;
 
   return (
     <div className="flex flex-col gap-4 p-4">
@@ -203,11 +228,39 @@ export function Popup(): React.JSX.Element {
             <Input id="ocs-popup-apikey" type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
           </label>
         )}
+        {consentRequired ? (
+          <p className="text-[12px] leading-snug text-muted-foreground" data-testid="ocs-ai-disclosure">
+            When you ask a question, Open Change Stack sends your question, the layer's title and rationale, and the
+            code of the hunk you selected to {PROVIDER_LABEL[provider]} at {PROVIDER_ORIGIN[provider].replace(/^https?:\/\//, "").replace(/\/\*$/, "")}, straight
+            from your browser with the key you enter here. It goes nowhere else, and nothing is sent until you ask a
+            question.
+          </p>
+        ) : (
+          <p className="text-[12px] leading-snug text-muted-foreground" data-testid="ocs-ai-disclosure">
+            When you ask a question, Open Change Stack sends your question, the layer's title and rationale, and the
+            code of the hunk you selected to Ollama on your own machine at {OLLAMA_URL}. Nothing leaves your computer,
+            and nothing is sent until you ask a question.
+          </p>
+        )}
+        {consentRequired ? (
+          <label className="flex items-start gap-2 text-[12px] leading-snug text-foreground">
+            <Checkbox
+              className="mt-0.5"
+              checked={consent}
+              onCheckedChange={(v) => setConsent(v === true)}
+              data-testid="ocs-ai-consent"
+            />
+            <span>
+              I understand that asking a question sends my selected code and the layer context to{" "}
+              {PROVIDER_LABEL[provider]}.
+            </span>
+          </label>
+        ) : null}
         <div className="flex items-center gap-2">
           <Button variant="secondary" size="sm" onClick={saveAi}>
             Save provider
           </Button>
-          <Button size="sm" onClick={enableProvider} data-testid="ocs-ai-enable">
+          <Button size="sm" onClick={enableProvider} disabled={enableDisabled} data-testid="ocs-ai-enable">
             {aiEnabled ? "Enabled" : "Enable"}
           </Button>
         </div>
