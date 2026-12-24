@@ -1,6 +1,7 @@
 import {
   type AiProvider,
   POPUP_ONLY_TYPES,
+  providerNeedsConsent,
   type RpcEnvelope,
   type RpcError,
   type RpcRequest,
@@ -188,10 +189,11 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
       return aiStatus(ai, await providerGranted(ai));
     }
     case "ai.config.set": {
-      const existing = (await getAi()) ?? { provider: req.provider, model: req.model, keys: {} };
+      const existing = (await getAi()) ?? { provider: req.provider, model: req.model, keys: {}, consented: false };
       const keys = { ...existing.keys };
       if (req.provider !== "ollama" && req.apiKey !== null) keys[req.provider] = req.apiKey;
-      await setAi({ provider: req.provider, model: req.model, keys });
+      const consented = providerNeedsConsent(req.provider) ? req.consented === true : false;
+      await setAi({ provider: req.provider, model: req.model, keys, consented });
       const ai = await getAi();
       return aiStatus(ai, await providerGranted(ai));
     }
@@ -203,6 +205,10 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
         throw err;
       }
       const ai = await getAi();
+      if (providerNeedsConsent(req.provider) && ai?.consented !== true) {
+        const err: RpcError = { code: "PERMISSION_MISSING", message: `Consent to sending code to ${origin} in the popup first` };
+        throw err;
+      }
       const apiKey = ai && req.provider !== "ollama" ? (ai.keys[req.provider] ?? null) : null;
       const model = ai?.model ?? "";
       const answer = await askAi(boundFetch, {

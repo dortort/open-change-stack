@@ -70,7 +70,7 @@ export type RpcRequest =
   | { type: "gh.replyThread"; threadId: string; body: string }
   | { type: "gh.setThreadResolved"; threadId: string; resolved: boolean }
   | { type: "ai.status" }
-  | { type: "ai.config.set"; provider: AiProvider; model: string; apiKey: string | null }
+  | { type: "ai.config.set"; provider: AiProvider; model: string; apiKey: string | null; consented: boolean }
   | {
       type: "ai.ask";
       provider: AiProvider;
@@ -99,6 +99,11 @@ export interface AiStatus {
   model: string | null;
   enabled: boolean;
   hasKey: boolean;
+  consented: boolean;
+}
+
+export function providerNeedsConsent(provider: AiProvider): boolean {
+  return provider !== "ollama";
 }
 
 export interface RpcResponseMap {

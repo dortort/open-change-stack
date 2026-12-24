@@ -36,6 +36,7 @@ export interface StoredAi {
   provider: "openai" | "anthropic" | "gemini" | "ollama";
   model: string;
   keys: { openai?: string; anthropic?: string; gemini?: string };
+  consented: boolean;
 }
 
 export interface StoredUi {
