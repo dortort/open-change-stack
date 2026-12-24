@@ -144,9 +144,6 @@ describe("Ask AI enabled reflects the granted host permission and consent (AA53)
   });
 
   it("ai.ask refuses a provider that is not the stored one, even if its origin stays granted", async () => {
-    // Scenario: the user enabled Anthropic (consent, origin granted), then switched
-    // to OpenAI and consented. The Anthropic origin lingers and keys.anthropic is
-    // still stored, but current consent covers OpenAI only.
     const ANTHROPIC_ORIGIN = "https://api.anthropic.com/*";
     fake.permissions.granted.add(OPENAI_ORIGIN);
     fake.permissions.granted.add(ANTHROPIC_ORIGIN);
@@ -186,5 +183,29 @@ describe("Ask AI enabled reflects the granted host permission and consent (AA53)
       POPUP_SENDER,
     );
     expect(fake.permissions.granted.has(ANTHROPIC_ORIGIN)).toBe(false);
+  });
+
+  it("ai.consent.set toggles consent on the stored config without touching provider or keys", async () => {
+    await fake.storage.local.set({
+      [AI_KEY]: { provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: false },
+    });
+    const { routeMessage } = await import("../src/background/sw.ts");
+
+    await routeMessage({ type: "ai.consent.set", consented: true } as never, POPUP_SENDER);
+    expect(
+      fake.storage.local.store.get(AI_KEY) as { provider: string; keys: Record<string, string>; consented: boolean },
+    ).toEqual({ provider: "openai", model: "gpt-4", keys: { openai: "sk-x" }, consented: true });
+
+    await routeMessage({ type: "ai.consent.set", consented: false } as never, POPUP_SENDER);
+    expect((fake.storage.local.store.get(AI_KEY) as { consented: boolean }).consented).toBe(false);
+  });
+
+  it("ai.consent.set is a no-op when no provider is stored", async () => {
+    const { routeMessage } = await import("../src/background/sw.ts");
+    const res = await routeMessage({ type: "ai.consent.set", consented: true } as never, POPUP_SENDER);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect((res.data as AiStatus).provider).toBeNull();
+    expect(fake.storage.local.store.get(AI_KEY)).toBeUndefined();
   });
 });
