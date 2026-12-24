@@ -61,9 +61,10 @@ jobs:
             integration:
               - *root
               - 'action.yml'
+              - 'README.md'
               - 'tests/integration/**'
               - 'packages/**'
-              - 'docs/examples/workflows/**'
+              - 'docs/**'
             docs:
               - *root
               - 'docs/**'
