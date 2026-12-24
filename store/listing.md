@@ -1,4 +1,4 @@
-# Chrome Web Store listing — Open Change Stack
+# Chrome Web Store listing for Open Change Stack
 
 This file is the source of truth for the Chrome Web Store listing. It is tracked
 in the repository and is not shipped inside the extension zip. The owner copies
@@ -63,26 +63,26 @@ test fails otherwise.
 
 ### Standard permissions
 
-- **`storage`** — stores everything locally on the device: the GitHub token, an
+- **`storage`**: stores everything locally on the device: the GitHub token, an
   optional OAuth client-id override, the Ask AI provider config, review drafts,
   and per-pull-request viewed state. No narrower option exists; the extension
   keeps no server-side state, so local storage is the only place this can live.
 
 ### Host permissions (required)
 
-- **`https://github.com/*`** — the content script runs on pull request pages to
+- **`https://github.com/*`**: the content script runs on pull request pages to
   inject the tab and workspace, and the service worker fetches the pull request
   page HTML and drives GitHub Device Flow sign-in at `github.com/login/*`. The
   owner and repository in a pull request URL are arbitrary, so no narrower path
   pattern covers every pull request a user may open.
-- **`https://api.github.com/*`** — reads the pull request, its diff, blobs and
+- **`https://api.github.com/*`**: reads the pull request, its diff, blobs and
   comments, and writes the review, replies and resolutions through the REST and
   GraphQL APIs. All of these live under `api.github.com` across arbitrary
   repositories, so the host must be allowed as a whole.
 
 ### Content script match
 
-- **Content script `matches`: `https://github.com/*`** — GitHub is a single-page
+- **Content script `matches`: `https://github.com/*`**: GitHub is a single-page
   app, so navigating into a pull request often happens client-side with no full
   page load. The script must already be present on github.com to detect that
   navigation and inject the tab. It does nothing on non-pull-request routes: no
@@ -96,13 +96,13 @@ Each is requested only when the user clicks "Enable" for that provider, and only
 after they tick the consent checkbox. The extension holds none of these until
 then.
 
-- **`https://api.openai.com/*`** — the exact origin of the OpenAI chat
+- **`https://api.openai.com/*`**: the exact origin of the OpenAI chat
   completions API, used only when OpenAI is the chosen Ask AI provider.
-- **`https://api.anthropic.com/*`** — the exact origin of the Anthropic messages
+- **`https://api.anthropic.com/*`**: the exact origin of the Anthropic messages
   API, used only when Anthropic is the chosen provider.
-- **`https://generativelanguage.googleapis.com/*`** — the exact origin of the
+- **`https://generativelanguage.googleapis.com/*`**: the exact origin of the
   Google Gemini API, used only when Gemini is the chosen provider.
-- **`http://localhost:11434/*`** — the fixed local Ollama origin, used only when
+- **`http://localhost:11434/*`**: the fixed local Ollama origin, used only when
   Ollama is the chosen provider; nothing leaves the user's machine.
 
 ## Remote code
@@ -152,7 +152,7 @@ https://open-change-stack.dortort.dev/privacy
 The workspace appears on a GitHub pull request that carries an Open Change Stack
 walkthrough comment (a comment from `github-actions[bot]` containing a
 "Change Stack" section). You do not need your own repository, and signing in is
-optional for reading — sign-in is only needed to submit a review.
+optional for reading; sign-in is only needed to submit a review.
 
 1. Load the extension (the owner uploads the zip; to test the unpacked build,
    see "Loading the extension" in the documentation).
