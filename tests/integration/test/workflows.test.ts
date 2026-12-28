@@ -312,6 +312,7 @@ describe("release assets workflow (7.2)", () => {
     const wf = load(path);
     const buildSteps = wf.jobs?.build?.steps ?? [];
     const at = (pred: (s: Step) => boolean): number => buildSteps.findIndex(pred);
+    const clientId = at((s) => (s.run ?? "").includes("VITE_GITHUB_CLIENT_ID"));
     const checkout = at((s) => s.uses?.startsWith("actions/checkout") === true);
     const install = at((s) => (s.run ?? "").includes("pnpm install --frozen-lockfile"));
     const extBuild = at((s) => (s.run ?? "").includes("@open-changestack/extension build"));
@@ -319,9 +320,10 @@ describe("release assets workflow (7.2)", () => {
     const zip = at((s) => (s.run ?? "").includes("@open-changestack/extension zip"));
     const verify = at((s) => (s.run ?? "").includes("zip manifest version"));
     const artifact = at((s) => s.uses?.startsWith("actions/upload-artifact") === true);
-    for (const i of [checkout, install, extBuild, schemaBuild, zip, verify, artifact]) {
+    for (const i of [clientId, checkout, install, extBuild, schemaBuild, zip, verify, artifact]) {
       expect(i).toBeGreaterThanOrEqual(0);
     }
+    expect(clientId).toBeLessThan(checkout);
     expect(checkout).toBeLessThan(install);
     expect(install).toBeLessThan(extBuild);
     expect(extBuild).toBeLessThan(schemaBuild);

@@ -43,6 +43,12 @@ jobs:
             echo "release $TAG must exist and be published before its assets can be attached (isDraft=$IS_DRAFT)"
             exit 1
           fi
+      - name: Check client id
+        run: |
+          if [ -z "$VITE_GITHUB_CLIENT_ID" ]; then
+            echo "VITE_GITHUB_CLIENT_ID (vars.OCS_GITHUB_CLIENT_ID) must be set to build a release extension"
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
@@ -54,12 +60,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Check client id
-        run: |
-          if [ -z "$VITE_GITHUB_CLIENT_ID" ]; then
-            echo "VITE_GITHUB_CLIENT_ID (vars.OCS_GITHUB_CLIENT_ID) must be set to build a release extension"
-            exit 1
-          fi
       - name: Build extension
         run: pnpm --filter @open-changestack/extension build
       - name: Build schemas
