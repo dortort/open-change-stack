@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
@@ -9,7 +9,7 @@ const examples = join(root, "docs", "examples", "workflows");
 const githubWorkflows = join(root, ".github", "workflows");
 
 type Step = { uses?: string; with?: Record<string, unknown>; if?: string; run?: string };
-type Job = { if?: string; steps?: Step[] };
+type Job = { if?: string; steps?: Step[]; env?: Record<string, string>; permissions?: unknown };
 interface Workflow {
   on?: unknown;
   concurrency?: { group?: string; "cancel-in-progress"?: boolean };
@@ -151,5 +151,128 @@ describe("repository workflows (7.2)", () => {
     expect(installIdx).toBeGreaterThanOrEqual(0);
     expect(e2eIdx).toBeGreaterThanOrEqual(0);
     expect(installIdx).toBeLessThan(e2eIdx);
+  });
+});
+
+const SCHEMA_GLOB = "packages/schema/generated/*.schema.json";
+const SCHEMA_ASSETS = ["changestack-artifact-v1.schema.json", "llm-output-v1.schema.json"];
+const EXTENSION_ASSET = "open-change-stack-extension-vX.zip";
+
+function jobRunScripts(wf: Workflow, job: string): string[] {
+  return steps(wf, job)
+    .map((s) => (typeof s.run === "string" ? s.run : ""))
+    .filter((s) => s !== "");
+}
+
+function ghCommandScript(scripts: string[], command: string): string {
+  const script = scripts.find((s) => s.includes(command));
+  if (script === undefined) throw new Error(`no run block invokes '${command}'`);
+  return script.slice(script.indexOf(command));
+}
+
+function uploadedAssetNames(ghScript: string): Set<string> {
+  const names = new Set<string>();
+  for (const match of ghScript.matchAll(/packages\/\S+?\.(?:zip|schema\.json)/g)) {
+    const token = match[0].replace(/^["']|["']$/g, "");
+    if (token === SCHEMA_GLOB) {
+      for (const asset of SCHEMA_ASSETS) names.add(asset);
+      continue;
+    }
+    const base = token.slice(token.lastIndexOf("/") + 1);
+    names.add(base.replace(/v\$\{VERSION\}|v[0-9]+\.[0-9]+\.[0-9]+/g, "vX"));
+  }
+  return names;
+}
+
+function sorted(set: Set<string>): string[] {
+  return [...set].sort();
+}
+
+function firstJobName(wf: Workflow): string {
+  const name = Object.keys(wf.jobs ?? {})[0];
+  if (name === undefined) throw new Error("workflow has no jobs");
+  return name;
+}
+
+function firstJob(wf: Workflow): Job {
+  const job = Object.values(wf.jobs ?? {})[0];
+  if (job === undefined) throw new Error("workflow has no jobs");
+  return job;
+}
+
+describe("release assets workflow (7.2)", () => {
+  const path = join(githubWorkflows, "release-assets.yml");
+
+  test("the workflow exists", () => {
+    expect(existsSync(path)).toBe(true);
+  });
+
+  test("triggers on release published and on workflow_dispatch with a tag input", () => {
+    const wf = load(path);
+    const triggers = on(wf);
+    expect(Object.keys(triggers).sort()).toEqual(["release", "workflow_dispatch"]);
+    expect((triggers.release as { types: string[] }).types).toEqual(["published"]);
+    const dispatch = triggers.workflow_dispatch as {
+      inputs?: Record<string, { required?: boolean; type?: string }>;
+    };
+    expect(dispatch.inputs?.tag).toBeDefined();
+    expect(dispatch.inputs?.tag?.required).toBe(true);
+    expect(dispatch.inputs?.tag?.type).toBe("string");
+  });
+
+  test("checks out the release tag, never main", () => {
+    const wf = load(path);
+    const job = firstJob(wf);
+    expect(collapse(job.env?.TAG ?? "")).toBe(ghExpr("github.event.release.tag_name || inputs.tag"));
+    const checkout = (job.steps ?? []).find((s) => s.uses?.startsWith("actions/checkout"));
+    expect(checkout).toBeDefined();
+    const ref = collapse(String(checkout?.with?.ref ?? ""));
+    expect(ref).toBe(`refs/tags/${ghExpr("env.TAG")}`);
+    expect(ref).not.toContain("main");
+  });
+
+  test("uploads the assets with --clobber so a re-run replaces existing ones", () => {
+    const wf = load(path);
+    const upload = ghCommandScript(jobRunScripts(wf, firstJobName(wf)), "gh release upload");
+    expect(upload).toContain("--clobber");
+  });
+
+  test("uploads exactly the three assets release.yml uploads, with no drift", () => {
+    const releaseAssets = load(path);
+    const release = load(join(githubWorkflows, "release.yml"));
+    const fromReleaseAssets = uploadedAssetNames(
+      ghCommandScript(jobRunScripts(releaseAssets, firstJobName(releaseAssets)), "gh release upload"),
+    );
+    const fromRelease = uploadedAssetNames(ghCommandScript(jobRunScripts(release, "release"), "gh release create"));
+    const expected = new Set([EXTENSION_ASSET, ...SCHEMA_ASSETS]);
+    expect(sorted(fromRelease)).toEqual(sorted(expected));
+    expect(sorted(fromReleaseAssets)).toEqual(sorted(fromRelease));
+  });
+
+  test("grants contents: write and nothing broader", () => {
+    const wf = load(path);
+    expect(wf.permissions).toEqual({ contents: "write" });
+    const job = firstJob(wf);
+    expect(job.permissions === undefined || job.permissions === null).toBe(true);
+  });
+
+  test("validates the tag format and refuses anything other than vX.Y.Z", () => {
+    const wf = load(path);
+    const scripts = jobRunScripts(wf, firstJobName(wf)).join("\n");
+    expect(scripts).toContain("v[0-9]+\\.[0-9]+\\.[0-9]+");
+    expect(scripts).toContain("exit 1");
+  });
+
+  test("names the tag per concurrency group", () => {
+    const wf = load(path);
+    expect(wf.concurrency?.group ?? "").toContain("github.event.release.tag_name");
+    expect(wf.concurrency?.group ?? "").toContain("inputs.tag");
+  });
+
+  test("interpolates no workflow expression inside any run block", () => {
+    const wf = load(path);
+    for (const script of jobRunScripts(wf, firstJobName(wf))) {
+      expect(script, `run block must not interpolate a workflow expression: ${script}`).not.toContain(EXPR_OPEN);
+    }
   });
 });
