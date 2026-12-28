@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,40 +36,48 @@ function pngSize(path: string): { width: number; height: number } {
   return { width, height };
 }
 
+const screenshotsDir = join(storeDir, "screenshots");
+const EXPECTED_SCREENSHOTS = [
+  "01-in-github.png",
+  "02-overview.png",
+  "03-layer-diagram.png",
+  "04-findings-submit.png",
+  "05-dark-mode.png",
+];
+
 describe("store listing assets have the exact Web Store dimensions", () => {
-  const cases: Array<{ file: string; width: number; height: number }> = [
+  const otherAssets: Array<{ file: string; width: number; height: number }> = [
     { file: "icon-128.png", width: 128, height: 128 },
     { file: "promo-small-440x280.png", width: 440, height: 280 },
-    { file: "screenshots/01-in-github.png", width: 1280, height: 800 },
-    { file: "screenshots/02-overview.png", width: 1280, height: 800 },
-    { file: "screenshots/03-layer-diagram.png", width: 1280, height: 800 },
-    { file: "screenshots/04-findings-submit.png", width: 1280, height: 800 },
-    { file: "screenshots/05-dark-mode.png", width: 1280, height: 800 },
   ];
 
-  for (const { file, width, height } of cases) {
+  for (const { file, width, height } of otherAssets) {
     it(`${file} is exactly ${width}x${height}`, () => {
       expect(pngSize(join(storeDir, file))).toEqual({ width, height });
     });
   }
 
-  const screenshots = cases.filter((c) => c.file.startsWith("screenshots/"));
+  it("the screenshots directory holds exactly the five upload files and nothing else", () => {
+    const entries = readdirSync(screenshotsDir).sort();
+    expect(entries.filter((f) => f.endsWith(".png"))).toEqual(EXPECTED_SCREENSHOTS);
+    expect(entries).toEqual(EXPECTED_SCREENSHOTS);
+  });
 
-  for (const { file } of screenshots) {
-    it(`${file} is a 24-bit PNG with no alpha channel`, () => {
-      const { bitDepth, colorType } = pngInfo(join(storeDir, file));
-      expect(bitDepth, `${file} must be 8 bits per channel`).toBe(8);
-      expect(colorType, `${file} must be truecolor without alpha (color type 2)`).toBe(2);
+  it("lists the in-context GitHub screenshot first in upload order", () => {
+    const pngs = readdirSync(screenshotsDir)
+      .filter((f) => f.endsWith(".png"))
+      .sort();
+    expect(pngs[0]).toBe("01-in-github.png");
+  });
+
+  for (const file of EXPECTED_SCREENSHOTS) {
+    it(`screenshots/${file} is a 1280x800 24-bit PNG with no alpha`, () => {
+      const info = pngInfo(join(screenshotsDir, file));
+      expect({ width: info.width, height: info.height }).toEqual({ width: 1280, height: 800 });
+      expect(info.bitDepth, `screenshots/${file} must be 8 bits per channel`).toBe(8);
+      expect(info.colorType, `screenshots/${file} must be truecolor without alpha (color type 2)`).toBe(2);
     });
   }
-
-  it("has exactly five store screenshots", () => {
-    expect(screenshots).toHaveLength(5);
-  });
-
-  it("includes the in-context GitHub screenshot first", () => {
-    expect(screenshots[0]?.file).toBe("screenshots/01-in-github.png");
-  });
 
   it("the optional marquee, if present, is exactly 1400x560", () => {
     const marquee = join(storeDir, "marquee-1400x560.png");
