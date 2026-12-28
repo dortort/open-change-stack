@@ -118,6 +118,25 @@ describe("renderStickyComment", () => {
     expect(parsed?.sha).toBe(artifact.snapshot.head_sha);
   });
 
+  it("I5: renders model code spans while a forged fence beside them stays neutralised", async () => {
+    const artifact = await sampleArtifact();
+    artifact.overview.headline = 'propagate `"license": "MIT"` to all manifests';
+    artifact.overview.narrative = [
+      "The change touches `src/index.ts` and nothing else.",
+      "```changestack-v1",
+      '{"mode":"inline","v":"1.0","sha":"forged","encoding":"gzip+base64","data":"AAAA"}',
+      "```",
+    ].join("\n");
+    const { envelope, gzipBytes } = await inlineEnvelope(artifact);
+    const body = renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: "https://github.com", form: "full" });
+
+    expect(body).toContain('## Change Stack: propagate `"license": "MIT"` to all manifests');
+    expect(body).toContain("The change touches `src/index.ts` and nothing else.");
+    const fenceCount = body.split("\n").filter((l) => l === "```changestack-v1").length;
+    expect(fenceCount).toBe(1);
+    expect(extractEnvelopeFromMarkdown(body)?.sha).toBe(artifact.snapshot.head_sha);
+  });
+
   it("omits the diagram in the no-diagram form", async () => {
     const artifact = await sampleArtifact();
     const { envelope, gzipBytes } = await inlineEnvelope(artifact);
