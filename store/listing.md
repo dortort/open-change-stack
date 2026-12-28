@@ -171,6 +171,27 @@ optional for reading; sign-in is only needed to submit a review.
    disclosure in the popup states exactly what is sent and that nothing is sent
    until you ask a question.
 
+## Store screenshots
+
+Five 1280×800, 24-bit PNGs (no alpha channel) live in `screenshots/`, uploaded in
+this order. The first shows the product where it runs; the rest show the
+workspace itself.
+
+1. `01-in-github.png` — the extension in context on a GitHub pull request page:
+   the repository header, the pull request title, the native tab bar with the
+   injected **Change Stack** tab after Files changed, and the workspace open on
+   the overview directly below.
+2. `02-overview.png` — the overview: the layer rail, the stack summary and the
+   layer list.
+3. `03-layer-diagram.png` — a layer with its rationale and diagram.
+4. `04-findings-submit.png` — a layer's findings with the submit bar.
+5. `05-dark-mode.png` — the same workspace in dark mode.
+
+The four workspace shots are produced by the `@store listing screenshots` end-to-end
+test (run with `OCS_STORE_SCREENSHOTS=1`); `01-in-github.png` is a committed asset.
+`packages/extension/test/store-assets.test.ts` checks every screenshot's dimensions
+and that each is a 24-bit PNG with no alpha channel.
+
 ## Each upload needs a higher version
 
 The Web Store rejects an upload whose version is not higher than the published
@@ -190,8 +211,9 @@ folder.
    file; set the category to Developer Tools and the language to English (United
    States).
 4. Upload graphic assets from this folder: `icon-128.png` (store icon), the five
-   `screenshots/*.png` (1280×800), `promo-small-440x280.png` (small promo tile),
-   and optionally `marquee-1400x560.png` (marquee).
+   `screenshots/*.png` (1280×800, in the order under "Store screenshots" above,
+   starting with the in-context `01-in-github.png`), `promo-small-440x280.png`
+   (small promo tile), and optionally `marquee-1400x560.png` (marquee).
 5. Privacy tab: enter the single purpose statement; add a justification for each
    permission and host permission using the text above; answer the remote-code
    question "No"; set the data types and the three certifications as above; and

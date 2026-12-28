@@ -19,21 +19,31 @@ const manifest = JSON.parse(readFileSync(join(packageDir, "manifest.json"), "utf
   version: string;
 };
 
-function pngSize(path: string): { width: number; height: number } {
+function pngInfo(path: string): { width: number; height: number; bitDepth: number; colorType: number } {
   const buf = readFileSync(path);
   const signature = buf.subarray(0, 8).toString("hex");
   expect(signature, `${path} is not a PNG`).toBe("89504e470d0a1a0a");
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+  return {
+    width: buf.readUInt32BE(16),
+    height: buf.readUInt32BE(20),
+    bitDepth: buf.readUInt8(24),
+    colorType: buf.readUInt8(25),
+  };
+}
+
+function pngSize(path: string): { width: number; height: number } {
+  const { width, height } = pngInfo(path);
+  return { width, height };
 }
 
 describe("store listing assets have the exact Web Store dimensions", () => {
   const cases: Array<{ file: string; width: number; height: number }> = [
     { file: "icon-128.png", width: 128, height: 128 },
     { file: "promo-small-440x280.png", width: 440, height: 280 },
-    { file: "screenshots/01-overview.png", width: 1280, height: 800 },
-    { file: "screenshots/02-layer-diagram.png", width: 1280, height: 800 },
-    { file: "screenshots/03-findings-submit.png", width: 1280, height: 800 },
-    { file: "screenshots/04-search-palette.png", width: 1280, height: 800 },
+    { file: "screenshots/01-in-github.png", width: 1280, height: 800 },
+    { file: "screenshots/02-overview.png", width: 1280, height: 800 },
+    { file: "screenshots/03-layer-diagram.png", width: 1280, height: 800 },
+    { file: "screenshots/04-findings-submit.png", width: 1280, height: 800 },
     { file: "screenshots/05-dark-mode.png", width: 1280, height: 800 },
   ];
 
@@ -43,9 +53,22 @@ describe("store listing assets have the exact Web Store dimensions", () => {
     });
   }
 
+  const screenshots = cases.filter((c) => c.file.startsWith("screenshots/"));
+
+  for (const { file } of screenshots) {
+    it(`${file} is a 24-bit PNG with no alpha channel`, () => {
+      const { bitDepth, colorType } = pngInfo(join(storeDir, file));
+      expect(bitDepth, `${file} must be 8 bits per channel`).toBe(8);
+      expect(colorType, `${file} must be truecolor without alpha (color type 2)`).toBe(2);
+    });
+  }
+
   it("has exactly five store screenshots", () => {
-    const shots = cases.filter((c) => c.file.startsWith("screenshots/"));
-    expect(shots).toHaveLength(5);
+    expect(screenshots).toHaveLength(5);
+  });
+
+  it("includes the in-context GitHub screenshot first", () => {
+    expect(screenshots[0]?.file).toBe("screenshots/01-in-github.png");
   });
 
   it("the optional marquee, if present, is exactly 1400x560", () => {
