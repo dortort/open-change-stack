@@ -110,4 +110,4 @@ The packages are `schema`, `analyzer`, `action` and `extension`, with shared tes
 
 ## License
 
-No license has been chosen yet. Until a license is added to this repository, no rights are granted: the source is available to read here, but it is not licensed for use, modification or distribution. A license will be added before any release.
+Open Change Stack is released under the [MIT License](LICENSE).
