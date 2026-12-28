@@ -1,0 +1,76 @@
+name: Release assets
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to repair (vX.Y.Z)
+        required: true
+        type: string
+concurrency:
+  group: release-assets-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      VITE_GITHUB_CLIENT_ID: ${{ vars.OCS_GITHUB_CLIENT_ID }}
+    steps:
+      - name: Validate tag
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag must match vX.Y.Z, got '$TAG'"
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check client id
+        run: |
+          if [ -z "$VITE_GITHUB_CLIENT_ID" ]; then
+            echo "VITE_GITHUB_CLIENT_ID (vars.OCS_GITHUB_CLIENT_ID) must be set to build a release extension"
+            exit 1
+          fi
+      - name: Build extension and schemas
+        run: pnpm --filter @open-changestack/extension build && pnpm --filter @open-changestack/schema build
+      - name: Package extension
+        run: pnpm --filter @open-changestack/extension zip
+      - name: Verify the assets exist and the zip matches the tag
+        run: |
+          ZIP="packages/extension/open-change-stack-extension-v${VERSION}.zip"
+          ARTIFACT_SCHEMA="packages/schema/generated/changestack-artifact-v1.schema.json"
+          LLM_SCHEMA="packages/schema/generated/llm-output-v1.schema.json"
+          for asset in "$ZIP" "$ARTIFACT_SCHEMA" "$LLM_SCHEMA"; do
+            if [ ! -f "$asset" ]; then
+              echo "expected asset $asset was not produced"
+              exit 1
+            fi
+          done
+          unzip -p "$ZIP" manifest.json > manifest-from-zip.json
+          ZIP_VERSION=$(node -p "require('./manifest-from-zip.json').version")
+          rm -f manifest-from-zip.json
+          if [ "$ZIP_VERSION" != "$VERSION" ]; then
+            echo "zip manifest version ($ZIP_VERSION) does not match tag version ($VERSION)"
+            exit 1
+          fi
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" \
+            "packages/extension/open-change-stack-extension-v${VERSION}.zip" \
+            "packages/schema/generated/changestack-artifact-v1.schema.json" \
+            "packages/schema/generated/llm-output-v1.schema.json" \
+            --clobber
