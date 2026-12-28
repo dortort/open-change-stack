@@ -1,4 +1,5 @@
 import type { ChangeStackArtifactV1 } from "@open-changestack/schema";
+import { Fragment } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip.tsx";
 import { InlineText } from "./InlineText.tsx";
 import type { DisplayLayer } from "./model.ts";
@@ -21,8 +22,22 @@ function RiskTag({ layer }: { layer: DisplayLayer }): React.JSX.Element | null {
   );
 }
 
-function list(items: string[], join: string): string {
-  return items.length > 0 ? items.join(join) : "none";
+function BlastList({ items, separator }: { items: string[]; separator: string }): React.JSX.Element {
+  if (items.length === 0) return <>none</>;
+  const nodes: React.JSX.Element[] = [];
+  let offset = 0;
+  for (const item of items) {
+    const first = nodes.length === 0;
+    const key = `${offset}:${item}`;
+    offset += item.length + 1;
+    nodes.push(
+      <Fragment key={key}>
+        {first ? null : separator}
+        <InlineText text={item} />
+      </Fragment>,
+    );
+  }
+  return <>{nodes}</>;
 }
 
 export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProps): React.JSX.Element {
@@ -110,15 +125,15 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14px]">
           <dt className="text-[13px] text-muted-foreground">Affected modules</dt>
           <dd className="text-foreground">
-            <InlineText text={list(overview.blast_radius.affected_modules, ", ")} />
+            <BlastList items={overview.blast_radius.affected_modules} separator=", " />
           </dd>
           <dt className="text-[13px] text-muted-foreground">Upstream callers</dt>
           <dd className="text-foreground">
-            <InlineText text={list(overview.blast_radius.upstream_callers, ", ")} />
+            <BlastList items={overview.blast_radius.upstream_callers} separator=", " />
           </dd>
           <dt className="text-[13px] text-muted-foreground">Breaking risks</dt>
           <dd className="text-foreground">
-            <InlineText text={list(overview.blast_radius.breaking_risks, "; ")} />
+            <BlastList items={overview.blast_radius.breaking_risks} separator="; " />
           </dd>
         </dl>
       </section>
