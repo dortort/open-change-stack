@@ -32,6 +32,11 @@ describe("tokenizeCodeSpans", () => {
     expect(tokenizeCodeSpans("`a\nb`")).toEqual([{ type: "text", value: "`a\nb`" }]);
   });
 
+  it("does not let a carriage return live inside a span", () => {
+    expect(tokenizeCodeSpans("`a\rb`")).toEqual([{ type: "text", value: "`a\rb`" }]);
+    expect(tokenizeCodeSpans("`a\r\nb`")).toEqual([{ type: "text", value: "`a\r\nb`" }]);
+  });
+
   it("keeps injection payloads intact inside the code segment", () => {
     expect(tokenizeCodeSpans("x `<script>@user [a](javascript:x) ://y` z")).toEqual([
       { type: "text", value: "x " },
