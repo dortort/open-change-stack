@@ -14,7 +14,6 @@ concurrency:
 permissions: {}
 jobs:
   build:
-    if: ${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -22,6 +21,12 @@ jobs:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
       VITE_GITHUB_CLIENT_ID: ${{ vars.OCS_GITHUB_CLIENT_ID }}
     steps:
+      - name: Require the main branch for a manual run
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "a manual release-assets run must start from main, but GITHUB_REF is '$GITHUB_REF'"
+            exit 1
+          fi
       - name: Validate tag
         run: |
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -92,7 +97,6 @@ jobs:
           if-no-files-found: error
   upload:
     needs: build
-    if: ${{ github.event_name == 'release' || github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const examples = join(root, "docs", "examples", "workflows");
 const githubWorkflows = join(root, ".github", "workflows");
 
-type Step = { uses?: string; with?: Record<string, unknown>; if?: string; run?: string };
+type Step = { name?: string; uses?: string; with?: Record<string, unknown>; if?: string; run?: string };
 type Job = {
   if?: string;
   needs?: string | string[];
@@ -163,7 +163,6 @@ describe("repository workflows (7.2)", () => {
 const SCHEMA_GLOB = "packages/schema/generated/*.schema.json";
 const SCHEMA_ASSETS = ["changestack-artifact-v1.schema.json", "llm-output-v1.schema.json"];
 const EXTENSION_ASSET = "open-change-stack-extension-vX.zip";
-const MAIN_REF_GUARD = collapse(ghExpr("github.event_name == 'release' || github.ref == 'refs/heads/main'"));
 
 function jobRunScripts(wf: Workflow, job: string): string[] {
   return steps(wf, job)
@@ -285,10 +284,16 @@ describe("release assets workflow (7.2)", () => {
     expect(uploadRun).not.toMatch(/\bnode\b/);
   });
 
-  test("runs only on a release event or from the main branch", () => {
+  test("fails loudly on a manual run from any ref other than main", () => {
     const wf = load(path);
-    expect(collapse(wf.jobs?.build?.if ?? "")).toBe(MAIN_REF_GUARD);
-    expect(collapse(wf.jobs?.upload?.if ?? "")).toBe(MAIN_REF_GUARD);
+    const guard = (wf.jobs?.build?.steps ?? [])[0];
+    expect(guard?.name).toBe("Require the main branch for a manual run");
+    const run = guard?.run ?? "";
+    expect(run).toContain("workflow_dispatch");
+    expect(run).toContain("refs/heads/main");
+    expect(run).toContain("exit 1");
+    expect(run).not.toContain(EXPR_OPEN);
+    expect(wf.jobs?.upload?.needs).toBe("build");
   });
 
   test("refuses draft releases before building and again before uploading", () => {
