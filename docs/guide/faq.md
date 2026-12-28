@@ -6,7 +6,7 @@ No. The Action runs in your GitHub Actions and the extension runs in your browse
 
 ## What does it cost?
 
-The model API calls the Action makes, and your normal GitHub Actions minutes. There is no license fee, and there is no license yet at all; see the project's README for the licensing status.
+The model API calls the Action makes, and your normal GitHub Actions minutes. There is no license fee: the project is open source under the MIT License.
 
 ## Do I need the extension?
 
