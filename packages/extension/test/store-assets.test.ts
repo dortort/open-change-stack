@@ -3,8 +3,70 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
 import { buildIfStale } from "../scripts/dist-freshness.ts";
+
+const PNG_SIGNATURE = "89504e470d0a1a0a";
+
+interface PngHeader {
+  width: number;
+  height: number;
+  bitDepth: number;
+  colorType: number;
+  interlace: number;
+}
+
+function decodePng(buf: Buffer, label: string): PngHeader {
+  if (buf.subarray(0, 8).toString("hex") !== PNG_SIGNATURE) throw new Error(`${label}: not a PNG`);
+  const types: string[] = [];
+  const idat: Buffer[] = [];
+  let header: PngHeader | null = null;
+  let off = 8;
+  while (off < buf.length) {
+    if (off + 8 > buf.length) throw new Error(`${label}: truncated chunk header at offset ${off}`);
+    const len = buf.readUInt32BE(off);
+    const type = buf.toString("ascii", off + 4, off + 8);
+    const dataEnd = off + 8 + len;
+    if (dataEnd + 4 > buf.length) throw new Error(`${label}: truncated ${type} chunk`);
+    const body = buf.subarray(off + 4, dataEnd);
+    if (crc32(body) >>> 0 !== buf.readUInt32BE(dataEnd)) throw new Error(`${label}: CRC mismatch in ${type} chunk`);
+    const data = buf.subarray(off + 8, dataEnd);
+    types.push(type);
+    if (type === "IHDR") {
+      if (len !== 13) throw new Error(`${label}: IHDR length ${len} is not 13`);
+      header = {
+        width: data.readUInt32BE(0),
+        height: data.readUInt32BE(4),
+        bitDepth: data.readUInt8(8),
+        colorType: data.readUInt8(9),
+        interlace: data.readUInt8(12),
+      };
+    } else if (type === "IDAT") {
+      idat.push(Buffer.from(data));
+    }
+    off = dataEnd + 4;
+  }
+  if (types[0] !== "IHDR") throw new Error(`${label}: first chunk is ${types[0] ?? "(none)"}, expected IHDR`);
+  if (types.at(-1) !== "IEND") throw new Error(`${label}: last chunk is ${types.at(-1) ?? "(none)"}, expected IEND`);
+  if (!header) throw new Error(`${label}: missing IHDR`);
+  if (header.bitDepth !== 8) throw new Error(`${label}: bit depth ${header.bitDepth} is not 8`);
+  if (header.colorType !== 2)
+    throw new Error(`${label}: color type ${header.colorType} is not 2 (truecolor, no alpha)`);
+  if (header.interlace !== 0) throw new Error(`${label}: interlace method ${header.interlace} is not 0`);
+  if (idat.length === 0) throw new Error(`${label}: no IDAT chunk`);
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = 1 + header.width * 3;
+  if (raw.length !== header.height * stride) {
+    throw new Error(`${label}: IDAT inflated to ${raw.length} bytes, expected ${header.height * stride}`);
+  }
+  for (let y = 0; y < header.height; y++) {
+    const filter = raw[y * stride];
+    if (filter === undefined || filter > 4)
+      throw new Error(`${label}: scanline ${y} filter byte ${filter} is not 0..4`);
+  }
+  return header;
+}
 
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(packageDir, "..", "..");
@@ -71,11 +133,9 @@ describe("store listing assets have the exact Web Store dimensions", () => {
   });
 
   for (const file of EXPECTED_SCREENSHOTS) {
-    it(`screenshots/${file} is a 1280x800 24-bit PNG with no alpha`, () => {
-      const info = pngInfo(join(screenshotsDir, file));
+    it(`screenshots/${file} decodes fully as a 1280x800 24-bit PNG with no alpha`, () => {
+      const info = decodePng(readFileSync(join(screenshotsDir, file)), `screenshots/${file}`);
       expect({ width: info.width, height: info.height }).toEqual({ width: 1280, height: 800 });
-      expect(info.bitDepth, `screenshots/${file} must be 8 bits per channel`).toBe(8);
-      expect(info.colorType, `screenshots/${file} must be truecolor without alpha (color type 2)`).toBe(2);
     });
   }
 
@@ -86,6 +146,66 @@ describe("store listing assets have the exact Web Store dimensions", () => {
 
   it("the packaged 128px icon follows the 96+16 rule by being a 128x128 image", () => {
     expect(pngSize(join(packageDir, "public", "icons", "icon-128.png"))).toEqual({ width: 128, height: 128 });
+  });
+});
+
+describe("the full PNG decoder accepts valid screenshots and rejects malformed ones", () => {
+  const rawScanlines = (width: number, height: number): Buffer => {
+    const stride = 1 + width * 3;
+    const raw = Buffer.alloc(height * stride);
+    for (let y = 0; y < height; y++) {
+      raw[y * stride] = y % 5;
+      for (let x = 0; x < width * 3; x++) raw[y * stride + 1 + x] = (x * 7 + y * 13) & 0xff;
+    }
+    return raw;
+  };
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length, 0);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(body) >>> 0, 0);
+    return Buffer.concat([len, body, crc]);
+  };
+  const ihdr = (width: number, height: number): Buffer => {
+    const d = Buffer.alloc(13);
+    d.writeUInt32BE(width, 0);
+    d.writeUInt32BE(height, 4);
+    d.writeUInt8(8, 8);
+    d.writeUInt8(2, 9);
+    d.writeUInt8(0, 10);
+    d.writeUInt8(0, 11);
+    d.writeUInt8(0, 12);
+    return d;
+  };
+  const signature = Buffer.from(PNG_SIGNATURE, "hex");
+  const makePng = (width: number, height: number, raw: Buffer): Buffer =>
+    Buffer.concat([
+      signature,
+      chunk("IHDR", ihdr(width, height)),
+      chunk("IDAT", deflateSync(raw)),
+      chunk("IEND", Buffer.alloc(0)),
+    ]);
+
+  it("accepts a valid tiny RGB PNG", () => {
+    const png = makePng(2, 2, rawScanlines(2, 2));
+    expect(decodePng(png, "valid")).toMatchObject({ width: 2, height: 2, bitDepth: 8, colorType: 2, interlace: 0 });
+  });
+
+  it("rejects a file truncated after IHDR", () => {
+    const png = Buffer.concat([signature, chunk("IHDR", ihdr(2, 2))]);
+    expect(() => decodePng(png, "truncated")).toThrow(/expected IEND/);
+  });
+
+  it("rejects a chunk with a corrupted CRC", () => {
+    const png = makePng(2, 2, rawScanlines(2, 2));
+    png.writeUInt8(png.readUInt8(16) ^ 0xff, 16);
+    expect(() => decodePng(png, "bad-crc")).toThrow(/CRC mismatch/);
+  });
+
+  it("rejects IDAT that inflates to the wrong length", () => {
+    const png = makePng(2, 2, rawScanlines(2, 1));
+    expect(() => decodePng(png, "short-idat")).toThrow(/inflated to/);
   });
 });
 
