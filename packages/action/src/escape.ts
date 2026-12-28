@@ -20,7 +20,7 @@ export function tokenizeCodeSpans(input: string): CodeSpanToken[] {
     if (input[i] === "`" && input[i - 1] !== "`") {
       const start = i + 1;
       let j = start;
-      while (j < n && input[j] !== "`" && input[j] !== "\n") j++;
+      while (j < n && input[j] !== "`" && input[j] !== "\n" && input[j] !== "\r") j++;
       const len = j - start;
       if (j < n && input[j] === "`" && len >= 1 && len <= MAX_SPAN_LEN && input[j + 1] !== "`") {
         flush();

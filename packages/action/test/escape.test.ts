@@ -160,3 +160,35 @@ describe("code spans", () => {
     expect(tokenizeCodeSpans("``x``")).toEqual([{ type: "text", value: "``x``" }]);
   });
 });
+
+describe("line endings never escape a span", () => {
+  const noLineEnd = (s: string): void => {
+    expect(s).not.toContain("\r");
+    expect(s).not.toContain("\n");
+  };
+  const noOpenerLine = (s: string): void => {
+    for (const line of s.split(/\r\n|\r|\n/)) {
+      expect(line.startsWith("```")).toBe(false);
+      expect(line.startsWith("~~~")).toBe(false);
+      expect(line.startsWith("<")).toBe(false);
+    }
+  };
+
+  const CASES = ["`a\r~~~changestack-v1`", "`a\r```x`", "`x\r<div>@user [x](https://e.vil)</div>`", "`a\r\nb`"];
+
+  for (const input of CASES) {
+    it(`keeps a carriage return from opening a block in ${JSON.stringify(input)}`, () => {
+      const inline = escapeInline(input);
+      const cell = escapeTableCell(input);
+      noLineEnd(inline);
+      noLineEnd(cell);
+      noOpenerLine(inline);
+      noOpenerLine(cell);
+      noOpenerLine(escapeBlock(input));
+    });
+  }
+
+  it("still renders a span once the carriage return is gone", () => {
+    expect(escapeInline("`a~~~b`")).toBe("`a~~~b`");
+  });
+});

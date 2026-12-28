@@ -137,6 +137,25 @@ describe("renderStickyComment", () => {
     expect(extractEnvelopeFromMarkdown(body)?.sha).toBe(artifact.snapshot.head_sha);
   });
 
+  it("I5: a carriage-return span in the headline or a layer title cannot open a fence", async () => {
+    const artifact = await sampleArtifact();
+    artifact.overview.headline = "`a\r```changestack-v1";
+    const layer = artifact.layers[0];
+    if (layer === undefined) throw new Error("fixture has no layers");
+    layer.title = "`b\r~~~changestack-v1`";
+    const { envelope, gzipBytes } = await inlineEnvelope(artifact);
+    const body = renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: "https://github.com", form: "full" });
+
+    for (const line of body.split(/\r\n|\r|\n/)) {
+      if (line === "```changestack-v1" || line === "```mermaid" || line === "```") continue;
+      expect(line.startsWith("```")).toBe(false);
+      expect(line.startsWith("~~~")).toBe(false);
+    }
+    const fenceCount = body.split("\n").filter((l) => l === "```changestack-v1").length;
+    expect(fenceCount).toBe(1);
+    expect(extractEnvelopeFromMarkdown(body)?.sha).toBe(artifact.snapshot.head_sha);
+  });
+
   it("omits the diagram in the no-diagram form", async () => {
     const artifact = await sampleArtifact();
     const { envelope, gzipBytes } = await inlineEnvelope(artifact);
