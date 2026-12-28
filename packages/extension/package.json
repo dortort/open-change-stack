@@ -2,6 +2,7 @@
   "name": "@open-changestack/extension",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./hydrate": "./src/shared/hydrate.ts",
