@@ -9,7 +9,13 @@ const examples = join(root, "docs", "examples", "workflows");
 const githubWorkflows = join(root, ".github", "workflows");
 
 type Step = { uses?: string; with?: Record<string, unknown>; if?: string; run?: string };
-type Job = { if?: string; steps?: Step[]; env?: Record<string, string>; permissions?: unknown };
+type Job = {
+  if?: string;
+  needs?: string | string[];
+  steps?: Step[];
+  env?: Record<string, string>;
+  permissions?: unknown;
+};
 interface Workflow {
   on?: unknown;
   concurrency?: { group?: string; "cancel-in-progress"?: boolean };
@@ -157,6 +163,7 @@ describe("repository workflows (7.2)", () => {
 const SCHEMA_GLOB = "packages/schema/generated/*.schema.json";
 const SCHEMA_ASSETS = ["changestack-artifact-v1.schema.json", "llm-output-v1.schema.json"];
 const EXTENSION_ASSET = "open-change-stack-extension-vX.zip";
+const MAIN_REF_GUARD = collapse(ghExpr("github.event_name == 'release' || github.ref == 'refs/heads/main'"));
 
 function jobRunScripts(wf: Workflow, job: string): string[] {
   return steps(wf, job)
@@ -164,16 +171,23 @@ function jobRunScripts(wf: Workflow, job: string): string[] {
     .filter((s) => s !== "");
 }
 
-function ghCommandScript(scripts: string[], command: string): string {
-  const script = scripts.find((s) => s.includes(command));
-  if (script === undefined) throw new Error(`no run block invokes '${command}'`);
-  return script.slice(script.indexOf(command));
+function jobNameWithRun(wf: Workflow, needle: string): string {
+  for (const name of Object.keys(wf.jobs ?? {})) {
+    if (jobRunScripts(wf, name).some((s) => s.includes(needle))) return name;
+  }
+  throw new Error(`no job has a run block containing '${needle}'`);
 }
 
-function uploadedAssetNames(ghScript: string): Set<string> {
+function runBlockContaining(scripts: string[], needle: string): string {
+  const script = scripts.find((s) => s.includes(needle));
+  if (script === undefined) throw new Error(`no run block contains '${needle}'`);
+  return script;
+}
+
+function uploadedAssetNames(script: string): Set<string> {
   const names = new Set<string>();
-  for (const match of ghScript.matchAll(/packages\/\S+?\.(?:zip|schema\.json)/g)) {
-    const token = match[0].replace(/^["']|["']$/g, "");
+  for (const match of script.matchAll(/(?:packages|release-assets)\/\S+?\.(?:zip|schema\.json)/g)) {
+    const token = match[0];
     if (token === SCHEMA_GLOB) {
       for (const asset of SCHEMA_ASSETS) names.add(asset);
       continue;
@@ -186,18 +200,6 @@ function uploadedAssetNames(ghScript: string): Set<string> {
 
 function sorted(set: Set<string>): string[] {
   return [...set].sort();
-}
-
-function firstJobName(wf: Workflow): string {
-  const name = Object.keys(wf.jobs ?? {})[0];
-  if (name === undefined) throw new Error("workflow has no jobs");
-  return name;
-}
-
-function firstJob(wf: Workflow): Job {
-  const job = Object.values(wf.jobs ?? {})[0];
-  if (job === undefined) throw new Error("workflow has no jobs");
-  return job;
 }
 
 describe("release assets workflow (7.2)", () => {
@@ -220,45 +222,90 @@ describe("release assets workflow (7.2)", () => {
     expect(dispatch.inputs?.tag?.type).toBe("string");
   });
 
-  test("checks out the release tag, never main", () => {
+  test("the build job checks out the release tag, never main", () => {
     const wf = load(path);
-    const job = firstJob(wf);
-    expect(collapse(job.env?.TAG ?? "")).toBe(ghExpr("github.event.release.tag_name || inputs.tag"));
-    const checkout = (job.steps ?? []).find((s) => s.uses?.startsWith("actions/checkout"));
+    const build = wf.jobs?.build;
+    expect(collapse(build?.env?.TAG ?? "")).toBe(ghExpr("github.event.release.tag_name || inputs.tag"));
+    const checkout = (build?.steps ?? []).find((s) => s.uses?.startsWith("actions/checkout"));
     expect(checkout).toBeDefined();
     const ref = collapse(String(checkout?.with?.ref ?? ""));
     expect(ref).toBe(`refs/tags/${ghExpr("env.TAG")}`);
     expect(ref).not.toContain("main");
   });
 
-  test("uploads the assets with --clobber so a re-run replaces existing ones", () => {
+  test("never uses --clobber and uploads only the assets the release is missing", () => {
     const wf = load(path);
-    const upload = ghCommandScript(jobRunScripts(wf, firstJobName(wf)), "gh release upload");
-    expect(upload).toContain("--clobber");
+    expect(readFileSync(path, "utf8")).not.toContain("--clobber");
+    const uploadJob = jobNameWithRun(wf, "gh release upload");
+    const block = runBlockContaining(jobRunScripts(wf, uploadJob), "gh release upload");
+    expect(block.indexOf("--json assets")).toBeGreaterThanOrEqual(0);
+    expect(block.indexOf("--json assets")).toBeLessThan(block.indexOf("gh release upload"));
+    expect(block).toMatch(/grep -Fxq/);
   });
 
   test("uploads exactly the three assets release.yml uploads, with no drift", () => {
     const releaseAssets = load(path);
     const release = load(join(githubWorkflows, "release.yml"));
+    const uploadJob = jobNameWithRun(releaseAssets, "gh release upload");
     const fromReleaseAssets = uploadedAssetNames(
-      ghCommandScript(jobRunScripts(releaseAssets, firstJobName(releaseAssets)), "gh release upload"),
+      runBlockContaining(jobRunScripts(releaseAssets, uploadJob), "gh release upload"),
     );
-    const fromRelease = uploadedAssetNames(ghCommandScript(jobRunScripts(release, "release"), "gh release create"));
+    const createJob = jobNameWithRun(release, "gh release create");
+    const fromRelease = uploadedAssetNames(runBlockContaining(jobRunScripts(release, createJob), "gh release create"));
     const expected = new Set([EXTENSION_ASSET, ...SCHEMA_ASSETS]);
     expect(sorted(fromRelease)).toEqual(sorted(expected));
     expect(sorted(fromReleaseAssets)).toEqual(sorted(fromRelease));
   });
 
-  test("grants contents: write and nothing broader", () => {
+  test("splits a read-only build job from a write-only upload job", () => {
     const wf = load(path);
-    expect(wf.permissions).toEqual({ contents: "write" });
-    const job = firstJob(wf);
-    expect(job.permissions === undefined || job.permissions === null).toBe(true);
+    expect(wf.permissions).toEqual({});
+    const build = wf.jobs?.build;
+    const upload = wf.jobs?.upload;
+    expect(build?.permissions).toEqual({ contents: "read" });
+    expect(upload?.permissions).toEqual({ contents: "write" });
+    expect(upload?.needs).toBe("build");
+  });
+
+  test("the build checkout does not persist credentials for the tag's code", () => {
+    const wf = load(path);
+    const checkout = (wf.jobs?.build?.steps ?? []).find((s) => s.uses?.startsWith("actions/checkout"));
+    expect(checkout?.with?.["persist-credentials"]).toBe(false);
+  });
+
+  test("the upload job runs no code from the tag", () => {
+    const wf = load(path);
+    const upload = wf.jobs?.upload;
+    const uploadSteps = upload?.steps ?? [];
+    expect(uploadSteps.some((s) => s.uses?.startsWith("actions/checkout"))).toBe(false);
+    expect(uploadSteps.some((s) => (s.uses ?? "").includes("pnpm"))).toBe(false);
+    expect(uploadSteps.some((s) => (s.uses ?? "").includes("setup-node"))).toBe(false);
+    const uploadRun = jobRunScripts(wf, "upload").join("\n");
+    expect(uploadRun).not.toMatch(/\bpnpm\b/);
+    expect(uploadRun).not.toMatch(/\bnode\b/);
+  });
+
+  test("runs only on a release event or from the main branch", () => {
+    const wf = load(path);
+    expect(collapse(wf.jobs?.build?.if ?? "")).toBe(MAIN_REF_GUARD);
+    expect(collapse(wf.jobs?.upload?.if ?? "")).toBe(MAIN_REF_GUARD);
+  });
+
+  test("refuses draft releases before building and again before uploading", () => {
+    const wf = load(path);
+    const buildScripts = jobRunScripts(wf, "build");
+    const draftIdx = buildScripts.findIndex((s) => s.includes("--json isDraft"));
+    const installIdx = buildScripts.findIndex((s) => s.includes("pnpm install"));
+    expect(draftIdx).toBeGreaterThanOrEqual(0);
+    expect(installIdx).toBeGreaterThan(draftIdx);
+    const uploadBlock = runBlockContaining(jobRunScripts(wf, "upload"), "gh release upload");
+    expect(uploadBlock.indexOf("--json isDraft")).toBeGreaterThanOrEqual(0);
+    expect(uploadBlock.indexOf("--json isDraft")).toBeLessThan(uploadBlock.indexOf("gh release upload"));
   });
 
   test("validates the tag format and refuses anything other than vX.Y.Z", () => {
     const wf = load(path);
-    const scripts = jobRunScripts(wf, firstJobName(wf)).join("\n");
+    const scripts = jobRunScripts(wf, "build").join("\n");
     expect(scripts).toContain("v[0-9]+\\.[0-9]+\\.[0-9]+");
     expect(scripts).toContain("exit 1");
   });
@@ -269,10 +316,12 @@ describe("release assets workflow (7.2)", () => {
     expect(wf.concurrency?.group ?? "").toContain("inputs.tag");
   });
 
-  test("interpolates no workflow expression inside any run block", () => {
+  test("interpolates no workflow expression inside any job's run blocks", () => {
     const wf = load(path);
-    for (const script of jobRunScripts(wf, firstJobName(wf))) {
-      expect(script, `run block must not interpolate a workflow expression: ${script}`).not.toContain(EXPR_OPEN);
+    for (const name of Object.keys(wf.jobs ?? {})) {
+      for (const script of jobRunScripts(wf, name)) {
+        expect(script, `run block must not interpolate a workflow expression: ${script}`).not.toContain(EXPR_OPEN);
+      }
     }
   });
 });
