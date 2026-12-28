@@ -1,4 +1,42 @@
-export function escapeInline(s: string): string {
+export interface CodeSpanToken {
+  type: "text" | "code";
+  value: string;
+}
+
+const MAX_SPAN_LEN = 200;
+
+export function tokenizeCodeSpans(input: string): CodeSpanToken[] {
+  const tokens: CodeSpanToken[] = [];
+  const n = input.length;
+  let text = "";
+  const flush = (): void => {
+    if (text.length > 0) {
+      tokens.push({ type: "text", value: text });
+      text = "";
+    }
+  };
+  let i = 0;
+  while (i < n) {
+    if (input[i] === "`" && input[i - 1] !== "`") {
+      const start = i + 1;
+      let j = start;
+      while (j < n && input[j] !== "`" && input[j] !== "\n") j++;
+      const len = j - start;
+      if (j < n && input[j] === "`" && len >= 1 && len <= MAX_SPAN_LEN && input[j + 1] !== "`") {
+        flush();
+        tokens.push({ type: "code", value: input.slice(start, j) });
+        i = j + 1;
+        continue;
+      }
+    }
+    text += input[i];
+    i++;
+  }
+  flush();
+  return tokens;
+}
+
+function escapeInlineText(s: string): string {
   let r = s.replace(/[\r\n\t]/g, " ");
   r = r.replaceAll("\\", "\\\\");
   r = r.replaceAll("&", "&amp;");
@@ -16,8 +54,21 @@ export function escapeInline(s: string): string {
   return r;
 }
 
+const identity = (c: string): string => c;
+const escapePipe = (c: string): string => c.replaceAll("|", "\\|");
+
+function renderWithSpans(s: string, escapePlain: (t: string) => string, escapeCode: (c: string) => string): string {
+  return tokenizeCodeSpans(s)
+    .map((tok) => (tok.type === "code" ? `\`${escapeCode(tok.value)}\`` : escapePlain(tok.value)))
+    .join("");
+}
+
+export function escapeInline(s: string): string {
+  return renderWithSpans(s, escapeInlineText, identity);
+}
+
 export function escapeTableCell(s: string): string {
-  return escapeInline(s).replaceAll("|", "\\|");
+  return renderWithSpans(s, (t) => escapeInlineText(t).replaceAll("|", "\\|"), escapePipe);
 }
 
 const LEADING_BLOCK_MARKER = /^(#|-|\+|=|\d+[.)])/;
@@ -27,9 +78,8 @@ export function escapeBlock(s: string): string {
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((raw) => {
-      let line = raw.replace(/^\s+/, "");
-      line = escapeInline(line);
-      line = line.replaceAll("|", "\\|");
+      const stripped = raw.replace(/^\s+/, "");
+      let line = renderWithSpans(stripped, (t) => escapeInlineText(t).replaceAll("|", "\\|"), identity);
       if (LEADING_BLOCK_MARKER.test(line)) line = `\\${line}`;
       return line;
     });

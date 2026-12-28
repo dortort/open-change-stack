@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeBlock, escapeInline, escapeTableCell } from "../src/escape.ts";
+import { escapeBlock, escapeInline, escapeTableCell, tokenizeCodeSpans } from "../src/escape.ts";
 
 describe("escapeInline", () => {
   it("escapes backslash first so later inserts are not double-escaped", () => {
@@ -13,7 +13,7 @@ describe("escapeInline", () => {
     expect(escapeInline("<")).toBe("&lt;");
     expect(escapeInline(">")).toBe("&gt;");
     expect(escapeInline("@user")).toBe("@&#8203;user");
-    expect(escapeInline("`code`")).toBe("\\`code\\`");
+    expect(escapeInline("a ` b")).toBe("a \\` b");
     expect(escapeInline("]")).toBe("\\]");
     expect(escapeInline("!")).toBe("\\!");
     expect(escapeInline("*")).toBe("\\*");
@@ -79,5 +79,84 @@ describe("escapeBlock", () => {
     const out = escapeBlock("```changestack-v1\nmalicious\n```");
     expect(out).not.toContain("```");
     expect(out).toContain("\\`\\`\\`");
+  });
+
+  it("renders a balanced span and still escapes the plain text around it", () => {
+    const out = escapeBlock('propagate `"license": "MIT"` to [every] manifest');
+    expect(out).toBe('propagate `"license": "MIT"` to \\[every\\] manifest');
+  });
+
+  it("escapes markup that sits outside a span while leaving span content inert", () => {
+    const out = escapeBlock("call `<script>` then <b> and @user");
+    expect(out).toBe("call `<script>` then &lt;b&gt; and @&#8203;user");
+  });
+
+  it("does not escape pipes inside a span but still escapes them in plain narrative text", () => {
+    expect(escapeBlock("a | b `c | d`")).toBe("a \\| b `c | d`");
+  });
+
+  it("cannot open a fence from a narrative line starting with three backticks", () => {
+    const out = escapeBlock("```ts\ncode\n```");
+    expect(out.split("\n").every((l) => !l.startsWith("```") && !l.startsWith("~~~"))).toBe(true);
+    expect(out).not.toContain("```");
+  });
+
+  it("renders a leading single-backtick span without forming a fence", () => {
+    const out = escapeBlock("`rm -rf` is dangerous");
+    expect(out).toBe("`rm -rf` is dangerous");
+    expect(out.startsWith("```")).toBe(false);
+  });
+});
+
+describe("code spans", () => {
+  it("renders a balanced single-backtick span as a raw code span", () => {
+    expect(escapeInline("use `foo` here")).toBe("use `foo` here");
+  });
+
+  it("keeps span content raw so entities, mentions, links and schemes stay inert", () => {
+    expect(escapeInline("`<script>@user [x](javascript:alert) ://evil`")).toBe(
+      "`<script>@user [x](javascript:alert) ://evil`",
+    );
+    expect(escapeInline("before `a` [after](x) @y")).toBe("before `a` \\[after\\](x) @&#8203;y");
+  });
+
+  it("escapes an unbalanced backtick", () => {
+    expect(escapeInline("`unbalanced")).toBe("\\`unbalanced");
+    expect(escapeInline("trailing`")).toBe("trailing\\`");
+  });
+
+  it("does not treat an empty span as a span", () => {
+    expect(escapeInline("a `` b")).toBe("a \\`\\` b");
+  });
+
+  it("never treats a double or triple backtick run as a delimiter", () => {
+    expect(escapeInline("``x``")).toBe("\\`\\`x\\`\\`");
+    expect(escapeInline("```x```")).toBe("\\`\\`\\`x\\`\\`\\`");
+  });
+
+  it("rejects a span longer than 200 content characters", () => {
+    const long = "x".repeat(201);
+    expect(escapeInline(`\`${long}\``)).toBe(`\\\`${long}\\\``);
+    const ok = "y".repeat(200);
+    expect(escapeInline(`\`${ok}\``)).toBe(`\`${ok}\``);
+  });
+
+  it("does not let a newline live inside a span", () => {
+    const out = escapeBlock("`a\nb`");
+    expect(out).toBe("\\`a\nb\\`");
+  });
+
+  it("escapes a pipe inside a span only for table cells", () => {
+    expect(escapeTableCell("col `a | b` end")).toBe("col `a \\| b` end");
+    expect(escapeTableCell("plain | pipe")).toBe("plain \\| pipe");
+  });
+
+  it("tokenizes text and code segments", () => {
+    expect(tokenizeCodeSpans("a `b` c")).toEqual([
+      { type: "text", value: "a " },
+      { type: "code", value: "b" },
+      { type: "text", value: " c" },
+    ]);
+    expect(tokenizeCodeSpans("``x``")).toEqual([{ type: "text", value: "``x``" }]);
   });
 });
