@@ -54,8 +54,8 @@ function escapeInlineText(s: string): string {
   return r;
 }
 
-const identity = (c: string): string => c;
-const escapePipe = (c: string): string => c.replaceAll("|", "\\|");
+const collapseTabs = (c: string): string => c.replaceAll("\t", " ");
+const escapeCodeCell = (c: string): string => collapseTabs(c).replaceAll("|", "\\|");
 
 function renderWithSpans(s: string, escapePlain: (t: string) => string, escapeCode: (c: string) => string): string {
   return tokenizeCodeSpans(s)
@@ -64,11 +64,11 @@ function renderWithSpans(s: string, escapePlain: (t: string) => string, escapeCo
 }
 
 export function escapeInline(s: string): string {
-  return renderWithSpans(s, escapeInlineText, identity);
+  return renderWithSpans(s, escapeInlineText, collapseTabs);
 }
 
 export function escapeTableCell(s: string): string {
-  return renderWithSpans(s, (t) => escapeInlineText(t).replaceAll("|", "\\|"), escapePipe);
+  return renderWithSpans(s, (t) => escapeInlineText(t).replaceAll("|", "\\|"), escapeCodeCell);
 }
 
 const LEADING_BLOCK_MARKER = /^(#|-|\+|=|\d+[.)])/;
@@ -79,7 +79,7 @@ export function escapeBlock(s: string): string {
     .split("\n")
     .map((raw) => {
       const stripped = raw.replace(/^\s+/, "");
-      let line = renderWithSpans(stripped, (t) => escapeInlineText(t).replaceAll("|", "\\|"), identity);
+      let line = renderWithSpans(stripped, (t) => escapeInlineText(t).replaceAll("|", "\\|"), collapseTabs);
       if (LEADING_BLOCK_MARKER.test(line)) line = `\\${line}`;
       return line;
     });

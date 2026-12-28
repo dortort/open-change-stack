@@ -151,6 +151,15 @@ describe("code spans", () => {
     expect(escapeTableCell("plain | pipe")).toBe("plain \\| pipe");
   });
 
+  it("collapses a tab inside a span to a space in every escaper", () => {
+    expect(escapeInline("`a\tb`")).toBe("`a b`");
+    expect(escapeTableCell("`a\t|b`")).toBe("`a \\|b`");
+    expect(escapeBlock("see `a\tb` here")).toBe("see `a b` here");
+    for (const out of [escapeInline("`a\tb`"), escapeTableCell("`a\t|b`"), escapeBlock("x `a\tb`")]) {
+      expect(out).not.toContain("\t");
+    }
+  });
+
   it("tokenizes text and code segments", () => {
     expect(tokenizeCodeSpans("a `b` c")).toEqual([
       { type: "text", value: "a " },
