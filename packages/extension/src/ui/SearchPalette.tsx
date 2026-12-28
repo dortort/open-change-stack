@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { createSearchIndex, type SearchDoc, searchDocs } from "../shared/search.ts";
 import { Badge } from "./components/ui/badge.tsx";
+import { InlineText } from "./InlineText.tsx";
 import { Overlay, useAutoFocus } from "./Overlay.tsx";
 
 interface SearchPaletteProps {
@@ -61,7 +62,9 @@ export function SearchPalette({ docs, onSelect, onClose }: SearchPaletteProps): 
             onClick={() => onSelect(doc)}
           >
             <Badge variant="outline">{KIND_LABEL[doc.kind]}</Badge>
-            <span className="truncate text-[13px] text-foreground">{doc.title}</span>
+            <span className="truncate text-[13px] text-foreground">
+              <InlineText text={doc.title} />
+            </span>
           </button>
         ))}
         {results.length === 0 && query.trim() !== "" ? (

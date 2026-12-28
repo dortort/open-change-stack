@@ -1,5 +1,6 @@
 import type { Finding } from "@open-changestack/schema";
 import { Button } from "./components/ui/button.tsx";
+import { InlineText } from "./InlineText.tsx";
 
 const SEVERITY_WORD: Record<Finding["severity"], string> = {
   critical: "Critical",
@@ -45,8 +46,12 @@ export function FindingsPanel({ findings, selectedFindingId, onQueue }: Findings
                   {finding.location.file}:{finding.location.start_line}
                 </span>
               </div>
-              <div className="mt-1 text-[14px] font-semibold text-foreground">{finding.title}</div>
-              <div className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">{finding.explanation}</div>
+              <div className="mt-1 text-[14px] font-semibold text-foreground">
+                <InlineText text={finding.title} />
+              </div>
+              <div className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
+                <InlineText text={finding.explanation} />
+              </div>
               {finding.suggestion_code ? <pre className="ocs-code-block mt-2">{finding.suggestion_code}</pre> : null}
               <Button
                 variant="secondary"

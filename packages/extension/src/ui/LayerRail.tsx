@@ -1,6 +1,7 @@
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { Check } from "lucide-react";
 import { isLayerViewed } from "../shared/viewed.ts";
+import { InlineText } from "./InlineText.tsx";
 import type { DisplayCohort, DisplayLayer } from "./model.ts";
 
 interface LayerRailProps {
@@ -48,7 +49,9 @@ export function LayerRail({
       <div className="ocs-rail-list">
         {cohorts.map((cohort) => (
           <div key={`${cohort.order}-${cohort.title}`}>
-            <div className="ocs-cohort-head">{cohort.title}</div>
+            <div className="ocs-cohort-head">
+              <InlineText text={cohort.title} />
+            </div>
             <div className="ocs-cohort-layers">
               {cohort.layers.map((layer) => {
                 const layerViewed = isLayerViewed(
@@ -79,7 +82,9 @@ export function LayerRail({
                       data-testid={`ocs-layer-${layer.id}`}
                       onClick={() => onSelectLayer(layer.id)}
                     >
-                      <span className="text-[14px] font-medium leading-tight text-foreground">{layer.title}</span>
+                      <span className="text-[14px] font-medium leading-tight text-foreground">
+                        <InlineText text={layer.title} />
+                      </span>
                       <RiskRow layer={layer} />
                     </button>
                   </div>

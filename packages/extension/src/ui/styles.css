@@ -62,6 +62,14 @@
   overflow-x: auto;
 }
 
+.ocs-inline-code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-control);
+  background: var(--muted);
+  font-family: var(--mono-font);
+  font-size: 0.9em;
+}
+
 .ocs-usercode {
   font-family: var(--mono-font);
   font-size: 30px;
