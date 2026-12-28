@@ -76,5 +76,5 @@ runs:
   using: node24
   main: packages/action/dist/index.mjs
 branding:
-  icon: "layers"
+  icon: "triangle"
   color: "blue"
