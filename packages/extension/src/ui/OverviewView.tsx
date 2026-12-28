@@ -1,5 +1,6 @@
 import type { ChangeStackArtifactV1 } from "@open-changestack/schema";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip.tsx";
+import { InlineText } from "./InlineText.tsx";
 import type { DisplayLayer } from "./model.ts";
 
 interface OverviewViewProps {
@@ -36,7 +37,9 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
   return (
     <div data-testid="ocs-overview" className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        <h2 className="text-[20px] font-semibold leading-tight text-foreground">{overview.headline}</h2>
+        <h2 className="text-[20px] font-semibold leading-tight text-foreground">
+          <InlineText text={overview.headline} />
+        </h2>
         <div className="flex items-center gap-4">
           <span className="text-[12px] font-medium text-muted-foreground">Findings</span>
           {counts.map((c) => (
@@ -58,7 +61,9 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
             </span>
           ))}
         </div>
-        <p className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">{overview.narrative}</p>
+        <p className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">
+          <InlineText text={overview.narrative} />
+        </p>
         {firstLayer ? (
           <div>
             <button
@@ -85,8 +90,12 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
           >
             <span className="ocs-tnum w-5 shrink-0 text-[13px] text-muted-foreground">{layer.order}</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-medium text-foreground">{layer.title}</span>
-              <span className="block truncate text-[13px] text-muted-foreground">{layer.rationale.split("\n")[0]}</span>
+              <span className="block text-[14px] font-medium text-foreground">
+                <InlineText text={layer.title} />
+              </span>
+              <span className="block truncate text-[13px] text-muted-foreground">
+                <InlineText text={layer.rationale.split("\n")[0] ?? ""} />
+              </span>
             </span>
             <RiskTag layer={layer} />
             <span className="ocs-tnum shrink-0 text-[12px] text-muted-foreground">
@@ -100,11 +109,17 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
         <h3 className="text-[13px] font-semibold text-foreground">Blast radius</h3>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[14px]">
           <dt className="text-[13px] text-muted-foreground">Affected modules</dt>
-          <dd className="text-foreground">{list(overview.blast_radius.affected_modules, ", ")}</dd>
+          <dd className="text-foreground">
+            <InlineText text={list(overview.blast_radius.affected_modules, ", ")} />
+          </dd>
           <dt className="text-[13px] text-muted-foreground">Upstream callers</dt>
-          <dd className="text-foreground">{list(overview.blast_radius.upstream_callers, ", ")}</dd>
+          <dd className="text-foreground">
+            <InlineText text={list(overview.blast_radius.upstream_callers, ", ")} />
+          </dd>
           <dt className="text-[13px] text-muted-foreground">Breaking risks</dt>
-          <dd className="text-foreground">{list(overview.blast_radius.breaking_risks, "; ")}</dd>
+          <dd className="text-foreground">
+            <InlineText text={list(overview.blast_radius.breaking_risks, "; ")} />
+          </dd>
         </dl>
       </section>
 
