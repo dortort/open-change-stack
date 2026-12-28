@@ -1,6 +1,7 @@
 {
   "name": "open-change-stack",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "packageManager": "pnpm@12.28.0",
   "engines": {

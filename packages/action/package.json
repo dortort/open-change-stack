@@ -2,6 +2,7 @@
   "name": "@open-changestack/action",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./publisher": "./src/publisher.ts",
