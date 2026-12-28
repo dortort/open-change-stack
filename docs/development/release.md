@@ -28,6 +28,10 @@ The moving `vMAJOR` tag is what lets consumers pin `@v1` and still receive patch
 
 The release is left as a draft so the owner can list the Action on the GitHub Marketplace by hand. The repository must be public first. Then open the drafted release under Releases, choose Edit, tick "Publish this Action to the GitHub Marketplace", pick a category, and click Publish release. The workflow's job summary prints these same steps. No release has been cut yet, so the Action is not listed on the Marketplace.
 
+Publishing the draft through the web UI can drop the attached assets. To stop that from mattering, the Release assets workflow runs whenever a release is published: it checks out the tag, rebuilds the extension zip and the JSON Schemas, and re-uploads all three to the release. The draft's own copies are still there to inspect the zip before publishing, but the published release does not depend on the web UI keeping them.
+
+Releases published after this workflow was added re-attach on their own, because the release tag carries the workflow. A tag created before it (such as `v1.0.0`) does not, so repair those by hand: open the Actions tab, choose the Release assets workflow, run it, and give it the release tag (`vX.Y.Z`). A manual run always uses the workflow from `main`. It rebuilds and re-attaches the same three assets, and re-running it on a release that already has them just replaces them.
+
 ## What consumers reference
 
 After a release, a consuming workflow uses the action from the repository root:
