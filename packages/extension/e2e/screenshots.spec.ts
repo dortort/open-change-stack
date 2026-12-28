@@ -116,24 +116,17 @@ test("@store listing screenshots at 1280x800", async ({ context }) => {
 
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
-  await storeShot(page, "01-overview");
+  await storeShot(page, "02-overview");
 
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
   await expect(page.locator('[data-pulse="1"]')).toHaveCount(0);
-  await storeShot(page, "02-layer-diagram");
+  await storeShot(page, "03-layer-diagram");
 
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-layer-title"]')).toBeVisible();
   await expect(page.locator('[data-testid="ocs-submit"]')).toBeVisible();
-  await storeShot(page, "03-findings-submit");
-
-  await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
-  await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
-  await page.keyboard.press("Control+k");
-  await expect(page.locator('[data-testid="ocs-search"]')).toBeVisible();
-  await page.locator('[data-testid="ocs-search-input"]').fill("store");
-  await storeShot(page, "04-search-palette");
+  await storeShot(page, "04-findings-submit");
 
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
   await page.reload();
