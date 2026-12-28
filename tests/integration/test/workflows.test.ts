@@ -303,6 +303,29 @@ describe("release assets workflow (7.2)", () => {
     expect(uploadBlock.indexOf("--json isDraft")).toBeLessThan(uploadBlock.indexOf("gh release upload"));
   });
 
+  test("builds and packages before verifying and uploading the artifact", () => {
+    const wf = load(path);
+    const buildSteps = wf.jobs?.build?.steps ?? [];
+    const at = (pred: (s: Step) => boolean): number => buildSteps.findIndex(pred);
+    const checkout = at((s) => s.uses?.startsWith("actions/checkout") === true);
+    const install = at((s) => (s.run ?? "").includes("pnpm install --frozen-lockfile"));
+    const extBuild = at((s) => (s.run ?? "").includes("@open-changestack/extension build"));
+    const schemaBuild = at((s) => (s.run ?? "").includes("@open-changestack/schema build"));
+    const zip = at((s) => (s.run ?? "").includes("@open-changestack/extension zip"));
+    const verify = at((s) => (s.run ?? "").includes("zip manifest version"));
+    const artifact = at((s) => s.uses?.startsWith("actions/upload-artifact") === true);
+    for (const i of [checkout, install, extBuild, schemaBuild, zip, verify, artifact]) {
+      expect(i).toBeGreaterThanOrEqual(0);
+    }
+    expect(checkout).toBeLessThan(install);
+    expect(install).toBeLessThan(extBuild);
+    expect(extBuild).toBeLessThan(schemaBuild);
+    expect(schemaBuild).toBeLessThan(zip);
+    expect(zip).toBeLessThan(verify);
+    expect(verify).toBeLessThan(artifact);
+    expect(wf.jobs?.upload?.needs).toBe("build");
+  });
+
   test("validates the tag format and refuses anything other than vX.Y.Z", () => {
     const wf = load(path);
     const scripts = jobRunScripts(wf, "build").join("\n");
