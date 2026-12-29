@@ -6,14 +6,14 @@ The extension adds a review workspace to the GitHub pull request page. It reads 
 
 The extension is submitted to the Chrome Web Store and pending review (the listing copy, graphic assets and [privacy policy](/privacy) are ready in the repository), so it is not listed there yet. Until it is, install the released build and load it unpacked:
 
-1. Download `open-change-stack-extension-v*.zip` from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) and unzip it.
+1. Download `open-change-stack-extension-v*.zip` from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) and unzip it. A separate workflow attaches the zip shortly after a release is published, so if the latest release does not list it yet, take it from the newest release on the [Releases page](https://github.com/dortort/open-change-stack/releases) that does, or build from source as described below.
 2. Open `chrome://extensions` in a Chromium-based browser.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and select the unzipped folder.
 
 The release build carries the embedded OAuth client id, so Device Flow sign-in works out of the box.
 
-You can also build it from source: clone the repository, install dependencies with pnpm (see [Contributing](/development/contributing) for the toolchain), run `pnpm --filter @open-changestack/extension build` to write an unpacked extension to `packages/extension/dist`, and load that folder instead. A source build without an embedded client id still works; you sign in with a personal access token, or with Device Flow after setting a client id in the popup. See [Authentication](/guide/authentication).
+You can also build it from source, which is also the way to install when no release lists the zip yet: clone the repository, install dependencies with pnpm (see [Contributing](/development/contributing) for the toolchain), run `pnpm --filter @open-changestack/extension build` to write an unpacked extension to `packages/extension/dist`, and load that folder instead. A source build without an embedded client id still works; you sign in with a personal access token, or with Device Flow after setting a client id in the popup. See [Authentication](/guide/authentication).
 
 The extension's icon, the Open Change Stack delta on a dark blue tile, appears in the toolbar; pin it from the extensions menu to keep it visible.
 
