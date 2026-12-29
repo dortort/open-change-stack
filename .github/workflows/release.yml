@@ -94,7 +94,7 @@ jobs:
             echo "2. Tick \"Publish this Action to the GitHub Marketplace\" and pick a category."
             echo "3. Click \"Publish release\"."
             echo ""
-            echo "Publishing through the web UI does not publish this draft: it creates a separate, published release for the same tag with no assets, and leaves this draft behind. The Release assets workflow runs on publish and uploads the three missing assets to that published release from the tag. For a tag cut before that workflow landed, run it from the Actions tab with tag v${VERSION}. Once the published release has its three assets, delete the leftover draft."
+            echo "Publishing through the web UI does not publish this draft: it creates a separate, published release for the same tag with no assets, and leaves this draft behind. The Release assets workflow runs on publish and uploads the missing assets to that published release from the tag. If any published release is missing one or more of the three assets, whether its automatic run failed, never ran, or its tag predates the workflow, run the Release assets workflow from the Actions tab with tag v${VERSION}; it uploads only what is missing and never replaces an asset already there. Once the published release has its three assets, delete the leftover draft."
             echo ""
             echo "Consumers then pin dortort/open-change-stack@v${VERSION} or the moving dortort/open-change-stack@v${MAJOR}."
           } >> "$GITHUB_STEP_SUMMARY"

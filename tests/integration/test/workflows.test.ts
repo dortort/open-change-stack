@@ -158,6 +158,18 @@ describe("repository workflows (7.2)", () => {
     expect(e2eIdx).toBeGreaterThanOrEqual(0);
     expect(installIdx).toBeLessThan(e2eIdx);
   });
+
+  test("the job summary offers manual asset repair for any release missing an asset", () => {
+    const wf = load(join(githubWorkflows, "release.yml"));
+    const summary = (wf.jobs?.release?.steps ?? [])
+      .map((s) => (typeof s.run === "string" ? s.run : ""))
+      .find((s) => s.includes("GITHUB_STEP_SUMMARY"));
+    expect(summary, "a run step writes GITHUB_STEP_SUMMARY").toBeDefined();
+    const text = summary as string;
+    expect(text).toMatch(/any published release is missing/i);
+    expect(text).toMatch(/uploads only what is missing/i);
+    expect(text).not.toMatch(/for a tag cut before that workflow landed, run it/i);
+  });
 });
 
 const SCHEMA_GLOB = "packages/schema/generated/*.schema.json";
