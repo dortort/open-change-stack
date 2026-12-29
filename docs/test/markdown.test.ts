@@ -395,6 +395,19 @@ describe("route-bound payload discovery is documented (AA45)", () => {
   });
 });
 
+describe("extension install documents the missing-zip fallback (AA64)", () => {
+  const extension = readFileSync(join(docsDir, "guide", "extension.md"), "utf8");
+  const start = extension.indexOf("## Loading the extension");
+  const end = extension.indexOf("## The Change Stack tab", start);
+  const section = extension.slice(start, end);
+
+  it("points to the Releases page and source build when the latest release lacks the zip", () => {
+    expect(section).toContain("[Releases page](https://github.com/dortort/open-change-stack/releases)");
+    expect(section).toMatch(/does not list it yet/i);
+    expect(section).toMatch(/build (it )?from source/i);
+  });
+});
+
 describe("Pages build checks out full history for lastUpdated", () => {
   const workflow = readFileSync(join(repoRoot, ".github", "workflows", "pages.yml"), "utf8");
 
