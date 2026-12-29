@@ -71,27 +71,22 @@ jobs:
 
 Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the analysis on same-repo pull requests and still lets the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again. Fork pull requests use a separate workflow; see the [documentation](https://open-change-stack.dortort.dev/guide/fork-prs).
 
-No release is cut yet, so `dortort/open-change-stack@v1` does not resolve. Until the owner tags the first release, no branch or commit carries the compiled bundle (`dist/` is git-ignored), so you check the repository out into a subdirectory and build the action, then reference the local path. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action#using-the-action-from-source) for the from-source workflow, the full inputs and the lower-bound gate.
+`dortort/open-change-stack@v1` resolves to the latest v1 release and is the recommended way to use the Action. Building it from source is only needed to pin a specific commit or to work on the Action itself. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action) for the full inputs, the lower-bound gate and the from-source path.
 
 ## Quick start: the extension
 
-```bash
-pnpm install --frozen-lockfile
-pnpm --filter @open-changestack/extension build
-```
+The extension is submitted to the Chrome Web Store and pending review, so it is not listed there yet. Until it is, install it from the latest GitHub release: download `open-change-stack-extension-v*.zip` from the [latest release](https://github.com/dortort/open-change-stack/releases/latest), unzip it, then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the unzipped folder. The release build already carries the OAuth client id, so Device Flow sign-in works. Building from source is an option; see [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
 
-Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select `packages/extension/dist`. Open a pull request that has a Change Stack comment and click the **Change Stack** tab. Signing in is covered in the [documentation](https://open-change-stack.dortort.dev/guide/authentication).
+Open a pull request that has a Change Stack comment and click the **Change Stack** tab. Signing in is covered in the [documentation](https://open-change-stack.dortort.dev/guide/authentication).
 
 ## Status
 
-Nothing is published yet:
-
-- The extension is prepared for the Chrome Web Store (listing, assets and privacy policy are in the repository) but **not yet published** there.
+- Releases `v1.0.0` and `v1.0.1` are published on GitHub, and the `v1` tag points at the latest.
+- The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack). `uses: dortort/open-change-stack@v1` works now.
+- The extension is submitted to the Chrome Web Store and pending review. Until it is listed, install it from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) with **Load unpacked**, as shown above.
 - Privacy policy: <https://open-change-stack.dortort.dev/privacy>.
-- The Action is **prepared** for the GitHub Marketplace (root `action.yml` with branding and metadata), but it is **not** listed there yet. Listing is a manual step the owner takes on a release.
-- **No release has been cut.**
 
-So both are used from source today. The `@v1` reference is the form a published release will take; until then, the Action is built from source as shown above, because no branch carries the compiled bundle. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action#using-the-action-from-source) and [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
+See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action) and [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
 
 ## Development
 

@@ -39,13 +39,11 @@ Add one workflow file to your repository and give it a model API key. The full s
 
 The job-level `if` keeps the analysis on same-repo pull requests while still letting the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again.
 
-::: warning No release has been cut yet
-The `@v1` reference above is what a published release will look like; it does not resolve yet. No branch or commit contains the compiled action bundle, because `dist/` is git-ignored, so until a release exists you check the repository out into a subdirectory, build the analyzer and the action, and reference the local path. You can also vendor a locally built `dist/` into your own repository. See [Installing the Action](/guide/install-action#using-the-action-from-source) for the full workflow.
-:::
+The `@v1` reference resolves to the latest v1 release, published on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack). To pin a commit or work on the Action, build it from source; see [Installing the Action](/guide/install-action#using-the-action-from-source).
 
 ## Load the extension
 
-The extension is not in the Chrome Web Store. You build it from source and load the unpacked build through `chrome://extensions`. The steps are in [Install and review](/guide/extension#loading-the-extension).
+The extension is submitted to the Chrome Web Store and pending review, so it is not listed there yet. Until it is, you install it from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) with **Load unpacked**. The steps are in [Install and review](/guide/extension#loading-the-extension).
 
 Once it is loaded, open any pull request that has a Change Stack comment. A **Change Stack** tab appears in the pull request's tab bar; opening it mounts the review workspace.
 

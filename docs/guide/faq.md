@@ -42,4 +42,4 @@ The Action reads `GITHUB_API_URL` and `GITHUB_SERVER_URL`, so it follows the ser
 
 ## Is it published anywhere?
 
-Not yet. The extension is prepared for the Chrome Web Store (the listing copy, graphic assets and [privacy policy](/privacy) are ready in the repository), but it is not published there. The Action is not in the GitHub Marketplace, and no release has been cut. Both are used from source. See [Installing the Action](/guide/install-action#using-the-action-from-source) and [Loading the extension](/guide/extension#loading-the-extension).
+The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack), and releases `v1.0.0` and `v1.0.1` are on GitHub, so `dortort/open-change-stack@v1` works now. The extension is submitted to the Chrome Web Store and pending review; until it is listed, you install it from the [latest release](https://github.com/dortort/open-change-stack/releases/latest). See [Installing the Action](/guide/install-action) and [Loading the extension](/guide/extension#loading-the-extension).
