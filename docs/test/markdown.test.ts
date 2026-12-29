@@ -395,6 +395,24 @@ describe("route-bound payload discovery is documented (AA45)", () => {
   });
 });
 
+describe("the v1 tag is described as moving, not as Marketplace state (AA59)", () => {
+  const install = readFileSync(join(docsDir, "guide", "install-action.md"), "utf8");
+  const started = readFileSync(join(docsDir, "guide", "getting-started.md"), "utf8");
+
+  it("both pages call @v1 a moving tag and offer a fixed release-tag pin", () => {
+    for (const page of [install, started]) {
+      expect(page).toMatch(/moving tag/i);
+      expect(page).toContain("`v1.0.1`");
+    }
+  });
+
+  it("neither page says @v1 resolves to a release published on the Marketplace", () => {
+    for (const page of [install, started]) {
+      expect(page).not.toMatch(/resolves to the latest v1 release,? published on the \[GitHub Marketplace\]/i);
+    }
+  });
+});
+
 describe("from-source checkout pins a commit", () => {
   const install = readFileSync(join(docsDir, "guide", "install-action.md"), "utf8");
 

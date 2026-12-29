@@ -36,7 +36,7 @@ By default every pull request is analyzed. To skip trivial ones, set lower-bound
 
 ## Using the Action from source
 
-The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack), so the `dortort/open-change-stack@v1` reference in the examples resolves to the latest v1 release. For most uses you need nothing beyond that. Build from source when you want to pin a specific commit or to work on the Action itself.
+The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack). The `dortort/open-change-stack@v1` reference in the examples is a moving tag: the release workflow repoints it at each new v1 build when it tags that build, which happens before the release is published and listed, so `@v1` can be ahead of what the Marketplace shows. For most uses that is what you want. For a fixed version, pin a release tag such as `v1.0.1` in place of `v1`. Build from source when you want to pin a specific commit or to work on the Action itself.
 
 Only the release tags carry a prebuilt bundle. The compiled `dist/` is git-ignored on every branch, and the release process commits it on the detached commit it tags. Pinning the action at `@main` or any other branch therefore does not work, because the Action runs `packages/action/dist/index.mjs` directly and that file is not committed outside a release. To build from source, check the repository out into a subdirectory, build the analyzer and the action, and reference the local path:
 
