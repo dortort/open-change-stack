@@ -44,6 +44,7 @@ Only the release tags carry a prebuilt bundle. The compiled `dist/` is git-ignor
 - uses: actions/checkout@v7
   with:
     repository: dortort/open-change-stack
+    ref: 0123456789abcdef0123456789abcdef01234567
     path: ocs
 - uses: pnpm/action-setup@v6
   with:
@@ -63,6 +64,8 @@ Only the release tags carry a prebuilt bundle. The compiled `dist/` is git-ignor
     llm-model: claude-sonnet-4-6
     llm-api-key: ${{ secrets.LLM_API_KEY }}
 ```
+
+Set `ref` to the full 40-character SHA of the commit you reviewed; leaving it out checks out the default branch, which a later run can change under you.
 
 Because the checkout is in `ocs/` rather than the workflow repository's root, `pnpm/action-setup` reads the pnpm version through `package_json_file: ocs/package.json`, and `actions/setup-node` caches against `cache-dependency-path: ocs/pnpm-lock.yaml`. Build the analyzer first: its build copies the parser grammars that the action bundle then includes next to `packages/action/dist/index.mjs`, the file `./ocs` runs through its root `action.yml`.
 
