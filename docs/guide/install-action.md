@@ -1,6 +1,6 @@
 # Installing the Action
 
-The Action runs on pull requests, analyzes the diff and posts a sticky comment. This page covers adding it to a repository, the token and permissions it needs, and how to run it from source until a release exists.
+The Action runs on pull requests, analyzes the diff and posts a sticky comment. This page covers adding it to a repository, the token and permissions it needs, and how to build it from source when you need to.
 
 ## Add the workflow
 
@@ -36,9 +36,9 @@ By default every pull request is analyzed. To skip trivial ones, set lower-bound
 
 ## Using the Action from source
 
-The Action is prepared for the GitHub Marketplace: a root `action.yml` carries the listing metadata and branding. It is not listed there yet, and no release tag exists. Listing is a manual step the owner takes on a release. The `dortort/open-change-stack@v1` reference in the examples is the form a published release will take: a release builds the bundled `dist/` and tags it `v1`.
+The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack), so the `dortort/open-change-stack@v1` reference in the examples resolves to the latest v1 release. For most uses you need nothing beyond that. Build from source when you want to pin a specific commit or to work on the Action itself.
 
-No ref carries a prebuilt bundle. The compiled `dist/` is git-ignored on every branch, and only the release process adds it, on the detached commit it tags. Pinning the action at `@main` or any other branch therefore does not work, because the Action runs `packages/action/dist/index.mjs` directly and that file is not committed. Until a release is tagged, check the repository out into a subdirectory, build the analyzer and the action, and reference the local path:
+Only the release tags carry a prebuilt bundle. The compiled `dist/` is git-ignored on every branch, and the release process commits it on the detached commit it tags. Pinning the action at `@main` or any other branch therefore does not work, because the Action runs `packages/action/dist/index.mjs` directly and that file is not committed outside a release. To build from source, check the repository out into a subdirectory, build the analyzer and the action, and reference the local path:
 
 ```yaml
 - uses: actions/checkout@v7
@@ -68,4 +68,4 @@ Because the checkout is in `ocs/` rather than the workflow repository's root, `p
 
 This repository's own dogfooding workflow builds from source the same way and references `./`.
 
-When a release is cut, replace this with the `@v1` reference.
+For most uses, reference `dortort/open-change-stack@v1` instead of building from source.
