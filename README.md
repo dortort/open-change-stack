@@ -71,7 +71,7 @@ jobs:
 
 Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the analysis on same-repo pull requests and still lets the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again. Fork pull requests use a separate workflow; see the [documentation](https://open-change-stack.dortort.dev/guide/fork-prs).
 
-`dortort/open-change-stack@v1` resolves to the latest v1 release and is the recommended way to use the Action. Building it from source is only needed to pin a specific commit or to work on the Action itself. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action) for the full inputs, the lower-bound gate and the from-source path.
+`dortort/open-change-stack@v1` is a moving tag that the release workflow repoints at each new v1 build when it tags that build, so it is the recommended reference. It moves when the tag is pushed, which is before the release is published and listed, so `@v1` can be ahead of the Marketplace. For a fixed version, pin a release tag such as `v1.0.1` in place of `v1`; building from source is only needed to pin a specific commit or to work on the Action itself. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action) for the full inputs, the lower-bound gate and the from-source path.
 
 ## Quick start: the extension
 
