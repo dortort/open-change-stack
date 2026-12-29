@@ -395,6 +395,17 @@ describe("route-bound payload discovery is documented (AA45)", () => {
   });
 });
 
+describe("from-source checkout pins a commit", () => {
+  const install = readFileSync(join(docsDir, "guide", "install-action.md"), "utf8");
+
+  it("the source-build checkout sets ref to a full commit SHA", () => {
+    const start = install.indexOf("## Using the Action from source");
+    const section = install.slice(start);
+    expect(section).toMatch(/repository: dortort\/open-change-stack\n\s+ref: [0-9a-f]{40}\n/);
+    expect(section).toMatch(/full 40-character SHA/i);
+  });
+});
+
 describe("extension install documents the missing-zip fallback (AA64)", () => {
   const extension = readFileSync(join(docsDir, "guide", "extension.md"), "utf8");
   const start = extension.indexOf("## Loading the extension");
