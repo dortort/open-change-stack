@@ -43,7 +43,7 @@ The job-level `if` keeps the analysis on same-repo pull requests while still let
 
 ## Load the extension
 
-The extension is submitted to the Chrome Web Store and pending review, so it is not listed there yet. Until it is, you install it from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) with **Load unpacked**. The steps are in [Install and review](/guide/extension#loading-the-extension).
+The extension is on the [Chrome Web Store](https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd): open it and click **Add to Chrome**, and store builds update themselves. To test a specific version, install it from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) with **Load unpacked** instead. The steps are in [Install and review](/guide/extension#loading-the-extension).
 
 Once it is loaded, open any pull request that has a Change Stack comment. A **Change Stack** tab appears in the pull request's tab bar; opening it mounts the review workspace.
 
