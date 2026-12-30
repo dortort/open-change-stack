@@ -14,7 +14,7 @@ To test a specific version or to work on the extension, install it one of these 
 
 Load a release build unpacked:
 
-1. Download `open-change-stack-extension-v*.zip` from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) and unzip it. A separate workflow attaches the zip shortly after a release is published, so if the latest release does not list it yet, take it from the newest release on the [Releases page](https://github.com/dortort/open-change-stack/releases) that does, or build from source as described below.
+1. Download `open-change-stack-extension-vX.Y.Z.zip` from that version's GitHub release: the [Releases page](https://github.com/dortort/open-change-stack/releases) lists every tag, or open `https://github.com/dortort/open-change-stack/releases/tag/vX.Y.Z` directly. Unzip it. If that release does not list it yet, wait: the Release assets workflow attaches the zip shortly after publication. Do not substitute an older release or a different commit, which installs a different version. To build the same version from source instead, `git checkout vX.Y.Z` first (see below).
 2. Open `chrome://extensions` in a Chromium-based browser.
 3. Turn on **Developer mode** (top right).
 4. Click **Load unpacked** and select the unzipped folder.
