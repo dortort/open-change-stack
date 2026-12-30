@@ -75,7 +75,7 @@ Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the a
 
 ## Quick start: the extension
 
-The extension is submitted to the Chrome Web Store and pending review, so it is not listed there yet. Until it is, install it from the latest GitHub release: download `open-change-stack-extension-v*.zip` from the [latest release](https://github.com/dortort/open-change-stack/releases/latest), unzip it, then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the unzipped folder. The release build already carries the OAuth client id, so Device Flow sign-in works. Building from source is an option; see [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
+The extension is on the [Chrome Web Store](https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd). Open that page and click **Add to Chrome**; store builds update themselves. To test a specific version instead, download `open-change-stack-extension-v*.zip` from the [latest release](https://github.com/dortort/open-change-stack/releases/latest), unzip it, then open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and select the unzipped folder. The release build already carries the OAuth client id, so Device Flow sign-in works. Building from source is also an option; see [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
 
 Open a pull request that has a Change Stack comment and click the **Change Stack** tab. Signing in is covered in the [documentation](https://open-change-stack.dortort.dev/guide/authentication).
 
@@ -83,7 +83,7 @@ Open a pull request that has a Change Stack comment and click the **Change Stack
 
 - Releases `v1.0.0` and `v1.0.1` are published on GitHub, and the `v1` tag points at the latest.
 - The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack). `uses: dortort/open-change-stack@v1` works now.
-- The extension is submitted to the Chrome Web Store and pending review. Until it is listed, install it from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) with **Load unpacked**, as shown above.
+- The extension is published on the [Chrome Web Store](https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd) (version 1.0.1). Install it there with **Add to Chrome**, or from the [latest release](https://github.com/dortort/open-change-stack/releases/latest) with **Load unpacked**, as shown above.
 - Privacy policy: <https://open-change-stack.dortort.dev/privacy>.
 
 See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action) and [Loading the extension](https://open-change-stack.dortort.dev/guide/extension#loading-the-extension).
