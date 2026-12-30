@@ -200,19 +200,23 @@ and that each is a 24-bit PNG with no alpha channel.
 ## Each upload needs a higher version
 
 The Web Store rejects an upload whose version is not higher than the published
-one. Before each upload, raise `version` in `packages/extension/manifest.json`
-(for example `1.0.0` → `1.0.1`), rebuild, and re-zip with
-`pnpm --filter @open-changestack/extension zip`. The zip has `manifest.json` at
-its root, contains no source maps, and contains no files from this `store/`
-folder.
+one. Raise `version` in `packages/extension/manifest.json` (for example
+`1.0.0` → `1.0.1`) before cutting the release, so the release zip carries a
+higher version. That zip has `manifest.json` at its root, contains no source
+maps, and contains no files from this `store/` folder. A local
+`pnpm --filter @open-changestack/extension zip` is only for checking the
+package: it has no Device Flow sign-in unless you set `VITE_GITHUB_CLIENT_ID` to
+the same client id, so upload the release zip instead.
 
 ## Owner checklist (dashboard steps, in order)
 
-1. Build and zip: `pnpm --filter @open-changestack/extension build` then
-   `pnpm --filter @open-changestack/extension zip`.
+1. Get the release zip: download `open-change-stack-extension-v*.zip` from the
+   GitHub release for this version. The release workflow builds it with the
+   embedded OAuth client id from `vars.OCS_GITHUB_CLIENT_ID`, so Device Flow
+   sign-in works.
 2. Upload the package: the item already exists, so open it in the Chrome Web Store
-   Developer Dashboard and upload the zip from step 1 as a new package (the first
-   listing used **Add new item**).
+   Developer Dashboard and upload that zip as a new package (the first listing
+   used **Add new item**).
 3. Store listing tab: paste the name, summary and detailed description from this
    file; set the category to Developer Tools and the language to English (United
    States).
