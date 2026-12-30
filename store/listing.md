@@ -4,6 +4,11 @@ This file is the source of truth for the Chrome Web Store listing. It is tracked
 in the repository and is not shipped inside the extension zip. The owner copies
 these fields into the Web Store dashboard by hand; nothing here uploads anything.
 
+The item is published at
+https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd
+(version 1.0.1). The steps below are how it was first listed and how each later
+version is uploaded to the existing item.
+
 ## Store identity
 
 - **Name:** Open Change Stack
@@ -205,8 +210,9 @@ folder.
 
 1. Build and zip: `pnpm --filter @open-changestack/extension build` then
    `pnpm --filter @open-changestack/extension zip`.
-2. Create the item: in the Chrome Web Store Developer Dashboard, choose **Add new
-   item** and upload the zip from step 1.
+2. Upload the package: the item already exists, so open it in the Chrome Web Store
+   Developer Dashboard and upload the zip from step 1 as a new package (the first
+   listing used **Add new item**).
 3. Store listing tab: paste the name, summary and detailed description from this
    file; set the category to Developer Tools and the language to English (United
    States).
