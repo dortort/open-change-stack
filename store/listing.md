@@ -204,9 +204,12 @@ one. Raise `version` in `packages/extension/manifest.json` (for example
 `1.0.0` → `1.0.1`) before cutting the release, so the release zip carries a
 higher version. That zip has `manifest.json` at its root, contains no source
 maps, and contains no files from this `store/` folder. A local
-`pnpm --filter @open-changestack/extension zip` is only for checking the
-package: it has no Device Flow sign-in unless you set `VITE_GITHUB_CLIENT_ID` to
-the same client id, so upload the release zip instead.
+`pnpm --filter @open-changestack/extension zip` only archives the existing
+`dist`, so it is for checking the package. The client id is baked in at build
+time, so for Device Flow sign-in in a local zip, set `VITE_GITHUB_CLIENT_ID` to
+the same client id when you run `pnpm --filter @open-changestack/extension
+build`, then `zip` that build; setting it only for `zip` has no effect. Upload
+the release zip.
 
 ## Owner checklist (dashboard steps, in order)
 
