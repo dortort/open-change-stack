@@ -1,4 +1,4 @@
-import { LlmOutputSchema, MapOutputSchema } from "@open-changestack/schema";
+import { LlmOutputSchema, LlmReduceOutputSchema, MapOutputSchema } from "@open-changestack/schema";
 import { describe, expect, test } from "vitest";
 import { toProviderSchema } from "../src/llm/provider-schema.ts";
 
@@ -17,6 +17,8 @@ const STRIPPED = [
   "exclusiveMaximum",
 ];
 
+type AnyObj = Record<string, any>;
+
 function collectKeys(node: unknown, acc: Set<string>): void {
   if (Array.isArray(node)) {
     for (const item of node) collectKeys(item, acc);
@@ -29,37 +31,106 @@ function collectKeys(node: unknown, acc: Set<string>): void {
   }
 }
 
-function forEachObjectSchema(node: unknown, fn: (obj: Record<string, unknown>) => void): void {
+function forEachObjectSchema(node: unknown, fn: (obj: AnyObj) => void): void {
   if (Array.isArray(node)) {
     for (const item of node) forEachObjectSchema(item, fn);
     return;
   }
   if (node === null || typeof node !== "object") return;
-  const obj = node as Record<string, unknown>;
+  const obj = node as AnyObj;
   if (obj.type === "object" || obj.properties !== undefined) fn(obj);
   for (const value of Object.values(obj)) forEachObjectSchema(value, fn);
 }
 
+function isNullableUnion(node: unknown): boolean {
+  if (node === null || typeof node !== "object") return false;
+  const obj = node as AnyObj;
+  if (Array.isArray(obj.anyOf) && obj.anyOf.some((x: AnyObj) => x.type === "null")) return true;
+  if (Array.isArray(obj.type) && obj.type.includes("null")) return true;
+  return false;
+}
+
+function countUnionProps(schema: unknown): number {
+  let n = 0;
+  forEachObjectSchema(schema, (obj) => {
+    const props = obj.properties as AnyObj | undefined;
+    if (props === undefined) return;
+    for (const v of Object.values(props)) if (isNullableUnion(v)) n += 1;
+  });
+  return n;
+}
+
+const llm = toProviderSchema(LlmOutputSchema) as AnyObj;
+const reduce = toProviderSchema(LlmReduceOutputSchema) as AnyObj;
+const map = toProviderSchema(MapOutputSchema) as AnyObj;
+
 describe("toProviderSchema", () => {
   test("strips unsupported keywords", () => {
-    const schema = toProviderSchema(LlmOutputSchema);
     const keys = new Set<string>();
-    collectKeys(schema, keys);
+    collectKeys(llm, keys);
     for (const stripped of STRIPPED) expect(keys.has(stripped)).toBe(false);
   });
 
-  test("every object has additionalProperties:false and required = all keys", () => {
-    const schema = toProviderSchema(LlmOutputSchema);
+  test.each([
+    ["llm", llm],
+    ["reduce", reduce],
+    ["map", map],
+  ])("%s: every object has additionalProperties:false and required = all keys", (_label, schema) => {
     forEachObjectSchema(schema, (obj) => {
+      if (obj.properties === undefined) return;
       expect(obj.additionalProperties).toBe(false);
-      const props = (obj.properties ?? {}) as Record<string, unknown>;
+      const props = obj.properties as AnyObj;
       expect(new Set(obj.required as string[])).toEqual(new Set(Object.keys(props)));
     });
   });
 
-  test("works for MapOutputSchema too", () => {
-    const schema = toProviderSchema(MapOutputSchema) as Record<string, unknown>;
-    expect(schema.additionalProperties).toBe(false);
-    expect(schema.type).toBe("object");
+  test("the new keys are present, required and nullable", () => {
+    const overview = llm.properties.overview;
+    for (const key of ["summary", "key_points", "narrative"]) {
+      expect(overview.properties[key], key).toBeDefined();
+      expect(overview.required).toContain(key);
+      expect(isNullableUnion(overview.properties[key]), key).toBe(true);
+    }
+    const layer = llm.properties.layers.items;
+    expect(isNullableUnion(layer.properties.depends_on)).toBe(true);
+    expect(layer.required).toContain("depends_on");
+    const hunk = layer.properties.hunks.items;
+    expect(isNullableUnion(hunk.properties.complexity)).toBe(true);
+    expect(hunk.required).toContain("complexity");
+
+    const mapHunk = map.properties.hunk_summaries.items;
+    expect(isNullableUnion(mapHunk.properties.complexity)).toBe(true);
+    expect(mapHunk.required).toContain("complexity");
+  });
+
+  test("the reduce layer hunks carry no complexity", () => {
+    const hunk = reduce.properties.layers.items.properties.hunks.items;
+    expect(hunk.properties.complexity).toBeUndefined();
+    expect(hunk.required).not.toContain("complexity");
+  });
+
+  test("union-typed property counts stay within the provider limit of 16", () => {
+    expect(countUnionProps(llm)).toBe(9);
+    expect(countUnionProps(reduce)).toBe(8);
+    expect(countUnionProps(map)).toBe(2);
+    for (const schema of [llm, reduce, map]) expect(countUnionProps(schema)).toBeLessThanOrEqual(16);
+  });
+
+  test("no oneOf and no anyOf alongside type or properties in the same object", () => {
+    const check = (node: unknown): void => {
+      if (Array.isArray(node)) {
+        for (const item of node) check(item);
+        return;
+      }
+      if (node === null || typeof node !== "object") return;
+      const obj = node as AnyObj;
+      expect(obj.oneOf).toBeUndefined();
+      if (obj.anyOf !== undefined) {
+        expect(obj.type).toBeUndefined();
+        expect(obj.properties).toBeUndefined();
+      }
+      for (const value of Object.values(obj)) check(value);
+    };
+    for (const schema of [llm, reduce, map]) check(schema);
   });
 });

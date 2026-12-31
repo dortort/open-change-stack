@@ -53,6 +53,35 @@ describe("mermaid evaluator: injection still fails closed", () => {
   }
 });
 
+describe("mermaid evaluator: sequence diagrams", () => {
+  test("a realistic sequence diagram with alias, alt/else/end and activation passes", async () => {
+    const text = [
+      "sequenceDiagram",
+      "  participant C as Client",
+      "  participant S as Server",
+      "  C->>S: request",
+      "  activate S",
+      "  alt accepted",
+      "    S-->>C: 200 OK",
+      "  else rejected",
+      "    S-->>C: 500 error",
+      "  end",
+      "  deactivate S",
+    ].join("\n");
+    expect(await mermaid.evaluate(diagram("sequence", text))).toBe(true);
+  });
+
+  test('a message label containing "Map<string>" is nulled (HTML ban)', async () => {
+    const text = "sequenceDiagram\n  A->>B: returns Map<string>";
+    expect(await mermaid.evaluate(diagram("sequence", text))).toBe(false);
+  });
+
+  test("a sequence link directive line is nulled", async () => {
+    const text = "sequenceDiagram\n  A->>B: x\n  link A: Docs @ https://x";
+    expect(await mermaid.evaluate(diagram("sequence", text))).toBe(false);
+  });
+});
+
 describe("mermaid evaluator: a tag name inside << >> is not exempt", () => {
   const tags = ["script", "style", "iframe", "svg", "img", "object"];
   for (const tag of tags) {

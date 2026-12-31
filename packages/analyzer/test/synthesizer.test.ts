@@ -1,7 +1,9 @@
 import type { HunkCoords, ParsedHunk } from "@open-changestack/schema";
+import { LlmReduceOutputSchema, MapOutputSchema } from "@open-changestack/schema";
 import { describe, expect, test } from "vitest";
 import { planBatches } from "../src/llm/budget.ts";
 import { buildPrompt, type PromptContext, type PromptHunk } from "../src/llm/prompt.ts";
+import { toProviderSchema } from "../src/llm/provider-schema.ts";
 import type { LlmProvider, LlmRequest, LlmResponse } from "../src/llm/providers.ts";
 import { synthesize } from "../src/llm/synthesizer.ts";
 import { AnalyzerError } from "../src/types.ts";
@@ -13,6 +15,10 @@ const VALID_LLM = JSON.stringify({
   findings: [],
 });
 const VALID_MAP = JSON.stringify({ hunk_summaries: [], findings: [] });
+const VALID_MAP_COMPLEX = JSON.stringify({
+  hunk_summaries: [{ hunk_id: "h_000000000001", summary: "s", complexity: "high", concern: "c" }],
+  findings: [],
+});
 
 function ok(text: string): LlmResponse {
   return { text, finishReason: "stop" };
@@ -158,8 +164,69 @@ describe("map-reduce batching", () => {
       h.tokens = 5000;
       hunks.push(h);
     }
-    const batches = planBatches(hunks, [], 15_000);
+    const batches = planBatches(hunks, [], 15_000, 120);
     expect(batches.length).toBeGreaterThan(1);
     for (const batch of batches) expect(batch.tokens).toBeLessThanOrEqual(15_000);
+  });
+});
+
+describe("output-token mode selection", () => {
+  const manyHunks = (n: number): PromptContext => ({
+    readingOrder: [],
+    hunks: Array.from({ length: n }, () => ph("x")),
+    moves: [],
+    pr: null,
+  });
+
+  test("100 hunks under the token threshold run a single pass", async () => {
+    const ctx = manyHunks(100);
+    expect(buildPrompt(ctx).estimatedTokens).toBeLessThanOrEqual(60_000);
+    const { provider } = scripted([ok(VALID_LLM)]);
+    const result = await synthesize(ctx, provider);
+    expect(result.mode).toBe("single");
+    expect(result.hunkSummaries).toEqual([]);
+  });
+
+  test("101 hunks exceed the output budget and run map-reduce", async () => {
+    const ctx = manyHunks(101);
+    expect(buildPrompt(ctx).estimatedTokens).toBeLessThanOrEqual(60_000);
+    const { provider } = scripted([ok(VALID_MAP), ok(VALID_LLM)]);
+    const result = await synthesize(ctx, provider);
+    expect(result.mode).toBe("map-reduce");
+  });
+});
+
+describe("map summary collection", () => {
+  test("filters foreign and duplicate hunk_ids, keeps the first non-empty entry", async () => {
+    const ctx: PromptContext = {
+      readingOrder: [],
+      hunks: Array.from({ length: 101 }, () => ph("x")),
+      moves: [],
+      pr: null,
+    };
+    const first = ctx.hunks[0]?.hunk.id ?? "";
+    const second = ctx.hunks[1]?.hunk.id ?? "";
+    const map = JSON.stringify({
+      hunk_summaries: [
+        { hunk_id: first, summary: "first", complexity: "low", concern: "c" },
+        { hunk_id: first, summary: "second", concern: "c" },
+        { hunk_id: "h_ffffffffffff", summary: "foreign", concern: "c" },
+        { hunk_id: second, summary: "", concern: "c" },
+        { hunk_id: second, summary: "real second", complexity: "high", concern: "c" },
+      ],
+      findings: [],
+    });
+    const { provider, calls } = scripted([ok(map), ok(VALID_LLM)]);
+    const result = await synthesize(ctx, provider);
+    expect(result.mode).toBe("map-reduce");
+    expect(result.hunkSummaries).toEqual([
+      { hunk_id: first, summary: "first", complexity: "low" },
+      { hunk_id: second, summary: "real second", complexity: "high" },
+    ]);
+    expect(calls.at(-1)?.jsonSchema).toEqual(toProviderSchema(LlmReduceOutputSchema));
+  });
+
+  test("VALID_MAP with complexity parses", () => {
+    expect(MapOutputSchema.safeParse(JSON.parse(VALID_MAP_COMPLEX)).success).toBe(true);
   });
 });
