@@ -272,6 +272,23 @@ describe("GapRow", () => {
     expect(container?.querySelectorAll(".ocs-urow")).toHaveLength(6);
   });
 
+  it("caps a huge Expand all and offers a continue control", () => {
+    const gap: FileGap = {
+      position: "before",
+      anchorHunkId: "h1",
+      segments: [{ kind: "unchanged", newStart: 1, newEnd: 5000, oldStart: 1 }],
+    };
+    render(gap, { lines: Array.from({ length: 5100 }, (_, i) => `l${i + 1}`) });
+    click('[data-testid="ocs-gap-all"]');
+    expect(container?.querySelectorAll(".ocs-urow")).toHaveLength(500);
+    const more = container?.querySelector('[data-testid="ocs-gap-more"]') as HTMLButtonElement;
+    expect(more.textContent).toContain("Show 4500 more lines");
+    act(() => {
+      more.click();
+    });
+    expect(container?.querySelectorAll(".ocs-urow")).toHaveLength(1000);
+  });
+
   it("shows Context unavailable with no head sha and after a failed fetch", () => {
     const gap: FileGap = {
       position: "before",

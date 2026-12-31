@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FileGap, GapSegment } from "../../shared/context-gaps.ts";
 import { useWorkspaceActions, useWorkspaceEnv } from "../workspace-context.tsx";
-import { UnifiedRow } from "./DiffRows.tsx";
+import { ROW_CAP, UnifiedRow } from "./DiffRows.tsx";
 import { SplitContextRow } from "./SplitDiff.tsx";
 import type { DiffMode } from "./useDiffMode.ts";
 
@@ -9,11 +9,12 @@ interface SegReveal {
   top: number;
   bottom: number;
   all: boolean;
+  more: number;
 }
 
 const STEP = 20;
 const SMALL_MAX = 40;
-const EMPTY: SegReveal = { top: 0, bottom: 0, all: false };
+const EMPTY: SegReveal = { top: 0, bottom: 0, all: false, more: 0 };
 
 interface GapRowProps {
   gap: FileGap;
@@ -39,6 +40,7 @@ export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowP
   const bumpTop = (idx: number): void => patch(idx, { top: segReveal(idx).top + STEP }, true);
   const bumpBottom = (idx: number): void => patch(idx, { bottom: segReveal(idx).bottom + STEP }, true);
   const setAll = (idx: number): void => patch(idx, { all: true }, true);
+  const showMore = (idx: number): void => patch(idx, { more: segReveal(idx).more + 1 }, false);
 
   const testid = `ocs-gap-${gap.position}-${gap.anchorHunkId}`;
   const hasUnchanged = gap.segments.some((s) => s.kind === "unchanged");
@@ -100,11 +102,14 @@ export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowP
 
     const topNums: number[] = [];
     const botNums: number[] = [];
+    let moreCount = 0;
     if (lines !== null && end !== null) {
       const maxLine = Math.min(end, lines.length);
       const available = Math.max(0, maxLine - seg.newStart + 1);
       if (revealAll) {
-        for (let i = 0; i < available; i++) topNums.push(seg.newStart + i);
+        const shown = Math.min(available, ROW_CAP * (r.more + 1));
+        for (let i = 0; i < shown; i++) topNums.push(seg.newStart + i);
+        moreCount = available - shown;
       } else {
         const topShown = Math.min(r.top, available);
         for (let i = 0; i < topShown; i++) topNums.push(seg.newStart + i);
@@ -114,7 +119,15 @@ export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowP
     }
 
     let controls: React.JSX.Element | null = null;
-    if (!revealAll) {
+    if (moreCount > 0) {
+      controls = (
+        <div className="ocs-gap-controls" key={`ctl-${idx}`}>
+          <button type="button" className="ocs-reveal" data-testid="ocs-gap-more" onClick={() => showMore(idx)}>
+            Show {moreCount} more lines
+          </button>
+        </div>
+      );
+    } else if (!revealAll) {
       controls = small ? (
         <div className="ocs-gap-controls" key={`ctl-${idx}`}>
           <button type="button" className="ocs-reveal" onClick={() => setAll(idx)}>
