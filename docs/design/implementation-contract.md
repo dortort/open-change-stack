@@ -1281,7 +1281,7 @@ These come from the spec's workspace description and are MUSTs. Each has the `da
 
 test ids: `ocs-file-{index}`, `ocs-file-viewed-{index}`, `ocs-file-toggle-{index}`, `ocs-files-more`, `ocs-hunk-more-{hunkId}`, `ocs-diff-mode-unified`, `ocs-diff-mode-split`, `ocs-gap-before-{hunkId}`, `ocs-gap-after-{hunkId}`, `ocs-gap-error`.
 
-Overview and layer contexts both default to null, so text renders plainly without them; the extension also decodes a 1.0.1 payload, showing the summary and notes in plain form when the new keys are absent (AA67(a), (h)).
+Overview and layer contexts both default to null, so text renders plainly without them. A 1.1.0 extension also decodes a 1.0.x payload, which has no `summary`: the overview then shows `overview.narrative` split into paragraphs at blank lines, with `• ` lines as list items and the text clamped over 600 characters behind the "Show more"/"Show less" toggle, and any existing hunk notes still show, while a hunk with no `complexity` reads "Unrated" (AA67(a), (h)).
 
 ---
 
