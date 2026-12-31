@@ -3,6 +3,7 @@ import {
   type DiffManifest,
   DiffParseError,
   decodeArtifact,
+  type ParsedDiffFile,
   parseUnifiedDiff,
   type TransportEnvelope,
 } from "@open-changestack/schema";
@@ -20,6 +21,7 @@ export interface WorkspaceData {
   envelope: TransportEnvelope;
   artifact: ChangeStackArtifactV1;
   manifest: DiffManifest;
+  files: ParsedDiffFile[];
   hydration: HydrationResult;
   threads: ReviewThread[];
   mappedThreads: MappedThread[];
@@ -116,9 +118,11 @@ export async function loadWorkspace(
   }
 
   let manifest: DiffManifest;
+  let files: ParsedDiffFile[] = [];
   try {
     const parsed = await parseUnifiedDiff(diffResult.data.text);
     manifest = parsed.manifest;
+    files = parsed.files;
   } catch (err) {
     if (err instanceof DiffParseError) {
       return { kind: "error", message: "This diff cannot be mapped safely.", signIn: false };
@@ -163,6 +167,7 @@ export async function loadWorkspace(
       envelope,
       artifact,
       manifest,
+      files,
       hydration,
       threads,
       mappedThreads,

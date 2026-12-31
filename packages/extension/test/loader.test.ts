@@ -86,6 +86,19 @@ describe("loadWorkspace submit gating (contract 5.8)", () => {
   });
 });
 
+describe("loadWorkspace exposes the parsed diff files (AA67 i)", () => {
+  it("includes files alongside the manifest in the ready data", async () => {
+    rpcMock.mockImplementation(async (req: { type: string }) => {
+      if (req.type === "gh.diff") return { ok: true, data: { text: DIFF } };
+      if (req.type === "gh.prState") return { ok: true, data: { headSha: "sha_a", threads: [], pullRequestId: "PR" } };
+      return { ok: true, data: {} };
+    });
+    const outcome = await loadWorkspace(COORDS, ENVELOPE, ARTIFACT, SIGNED_IN);
+    if (outcome.kind !== "ready") throw new Error("expected ready");
+    expect(outcome.data.files.map((f) => f.path)).toEqual(["x.ts"]);
+  });
+});
+
 describe("loadWorkspace fails closed on an unmappable live diff (I1)", () => {
   const DUP_DIFF =
     "diff --git a/d.ts b/d.ts\n--- a/d.ts\n+++ b/d.ts\n@@ -1,1 +1,1 @@\n-a\n+b\n@@ -1,1 +1,1 @@\n-a\n+b\n";

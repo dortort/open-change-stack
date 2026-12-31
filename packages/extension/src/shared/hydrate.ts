@@ -54,7 +54,7 @@ export interface MappedThread {
   hunkId: string | null;
 }
 
-function hunkContains(hunk: ParsedHunk, side: "LEFT" | "RIGHT", line: number): boolean {
+export function hunkContains(hunk: ParsedHunk, side: "LEFT" | "RIGHT", line: number): boolean {
   if (side === "RIGHT") {
     const start = hunk.coords.newStart;
     const end = start + hunk.coords.newLines - 1;

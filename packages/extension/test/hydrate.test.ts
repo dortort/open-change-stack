@@ -1,7 +1,8 @@
+import type { ParsedHunk } from "@open-changestack/schema";
 import { type ChangeStackArtifactV1, parseUnifiedDiff } from "@open-changestack/schema";
 import { readFixture } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, it } from "vitest";
-import { hydrate, mapThreads } from "../src/shared/hydrate.ts";
+import { hunkContains, hydrate, mapThreads } from "../src/shared/hydrate.ts";
 import type { ReviewThread } from "../src/shared/rpc.ts";
 
 let manifest: Awaited<ReturnType<typeof parseUnifiedDiff>>["manifest"];
@@ -46,6 +47,25 @@ describe("hydrate", () => {
     const result = hydrate(artifact, manifest);
     expect(result.staleIds).toContain("h_ffffffffffff");
     expect([...result.staleIds]).toEqual([...result.staleIds].sort());
+  });
+});
+
+describe("hunkContains (exported for wave 2, AA67)", () => {
+  const h = {
+    coords: { newStart: 10, newLines: 5, oldStart: 20, oldLines: 3 },
+  } as unknown as ParsedHunk;
+
+  it("tests the RIGHT range [newStart, newStart+newLines-1]", () => {
+    expect(hunkContains(h, "RIGHT", 10)).toBe(true);
+    expect(hunkContains(h, "RIGHT", 14)).toBe(true);
+    expect(hunkContains(h, "RIGHT", 15)).toBe(false);
+    expect(hunkContains(h, "RIGHT", 9)).toBe(false);
+  });
+
+  it("tests the LEFT range [oldStart, oldStart+oldLines-1]", () => {
+    expect(hunkContains(h, "LEFT", 20)).toBe(true);
+    expect(hunkContains(h, "LEFT", 22)).toBe(true);
+    expect(hunkContains(h, "LEFT", 23)).toBe(false);
   });
 });
 
