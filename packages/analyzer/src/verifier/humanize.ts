@@ -349,10 +349,12 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
     pointGs.forEach((g, i) => {
       g.text = joint.values[i + 1] as string;
     });
-    const baseH = renderGuardable(baseG, false, STRING_LIMITS["overview.narrative"]);
     pointsH = finalizePoints(pointGs);
+    const bulletsStr = bullets(pointsH);
+    const baseLimit = Math.max(0, STRING_LIMITS["overview.narrative"] - bulletsStr.length);
+    const baseH = renderGuardable(baseG, false, baseLimit);
     summaryH = joint.removed ? appendMarker("", PROSE_LIMITS.summary) : "";
-    narrative = baseH + bullets(pointsH);
+    narrative = baseH + bulletsStr;
   }
   narrative = truncateKeepingMarker(narrative, STRING_LIMITS["overview.narrative"]);
 
