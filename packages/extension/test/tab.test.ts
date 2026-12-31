@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { findTab, injectTab, tabHref } from "../src/content/tab.ts";
+import { findTab, injectTab, setTabActive, tabHref } from "../src/content/tab.ts";
 
 const UNSELECTED_CLASS = "TabNavLink__LGP-9p position-relative flex-shrink-0 text-normal overrideLineHeight__GtbvBn";
 const SELECTED_CLASS = `TabNavLink__LGP-9p selected__NLIm71 ${UNSELECTED_CLASS.split(" ").slice(1).join(" ")}`;
@@ -152,5 +152,52 @@ describe("the tab's brand glyph", () => {
     injectTab("sha_a");
     injectTab("sha_b");
     expect(findTab()?.querySelectorAll("svg")).toHaveLength(1);
+  });
+});
+
+function looksSelected(a: Element): boolean {
+  const current = a.getAttribute("aria-current");
+  return (current !== null && current !== "false") || /(?:^|\s)selected(?:__|\s|$)/.test(a.className);
+}
+
+describe("setTabActive moves GitHub's selected state onto the injected tab", () => {
+  it("selects the injected tab and deselects the native tab while open, restoring both on close", () => {
+    currentMarkup();
+    const conversation = document.querySelector<HTMLAnchorElement>('a[href="/o/r/pull/7"]');
+    if (!conversation) throw new Error("no conversation tab");
+    const nativeBefore = conversation.outerHTML;
+    const tab = injectTab("sha_a");
+    if (!tab) throw new Error("no injected tab");
+    const injectedBefore = tab.outerHTML;
+
+    setTabActive(true);
+    expect(tab.getAttribute("aria-current")).toBe("page");
+    expect(tab.classList.contains("selected__NLIm71")).toBe(true);
+    expect(looksSelected(conversation)).toBe(false);
+
+    const selected = Array.from(document.querySelectorAll<HTMLAnchorElement>("nav a")).filter(looksSelected);
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toBe(tab);
+
+    setTabActive(false);
+    expect(conversation.outerHTML).toBe(nativeBefore);
+    expect(tab.outerHTML).toBe(injectedBefore);
+  });
+
+  it("restores the native tab exactly for the legacy markup too", () => {
+    legacyMarkup('class="tabnav-tabs"');
+    const conversation = document.querySelector<HTMLAnchorElement>('a[href="/o/r/pull/7"]');
+    if (!conversation) throw new Error("no conversation tab");
+    const nativeBefore = conversation.outerHTML;
+    const tab = injectTab("sha_a");
+    if (!tab) throw new Error("no injected tab");
+
+    setTabActive(true);
+    expect(tab.classList.contains("selected")).toBe(true);
+    expect(looksSelected(conversation)).toBe(false);
+    expect(Array.from(document.querySelectorAll<HTMLAnchorElement>("a")).filter(looksSelected)).toEqual([tab]);
+
+    setTabActive(false);
+    expect(conversation.outerHTML).toBe(nativeBefore);
   });
 });

@@ -17,6 +17,21 @@ async function nativeDom(page: import("@playwright/test").Page): Promise<string>
   });
 }
 
+async function navWithoutSelection(page: import("@playwright/test").Page, html: string): Promise<string> {
+  return page.evaluate((h) => {
+    const doc = new DOMParser().parseFromString(`<!doctype html><body>${h}`, "text/html");
+    for (const el of doc.querySelectorAll("[data-ocs-tab], #ocs-root")) el.remove();
+    for (const a of doc.querySelectorAll('nav[aria-label="Pull request navigation"] a')) {
+      a.removeAttribute("aria-current");
+      a.className = a.className
+        .split(/\s+/)
+        .filter((c) => c && c !== "selected" && !c.startsWith("selected__"))
+        .join(" ");
+    }
+    return doc.body.innerHTML;
+  }, html);
+}
+
 const FINDING_TITLE = "Burst allowance is never replenished per window";
 const FINDING_EXPLANATION =
   "consumeToken compares the running count against maxRequests plus burst but never resets the counter per window, so a client can sustain the elevated rate indefinitely rather than only bursting briefly.";
@@ -99,7 +114,9 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
   await expect(page.locator('[data-testid="ocs-draft-count"]')).toHaveText("Drafts: 2");
   await expect(page.locator('[data-testid="ocs-submit"]')).toBeEnabled();
 
+  // while open, only the tab nav's selected state moves to the Change Stack tab; nothing else changes
   const domOpen = await nativeDom(page);
+  expect(await navWithoutSelection(page, domOpen)).toBe(await navWithoutSelection(page, baseline));
 
   // submit the atomic review
   await page.locator(`[data-testid="ocs-submit"]`).click();
@@ -137,6 +154,5 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
   await page.keyboard.press("Escape");
   await expect(page.locator("#ocs-root")).toHaveCount(0);
   const domClosedAfter = await nativeDom(page);
-  expect(domOpen).toBe(baseline);
   expect(domClosedAfter).toBe(baseline);
 });

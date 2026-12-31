@@ -78,14 +78,64 @@ export function removeTab(): void {
   findTab()?.remove();
 }
 
+interface SelectionSwap {
+  native: HTMLAnchorElement | null;
+  nativeClass: string;
+  nativeAria: string | null;
+  injectedClass: string;
+  injectedAria: string | null;
+}
+
+let selectionSwap: SelectionSwap | null = null;
+
+function markerClasses(selected: Element, reference: Element | null): string[] {
+  const refClasses = new Set((reference?.className ?? "").split(/\s+/).filter(Boolean));
+  return selected.className.split(/\s+/).filter((c) => c && !refClasses.has(c));
+}
+
 export function setTabActive(active: boolean): void {
   const tab = findTab();
   if (!tab) return;
   if (active) {
+    if (selectionSwap) {
+      tab.setAttribute("data-ocs-active", "1");
+      return;
+    }
+    const bar = findTabBar();
+    const tabs = bar ? nativeTabs(bar) : [];
+    const selected = tabs.find((t) => isSelected(t)) ?? null;
+    const reference = tabs.find((t) => !isSelected(t)) ?? null;
+    selectionSwap = {
+      native: selected,
+      nativeClass: selected?.className ?? "",
+      nativeAria: selected?.getAttribute("aria-current") ?? null,
+      injectedClass: tab.className,
+      injectedAria: tab.getAttribute("aria-current"),
+    };
     tab.setAttribute("data-ocs-active", "1");
-    tab.setAttribute("aria-current", "page");
+    if (selected) {
+      for (const c of markerClasses(selected, reference)) {
+        tab.classList.add(c);
+        selected.classList.remove(c);
+      }
+      selected.setAttribute("aria-current", "false");
+    }
+    tab.setAttribute("aria-current", selectionSwap.nativeAria ?? "page");
   } else {
     tab.removeAttribute("data-ocs-active");
-    tab.removeAttribute("aria-current");
+    if (!selectionSwap) {
+      tab.removeAttribute("aria-current");
+      return;
+    }
+    tab.className = selectionSwap.injectedClass;
+    if (selectionSwap.injectedAria === null) tab.removeAttribute("aria-current");
+    else tab.setAttribute("aria-current", selectionSwap.injectedAria);
+    const native = selectionSwap.native;
+    if (native) {
+      native.className = selectionSwap.nativeClass;
+      if (selectionSwap.nativeAria === null) native.removeAttribute("aria-current");
+      else native.setAttribute("aria-current", selectionSwap.nativeAria);
+    }
+    selectionSwap = null;
   }
 }
