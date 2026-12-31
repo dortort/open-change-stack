@@ -973,3 +973,107 @@ describe("Stage D step 10b: humanize performance", () => {
     expect(artifact.layers[0]?.hunks[0]?.note).toContain("src/file0.ts");
   });
 });
+
+function manyHunkDiff(n: number): string {
+  const parts: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const f = `src/f${i}.ts`;
+    parts.push(
+      `diff --git a/${f} b/${f}\n--- a/${f}\n+++ b/${f}\n@@ -1,2 +1,3 @@ function run${i}\n ctx${i}\n-old ${i}\n+new ${i}\n+extra ${i}`,
+    );
+  }
+  return `${parts.join("\n")}\n`;
+}
+
+describe("Stage D step 3a: layer-count guard", () => {
+  test("more than ten layers are merged down to at most seven, preserving order and coverage", async () => {
+    const n = 14;
+    const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
+    const ids = [...bigDiff.manifest.keys()];
+    expect(ids).toHaveLength(n);
+
+    const highRisk = new Set([3, 9]);
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "Cohort", intent: "intent" }];
+    llm.layers = ids.map((id, i) => ({
+      id: `L${i}`,
+      cohort_id: "c1",
+      order: i + 1,
+      title: `Layer ${i}`,
+      rationale: "rationale",
+      risk: highRisk.has(i) ? "high" : "low",
+      diagram: null,
+      depends_on: i === 5 ? ["L1"] : i === 13 ? ["L2", "L13"] : null,
+      hunks: [{ hunk_id: id, note: null, focus_lines: null }],
+    })) as unknown as LlmOutput["layers"];
+    llm.findings = [
+      finding({
+        id: "F1",
+        layer_id: "L13",
+        location: { file: "src/f13.ts", start_line: 2, end_line: 2, side: "RIGHT" },
+      }),
+    ];
+
+    const candidate = mergeArtifact({
+      llm,
+      diff: bigDiff,
+      snapshot: GATEWAY_META,
+      model: "m",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
+    const { artifact, report } = await verifyArtifact(candidate, { diff: bigDiff, mermaid: keepAll });
+
+    expect(artifact.layers.length).toBeLessThanOrEqual(7);
+    expect(artifact.layers.every((l) => !l.is_fallback)).toBe(true);
+    expect(report.droppedLayerIds).toHaveLength(n - artifact.layers.length);
+
+    const flattened = artifact.layers.flatMap((l) => l.hunks.map((h) => h.hunk_id));
+    expect(flattened).toEqual(ids);
+
+    const finalIds = new Set(artifact.layers.map((l) => l.id));
+    expect(artifact.findings).toHaveLength(1);
+    expect(finalIds.has(artifact.findings[0]?.layer_id ?? "")).toBe(true);
+
+    for (const layer of artifact.layers) {
+      if (layer.depends_on === undefined) continue;
+      const ownOrder = layer.order;
+      for (const dep of layer.depends_on) {
+        const target = artifact.layers.find((l) => l.id === dep);
+        expect(target).toBeDefined();
+        expect(target?.order).toBeLessThan(ownOrder);
+      }
+    }
+  });
+
+  test("ten or fewer layers are left untouched", async () => {
+    const n = 9;
+    const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
+    const ids = [...bigDiff.manifest.keys()];
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "Cohort", intent: "intent" }];
+    llm.layers = ids.map((id, i) => ({
+      id: `L${i}`,
+      cohort_id: "c1",
+      order: i + 1,
+      title: `Layer ${i}`,
+      rationale: "rationale",
+      risk: "low",
+      diagram: null,
+      hunks: [{ hunk_id: id, note: null, focus_lines: null }],
+    })) as unknown as LlmOutput["layers"];
+    const candidate = mergeArtifact({
+      llm,
+      diff: bigDiff,
+      snapshot: GATEWAY_META,
+      model: "m",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
+    const { artifact, report } = await verifyArtifact(candidate, { diff: bigDiff, mermaid: keepAll });
+    expect(artifact.layers).toHaveLength(n);
+    expect(report.droppedLayerIds).toHaveLength(0);
+  });
+});
