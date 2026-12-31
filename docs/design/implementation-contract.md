@@ -1418,7 +1418,8 @@ Extension e2e (`packages/extension/e2e/*.spec.ts`, unit D, Playwright + the buil
 | `xss.spec.ts` | an artifact with a malicious diagram and titles renders no script and fires no dialog; `sanitizeSvg` applies; flowchart, state and ER diagrams keep their node label text after sanitizing (c7) |
 | `offline.spec.ts` | **I3**: a catch-all route records every request; no host outside `github.com` and `api.github.com` (no `avatars.githubusercontent.com`, no `patch-diff.githubusercontent.com`) |
 | `stale.spec.ts` | head from `gh.prState` differs from the payload → banner shown, submit disabled; live-only hunk appears under Remaining changes; a 404 diff → `ocs-error` with sign-in |
-| `screenshots.spec.ts` `@screenshot` | writes `docs/public/screenshots/{workspace-overview,workspace-layer,move-banner,search-palette,review-submit,popup-signin}.png` when `OCS_CAPTURE_SCREENSHOTS=1` |
+| `screenshots.spec.ts` `@screenshot` | both captures use `testSupportArtifact("sample-v1_1.artifact.json")`. Writes `docs/public/screenshots/{workspace-overview,workspace-overview-dark,workspace-layer,workspace-layer-dark,move-banner,hunks-tab,split-diff,search-palette,review-submit,popup-signin}.png` when `OCS_CAPTURE_SCREENSHOTS=1`. `move-banner` is captured in the default Unified view and `split-diff` after switching to Split, so the two differ |
+| `screenshots.spec.ts` `@store` | writes `store/screenshots/{02-overview,03-layer-diagram,04-findings-submit,05-dark-mode}.png` (1280×800; `05-dark-mode` is a Split diff in dark mode) when `OCS_STORE_SCREENSHOTS=1` |
 
 **T1** `packages/schema/e2e/parity.spec.ts` (Playwright, plain Chromium, no extension) bundles `src/index.ts` with esbuild at test time. It routes `https://parity.test/` to an empty HTML page and navigates there first, because `crypto.subtle` is undefined on `about:blank`, then loads the bundle with `page.addScriptTag({ content })`. It asserts that:
 
