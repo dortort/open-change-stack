@@ -52,7 +52,7 @@ export interface RefModel {
 }
 
 const PRECEDENCE: IdKind[] = ["label", "hunk", "move", "layer", "finding", "cohort"];
-const CAP_RE = /^(layer|the|moved)/;
+const CAP_RE = /^(layer|the|moved)\b/;
 
 function cut60(s: string): string {
   return s.length > 60 ? s.slice(0, 60) : s;

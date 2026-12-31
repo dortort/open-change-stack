@@ -184,6 +184,22 @@ describe("tokenizeRefs code spans and emphasis", () => {
     expect(textOf(toks)).toBe(`x ${H_STORE} code`);
   });
 
+  it("capitalises the word the but not a filename that begins with the", () => {
+    const model = makeModel();
+    (model.layers as RefModel["layers"][number][]).push({
+      id: "layer-theme",
+      order: 9,
+      title: "Theme",
+      isVirtual: false,
+      hunks: [{ hunkId: "h_cccccccccccc", file: "theme.ts", hunk: hunk("h_cccccccccccc", "theme.ts", 5, 1) }],
+      moves: [],
+      findings: [],
+    });
+    const idx = buildRefIndex(model);
+    expect(refs(tokenizeRefs("theme.ts line 5 changed", idx))[0]?.label).toBe("theme.ts line 5");
+    expect(refs(tokenizeRefs("finding-burst is relevant", idx))[0]?.label).toMatch(/^The "/);
+  });
+
   it("matches the longest candidate (full label, not a prefix)", () => {
     const r = refs(tokenizeRefs("src/limiter/store.ts lines 7-20", index));
     expect(r).toHaveLength(1);

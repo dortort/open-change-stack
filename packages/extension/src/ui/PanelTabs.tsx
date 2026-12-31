@@ -1,5 +1,5 @@
 import type { Finding } from "@open-changestack/schema";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FindingsPanel } from "./FindingsPanel.tsx";
 import { HunkPanel } from "./HunkPanel.tsx";
 import type { DisplayLayer } from "./model.ts";
@@ -32,6 +32,9 @@ function LayerTabs({
   onOpenLayer: (layerId: string, hunkId: string | null) => void;
 }): React.JSX.Element {
   const [tab, setTab] = useState<Tab>(layer.findings.length > 0 ? "findings" : "hunks");
+  useEffect(() => {
+    if (selectedFindingId !== null && layer.findings.some((f) => f.id === selectedFindingId)) setTab("findings");
+  }, [selectedFindingId, layer.findings]);
   const findingsRef = useRef<HTMLButtonElement>(null);
   const hunksRef = useRef<HTMLButtonElement>(null);
 
