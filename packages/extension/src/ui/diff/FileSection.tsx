@@ -17,6 +17,7 @@ interface FileSectionProps {
   file: DisplayFileGroup;
   viewed: ReadonlySet<string>;
   activeHunkId: string | null;
+  revealHunkId?: string | null;
   moves: SemanticMove[];
   mode: DiffMode;
   onToggleHunkViewed: (hunkId: string) => void;
@@ -28,6 +29,7 @@ export function FileSection({
   file,
   viewed,
   activeHunkId,
+  revealHunkId = null,
   moves,
   mode,
   onToggleHunkViewed,
@@ -68,6 +70,12 @@ export function FileSection({
   const allViewed = groupHunkIds.length > 0 && groupHunkIds.every((id) => viewed.has(id));
   const forcedOpen = activeHunkId !== null && groupHunkIds.includes(activeHunkId);
   const open = forcedOpen || !collapsed;
+
+  const [lastReveal, setLastReveal] = useState<string | null>(revealHunkId);
+  if (revealHunkId !== lastReveal) {
+    setLastReveal(revealHunkId);
+    if (revealHunkId !== null && collapsed && groupHunkIds.includes(revealHunkId)) setCollapsed(false);
+  }
 
   const language = languageForPath(file.path);
   const pathLabel = file.oldPath && file.oldPath !== file.path ? `${file.oldPath} → ${file.path}` : file.path;

@@ -1,11 +1,21 @@
 import type { ParsedHunk } from "@open-changestack/schema";
-import { act } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CenterPane } from "../src/ui/CenterPane.tsx";
 import type { DisplayFileGroup, DisplayHunk, DisplayLayer } from "../src/ui/model.ts";
 import { WorkspaceTestProvider } from "../src/ui/workspace-context.tsx";
 import { clearChrome, installChrome } from "./helpers/chrome.ts";
+
+let nodeTarget = "";
+vi.mock("../src/ui/DiagramView.tsx", () => ({
+  DiagramView: ({ onNodeHunk }: { onNodeHunk: (id: string) => void }) =>
+    createElement(
+      "button",
+      { type: "button", "data-testid": "fake-node", onClick: () => onNodeHunk(nodeTarget) },
+      "node",
+    ),
+}));
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
@@ -70,7 +80,7 @@ function layer(files: DisplayFileGroup[] | undefined): DisplayLayer {
   } as unknown as DisplayLayer;
 }
 
-function render(l: DisplayLayer, activeHunkId: string | null): void {
+function render(l: DisplayLayer, activeHunkId: string | null, onNodeHunk: (id: string) => void = () => {}): void {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -86,11 +96,21 @@ function render(l: DisplayLayer, activeHunkId: string | null): void {
           onToggleHunkViewed={() => {}}
           onCommentHunk={() => {}}
           onToggleMove={() => {}}
-          onNodeHunk={() => {}}
+          onNodeHunk={onNodeHunk}
         />
       </WorkspaceTestProvider>,
     );
   });
+}
+
+function diagramLayer(files: DisplayFileGroup[]): DisplayLayer {
+  return { ...layer(files), diagram: { type: "flowchart", title: "d" } } as unknown as DisplayLayer;
+}
+
+function clickTestId(id: string): void {
+  const el = container?.querySelector(`[data-testid="${id}"]`);
+  if (!el) throw new Error(`no element ${id}`);
+  (el as HTMLButtonElement).click();
 }
 
 beforeEach(() => {
@@ -128,6 +148,31 @@ describe("CenterPane", () => {
     expect(() => render(layer(undefined), null)).not.toThrow();
     expect(container?.querySelectorAll(".ocs-file-section")).toHaveLength(0);
     expect(container?.querySelector('[data-testid="ocs-center"]')).not.toBeNull();
+  });
+
+  it("renders a node target's section beyond the file cap and runs the scroll", () => {
+    const onNodeHunk = vi.fn();
+    nodeTarget = "h33";
+    render(diagramLayer(Array.from({ length: 35 }, (_, i) => file(i))), null, onNodeHunk);
+    expect(container?.querySelector('[data-testid="ocs-file-33"]')).toBeNull();
+    act(() => {
+      clickTestId("fake-node");
+    });
+    expect(onNodeHunk).toHaveBeenCalledWith("h33");
+    expect(container?.querySelector('[data-testid="ocs-file-33"]')).not.toBeNull();
+  });
+
+  it("expands a collapsed section that holds the node target", () => {
+    nodeTarget = "h1";
+    render(diagramLayer([file(0), file(1), file(2)]), null);
+    act(() => {
+      clickTestId("ocs-file-toggle-1");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).toBeNull();
+    act(() => {
+      clickTestId("fake-node");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
   });
 
   it("wraps the disabled Split button in a tooltip span when narrow", () => {
