@@ -19,6 +19,27 @@ export const MAX_LIST_ITEM_CHARS = 200;
 export const QUOTE_MIN_LINE_CHARS = 12;
 export const QUOTE_MAX_LINES = 3;
 
+export const PROSE_LIMITS = {
+  summary: 500,
+  keyPoint: 200,
+  keyPointsMax: 5,
+  layerTitle: 72,
+  diagramTitle: 80,
+  explanation: 720,
+  note: 240,
+  dependsOnMax: 6,
+  refTitle: 60,
+} as const;
+
+export const SINGLE_PASS_MAX_OUTPUT_TOKENS = 12_000;
+export const SINGLE_PASS_OUTPUT_BASE_TOKENS = 4_000;
+export const SINGLE_PASS_OUTPUT_TOKENS_PER_HUNK = 80;
+export const MAP_BATCH_MAX_HUNKS = 120;
+
 export function estimateTokens(text: string): number {
   return Math.ceil(text.length / CHARS_PER_TOKEN);
+}
+
+export function estimateSinglePassOutputTokens(hunks: number): number {
+  return SINGLE_PASS_OUTPUT_BASE_TOKENS + SINGLE_PASS_OUTPUT_TOKENS_PER_HUNK * hunks;
 }
