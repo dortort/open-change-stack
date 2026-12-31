@@ -76,7 +76,7 @@ export function HunkPanel({ layer, activeHunkId }: HunkPanelProps): React.JSX.El
               </span>
             </button>
             {hunk.note ? (
-              <div className="ocs-hunk-card-note ocs-clamp-4 text-[12.5px] text-muted-foreground">
+              <div className="ocs-hunk-card-note text-[12.5px] text-muted-foreground">
                 <InlineText text={hunk.note} />
               </div>
             ) : null}

@@ -155,6 +155,15 @@ describe("HunkPanel", () => {
     expect(focusHunk).not.toHaveBeenCalled();
   });
 
+  it("renders the full note with no clamp class", () => {
+    const note = "n".repeat(280);
+    render(makeLayer([dh("h1", "high", note)]), {});
+    const noteEl = container?.querySelector<HTMLElement>('[data-testid="ocs-hunk-card-h1"] .ocs-hunk-card-note');
+    expect(noteEl).not.toBeNull();
+    expect(noteEl?.textContent).toBe(note);
+    expect(noteEl?.className).not.toContain("ocs-clamp-4");
+  });
+
   it("nests no interactive element inside another", () => {
     render(makeLayer([dh("h1", "high", "touches src/store.ts lines 7-20 nearby")]), {});
     for (const btn of container?.querySelectorAll("button") ?? []) {
