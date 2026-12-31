@@ -113,25 +113,48 @@ describe("OverviewView narrative fallback", () => {
     expect(container?.textContent?.replace(/\s+/g, " ")).toContain("`foo bar`");
   });
 
-  it("renders all key points and drops the truncated trailing bullets from the narrative", () => {
+  // Mirror Stage D's truncateToLimit: keep max - 1 chars and append an ellipsis.
+  function truncate(value: string, max: number): string {
+    return value.length <= max ? value : `${value.slice(0, max - 1)}…`;
+  }
+
+  function renderWithKeyPoints(keyPoints: string[], narrative: string): void {
     const base = fixture("sample.artifact.json");
-    const keyPoints = [
-      "The token store admits bursts.",
-      "Session validation moved to middleware.",
-      "Clients may see more requests admitted now.",
-    ];
-    const narrative = `Body paragraph stays.\n• ${keyPoints[0]}\n• ${keyPoints[1]}\n• ${(keyPoints[2] as string).slice(0, 18)}`;
     const artifact = {
       ...base,
       overview: { ...base.overview, summary: undefined, narrative, key_points: keyPoints },
     } as ChangeStackArtifactV1;
     render(artifact, []);
+  }
+
+  function assertKeyPointsRenderOnce(keyPoints: string[]): void {
     const items = q("ocs-overview-key-points")?.querySelectorAll("li") ?? [];
     expect(Array.from(items).map((li) => li.textContent)).toEqual(keyPoints);
     for (const point of keyPoints) {
-      const occurrences = (container?.textContent ?? "").split(point).length - 1;
-      expect(occurrences).toBe(1);
+      expect((container?.textContent ?? "").split(point).length - 1).toBe(1);
     }
+  }
+
+  it("drops a trailing bullet that Stage D truncated with an ellipsis", () => {
+    const keyPoints = [
+      "The token store admits bursts.",
+      "Session validation moved to middleware.",
+      "Clients may retry the request twice.",
+    ];
+    const composed = `Body paragraph stays.\n• ${keyPoints[0]}\n• ${keyPoints[1]}\n• ${keyPoints[2]}`;
+    const narrative = truncate(composed, composed.length - 10);
+    expect(narrative.endsWith("…")).toBe(true);
+    renderWithKeyPoints(keyPoints, narrative);
+    assertKeyPointsRenderOnce(keyPoints);
+    expect(container?.textContent).toContain("Body paragraph stays.");
+    expect(container?.textContent).not.toContain("…");
+  });
+
+  it("drops a full trailing bullet that has no ellipsis", () => {
+    const keyPoints = ["The token store admits bursts.", "Session validation moved to middleware."];
+    const narrative = `Body paragraph stays.\n• ${keyPoints[0]}\n• ${keyPoints[1]}`;
+    renderWithKeyPoints(keyPoints, narrative);
+    assertKeyPointsRenderOnce(keyPoints);
     expect(container?.textContent).toContain("Body paragraph stays.");
   });
 });

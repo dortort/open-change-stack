@@ -102,7 +102,7 @@ function stripTruncatedBullets(narrative: string, keyPoints: string[]): string {
       continue;
     }
     if (trimmed.startsWith("• ")) {
-      const text = trimmed.slice(2).trim();
+      const text = trimmed.slice(2).trim().replace(/…$/, "").trimEnd();
       if (text.length > 0 && covered(text)) {
         end--;
         continue;
