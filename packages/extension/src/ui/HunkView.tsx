@@ -1,23 +1,33 @@
 import type { SemanticMove } from "@open-changestack/schema";
-import { useVirtualizer } from "@tanstack/react-virtual";
-import { useRef } from "react";
 import { Badge } from "./components/ui/badge.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { Checkbox } from "./components/ui/checkbox.tsx";
-import { highlightToHtml, languageForPath } from "./highlight.ts";
-import { type DisplayHunk, isFocusLine, isMovedLine } from "./model.ts";
+import { DiffRows } from "./diff/DiffRows.tsx";
+import { SplitDiff } from "./diff/SplitDiff.tsx";
+import type { DiffMode } from "./diff/useDiffMode.ts";
+import { languageForPath } from "./highlight.ts";
+import { InlineText } from "./InlineText.tsx";
+import { type DisplayHunk, isMovedLine } from "./model.ts";
 
 interface HunkViewProps {
   hunk: DisplayHunk;
   viewed: boolean;
   active: boolean;
   moves: SemanticMove[];
+  mode: DiffMode;
   onToggleViewed: () => void;
   onComment: () => void;
 }
 
-export function HunkView({ hunk, viewed, active, moves, onToggleViewed, onComment }: HunkViewProps): React.JSX.Element {
-  const scrollRef = useRef<HTMLDivElement>(null);
+export function HunkView({
+  hunk,
+  viewed,
+  active,
+  moves,
+  mode,
+  onToggleViewed,
+  onComment,
+}: HunkViewProps): React.JSX.Element {
   const live = hunk.hunk;
   const oldSidePath = live ? (live.oldPath ?? live.path) : hunk.file;
   const headPath = live ? live.path : hunk.file;
@@ -29,13 +39,6 @@ export function HunkView({ hunk, viewed, active, moves, onToggleViewed, onCommen
   const focus = new Set(hunk.focusLines ?? []);
   const focusNewLines = live ? live.coords.newLines : 0;
 
-  const virtualizer = useVirtualizer({
-    count: lines.length,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => 20,
-    overscan: 12,
-  });
-
   return (
     <div
       className="ocs-hunk"
@@ -45,7 +48,7 @@ export function HunkView({ hunk, viewed, active, moves, onToggleViewed, onCommen
     >
       <div className="ocs-hunk-head">
         <span className="font-mono text-[12.5px] text-foreground">
-          {hunk.file}
+          {live ? live.header : hunk.file}
           {hunk.stale ? (
             <Badge variant="outline" className="ml-2">
               not in current diff
@@ -69,40 +72,29 @@ export function HunkView({ hunk, viewed, active, moves, onToggleViewed, onCommen
           ) : null}
         </span>
       </div>
-      {hunk.note ? <div className="px-2.5 py-1.5 text-[12.5px] text-muted-foreground">{hunk.note}</div> : null}
-      {live && lines.length > 0 ? (
-        <div className="ocs-code" ref={scrollRef} style={{ maxHeight: 360, overflow: "auto" }}>
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
-            {virtualizer.getVirtualItems().map((item) => {
-              const line = lines[item.index];
-              if (!line) return null;
-              const marker = line.kind === "add" ? "+" : line.kind === "del" ? "-" : "";
-              const lineNo = line.kind === "del" ? line.oldLine : line.newLine;
-              const focused = isFocusLine(line, focus, focusNewLines);
-              const cls = line.kind === "add" ? "ocs-line-add" : line.kind === "del" ? "ocs-line-del" : "";
-              return (
-                <div
-                  key={item.key}
-                  className={`ocs-line ${cls}`}
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    transform: `translateY(${item.start}px)`,
-                    height: item.size,
-                    boxShadow: focused ? "inset 3px 0 0 var(--primary)" : undefined,
-                  }}
-                >
-                  <span className="ocs-line-no ocs-tnum">{lineNo ?? ""}</span>
-                  <span className="ocs-line-mark">{marker}</span>
-                  {/* biome-ignore lint/security/noDangerouslySetInnerHtml: highlight.js escapes source before adding spans */}
-                  <span dangerouslySetInnerHTML={{ __html: highlightToHtml(line.content, language) }} />
-                </div>
-              );
-            })}
-          </div>
+      {hunk.note ? (
+        <div className="px-2.5 py-1.5 text-[12.5px] text-muted-foreground">
+          <InlineText text={hunk.note} />
         </div>
+      ) : null}
+      {live && lines.length > 0 ? (
+        mode === "split" ? (
+          <SplitDiff
+            hunkId={hunk.hunkId}
+            lines={lines}
+            language={language}
+            focus={focus}
+            focusNewLines={focusNewLines}
+          />
+        ) : (
+          <DiffRows
+            hunkId={hunk.hunkId}
+            lines={lines}
+            language={language}
+            focus={focus}
+            focusNewLines={focusNewLines}
+          />
+        )
       ) : null}
     </div>
   );

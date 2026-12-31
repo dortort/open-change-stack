@@ -1,3 +1,4 @@
+import diffCss from "../ui/diff/diff.css?inline";
 import mermaidCss from "../ui/mermaid-theme.css?inline";
 import appCss from "../ui/styles.css?inline";
 
@@ -51,7 +52,7 @@ export function createHost(): HostHandle {
 
   const shadow = root.attachShadow({ mode: "open" });
 
-  const { props, rest } = splitAtProperty(`${appCss}\n${mermaidCss}`);
+  const { props, rest } = splitAtProperty(`${appCss}\n${mermaidCss}\n${diffCss}`);
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(rest);
   shadow.adoptedStyleSheets = [sheet];
