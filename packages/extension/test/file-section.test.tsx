@@ -1,10 +1,11 @@
-import type { ParsedHunk } from "@open-changestack/schema";
+import type { ParsedDiffFile, ParsedHunk } from "@open-changestack/schema";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FileLinesResult } from "../src/content/file-contents.ts";
 import { FileSection } from "../src/ui/diff/FileSection.tsx";
 import type { DisplayFileGroup, DisplayHunk } from "../src/ui/model.ts";
-import { type WorkspaceActions, WorkspaceTestProvider } from "../src/ui/workspace-context.tsx";
+import { type WorkspaceActions, type WorkspaceEnv, WorkspaceTestProvider } from "../src/ui/workspace-context.tsx";
 
 let root: Root | null = null;
 let container: HTMLElement | null = null;
@@ -50,16 +51,18 @@ function render(opts: {
   viewed?: Set<string>;
   activeHunkId?: string | null;
   actions?: Partial<WorkspaceActions>;
+  env?: Partial<WorkspaceEnv>;
+  file?: DisplayFileGroup;
 }): void {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => {
     root?.render(
-      <WorkspaceTestProvider env={{ liveHeadSha: null }} actions={opts.actions ?? {}}>
+      <WorkspaceTestProvider env={{ liveHeadSha: null, ...opts.env }} actions={opts.actions ?? {}}>
         <FileSection
           index={0}
-          file={fileGroup()}
+          file={opts.file ?? fileGroup()}
           viewed={opts.viewed ?? new Set<string>()}
           activeHunkId={opts.activeHunkId ?? null}
           moves={[]}
@@ -70,6 +73,34 @@ function render(opts: {
       </WorkspaceTestProvider>,
     );
   });
+}
+
+function coordHunk(
+  id: string,
+  c: { newStart: number; newLines: number; oldStart: number; oldLines: number },
+): ParsedHunk {
+  return {
+    id,
+    path: "src/x.ts",
+    oldPath: null,
+    coords: { path: "src/x.ts", ...c },
+    header: "@@",
+    section: "",
+    oldLine: c.oldStart,
+    newLine: c.newStart,
+    diffPosition: 0,
+    lines: [],
+    additions: 0,
+    deletions: 0,
+    content: "",
+    isGenerated: false,
+    fileIndex: 0,
+    hunkIndex: 0,
+  } as unknown as ParsedHunk;
+}
+
+function fetchOk(lines: string[]): WorkspaceEnv["fetchFileLines"] {
+  return async (): Promise<FileLinesResult> => ({ ok: true, lines });
 }
 
 afterEach(() => {
@@ -98,6 +129,68 @@ describe("FileSection", () => {
     render({ viewed: new Set(["h1", "h2"]) });
     const box = container?.querySelector('[data-testid="ocs-file-viewed-0"]');
     expect(box?.getAttribute("data-state")).toBe("checked");
+  });
+
+  it("builds gaps from the whole live file, not just the layer's hunks", () => {
+    const h2 = coordHunk("h2", { newStart: 20, newLines: 2, oldStart: 18, oldLines: 2 });
+    const h1 = coordHunk("h1", { newStart: 5, newLines: 3, oldStart: 5, oldLines: 1 });
+    const displayFile: DisplayFileGroup = {
+      path: "src/x.ts",
+      oldPath: null,
+      status: "modified",
+      isBinary: false,
+      hunks: [{ hunkId: "h2", file: "src/x.ts", note: null, focusLines: null, hunk: h2, stale: false }],
+      additions: 0,
+      deletions: 0,
+    };
+    const fullFile = {
+      path: "src/x.ts",
+      oldPath: null,
+      status: "modified",
+      isBinary: false,
+      hunks: [h1, h2],
+      additions: 0,
+      deletions: 0,
+      oldMode: null,
+      newMode: null,
+      similarity: null,
+      isLockfile: false,
+      isGenerated: false,
+      generatedReason: null,
+    } as unknown as ParsedDiffFile;
+    render({
+      file: displayFile,
+      env: {
+        liveHeadSha: "sha",
+        filesByPath: new Map([["src/x.ts", fullFile]]),
+        layerOfHunk: (id) => (id === "h1" ? { id: "L1", order: 1, title: "T1" } : null),
+        fetchFileLines: fetchOk(Array.from({ length: 30 }, (_, i) => `line${i + 1}`)),
+      },
+    });
+
+    const gap = container?.querySelector('[data-testid="ocs-gap-before-h2"]') as HTMLElement;
+    expect(gap).not.toBeNull();
+    const changed = Array.from(gap.querySelectorAll("button")).find((b) => b.textContent === "Changed in layer 1");
+    expect(changed).toBeDefined();
+
+    // expand both unchanged segments; the insertion (new lines 5-7) is never offered as unchanged
+    for (const label of ["Expand 4 unchanged lines", "Expand 12 unchanged lines"]) {
+      const btn = Array.from(gap.querySelectorAll("button")).find((b) => b.textContent === label) as HTMLButtonElement;
+      expect(btn).toBeDefined();
+      act(() => {
+        btn.click();
+      });
+    }
+    const rows = Array.from(gap.querySelectorAll(".ocs-urow"));
+    const nums = rows.map((r) => {
+      const n = r.querySelectorAll(".ocs-unum");
+      return [n[0]?.textContent, n[1]?.textContent];
+    });
+    // old numbers after the insertion are offset by +2; lines 5-7 never appear
+    expect(nums).toContainEqual(["6", "8"]);
+    expect(nums.map((p) => p[1])).not.toContain("5");
+    expect(nums.map((p) => p[1])).not.toContain("6");
+    expect(nums.map((p) => p[1])).not.toContain("7");
   });
 
   it("keeps a section holding the active hunk open even after collapse", () => {
