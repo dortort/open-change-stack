@@ -30,12 +30,16 @@ walkthrough on the pull request page, maps it onto the current diff, and adds a
 
 From the tab you get a workspace over the pull request page:
 
-- A rail of numbered layers grouped into cohorts, with per-layer risk and review
-  progress.
-- A center pane with each layer's rationale, an optional diagram, and the diff
-  hunks with syntax highlighting.
-- A right panel with the layer's findings and a queue of suggestions you can turn
-  into GitHub review comments.
+- An overview that opens with a plain-language summary and the key points of the
+  change, then lists every layer and every finding.
+- A rail of numbered layers grouped into cohorts, with per-layer risk, a file and
+  line-count stat, layer dependencies, and review progress.
+- A center pane with each layer's rationale, an optional diagram with zoom and
+  full-screen controls, and the diff hunks grouped by file, with syntax
+  highlighting, whole-file context expansion, per-file "Viewed", and a Unified or
+  Split view.
+- A right panel that switches between the layer's findings and a Hunks tab that
+  rates each hunk's review complexity and lets you filter by it.
 - One "Submit Atomic Review" action that writes all of your queued comments as a
   single native GitHub review, as you, through GitHub's own API.
 
@@ -186,11 +190,11 @@ workspace itself.
    the repository header, the pull request title, the native tab bar with the
    injected **Change Stack** tab after Files changed, and the workspace open on
    the overview directly below.
-2. `02-overview.png` — the overview: the layer rail, the stack summary and the
-   layer list.
+2. `02-overview.png` — the overview: the layer rail, the plain-language summary
+   and key points, and the layer list.
 3. `03-layer-diagram.png` — a layer with its rationale and diagram.
 4. `04-findings-submit.png` — a layer's findings with the submit bar.
-5. `05-dark-mode.png` — the same workspace in dark mode.
+5. `05-dark-mode.png` — a layer's diff in the side-by-side Split view, in dark mode.
 
 The four workspace shots are produced by the `@store listing screenshots` end-to-end
 test (run with `OCS_STORE_SCREENSHOTS=1`); `01-in-github.png` is a committed asset.
