@@ -654,6 +654,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
                 layer={activeLayer}
                 viewed={viewed}
                 activeHunkId={activeHunkId}
+                routedHunkId={routeHunk}
                 expandedMoves={expandedMoves}
                 onToggleHunkViewed={toggleHunkViewed}
                 onCommentHunk={commentOnHunk}

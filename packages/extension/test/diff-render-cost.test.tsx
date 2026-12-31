@@ -83,6 +83,7 @@ function Harness(): React.JSX.Element {
         layer={layer()}
         viewed={viewed}
         activeHunkId={null}
+        routedHunkId={null}
         expandedMoves={new Set()}
         onToggleHunkViewed={(id) =>
           setViewed((prev) => {

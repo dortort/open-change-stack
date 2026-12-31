@@ -80,7 +80,12 @@ function layer(files: DisplayFileGroup[] | undefined): DisplayLayer {
   } as unknown as DisplayLayer;
 }
 
-function render(l: DisplayLayer, activeHunkId: string | null, onNodeHunk: (id: string) => void = () => {}): void {
+function render(
+  l: DisplayLayer,
+  activeHunkId: string | null,
+  onNodeHunk: (id: string) => void = () => {},
+  routedHunkId: string | null = null,
+): void {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -92,6 +97,7 @@ function render(l: DisplayLayer, activeHunkId: string | null, onNodeHunk: (id: s
           layer={l}
           viewed={new Set<string>()}
           activeHunkId={activeHunkId}
+          routedHunkId={routedHunkId}
           expandedMoves={new Set<string>()}
           onToggleHunkViewed={() => {}}
           onCommentHunk={() => {}}
@@ -182,6 +188,36 @@ describe("CenterPane", () => {
       clickTestId("fake-node");
     });
     expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
+  });
+
+  it("forces open only the file holding the routed hunk and leaves the others collapsible", () => {
+    render(layer([file(0), file(1), file(2)]), "h0", () => {}, "h1");
+    const toggle0 = container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement;
+    const toggle1 = container?.querySelector('[data-testid="ocs-file-toggle-1"]') as HTMLButtonElement;
+    expect(toggle1.disabled).toBe(true);
+    expect(toggle0.disabled).toBe(false);
+    act(() => {
+      clickTestId("ocs-file-toggle-0");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h0"]')).toBeNull();
+    act(() => {
+      clickTestId("ocs-file-toggle-0");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h0"]')).not.toBeNull();
+  });
+
+  it("forces no file open and keeps the first file collapsible when no hunk is routed", () => {
+    render(layer([file(0), file(1)]), "h0", () => {}, null);
+    const toggle0 = container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement;
+    expect(toggle0.disabled).toBe(false);
+    act(() => {
+      clickTestId("ocs-file-toggle-0");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h0"]')).toBeNull();
+    act(() => {
+      clickTestId("ocs-file-toggle-0");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h0"]')).not.toBeNull();
   });
 
   it("wraps the disabled Split button in a tooltip span when narrow", () => {
