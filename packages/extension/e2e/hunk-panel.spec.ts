@@ -48,6 +48,23 @@ test("the card open button scrolls to and pulses the center hunk", async ({ cont
   await expect(page.locator('[data-testid="ocs-hunk-h_7e49996fa0d9"]')).toHaveAttribute("data-pulse", "1");
 });
 
+test("reselecting the same finding reopens the Findings tab", async ({ context }) => {
+  await routeGitHub(context, { prPageHtml: await v11Page() });
+  const page = await context.newPage();
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+
+  // select the finding, then move to the Hunks tab
+  await page.keyboard.press("Shift+J");
+  await expect(page.locator('[data-testid="ocs-panel-tab-findings"]')).toHaveAttribute("aria-selected", "true");
+  await page.locator('[data-testid="ocs-panel-tab-hunks"]').click();
+  await expect(page.locator('[data-testid="ocs-panel-tab-hunks"]')).toHaveAttribute("aria-selected", "true");
+
+  // reselecting the same finding returns to Findings and reveals its queue button
+  await page.keyboard.press("Shift+J");
+  await expect(page.locator('[data-testid="ocs-panel-tab-findings"]')).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator('[data-testid="ocs-queue-finding-burst"]')).toBeVisible();
+});
+
 test("layer-core defaults to the Findings tab with a queueable finding", async ({ context }) => {
   await routeGitHub(context, { prPageHtml: await v11Page() });
   const page = await context.newPage();

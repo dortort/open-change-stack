@@ -12,6 +12,7 @@ interface PanelTabsProps {
   overviewFindings: Finding[];
   activeHunkId: string | null;
   selectedFindingId: string | null;
+  findingSelectSeq: number;
   onQueue: (finding: Finding) => void;
   onOpenLayer: (layerId: string, hunkId: string | null) => void;
   resolveTarget: ResolveTarget;
@@ -24,6 +25,7 @@ function LayerTabs({
   layers,
   activeHunkId,
   selectedFindingId,
+  findingSelectSeq,
   onQueue,
   onOpenLayer,
   resolveTarget,
@@ -32,14 +34,16 @@ function LayerTabs({
   layers: DisplayLayer[];
   activeHunkId: string | null;
   selectedFindingId: string | null;
+  findingSelectSeq: number;
   onQueue: (finding: Finding) => void;
   onOpenLayer: (layerId: string, hunkId: string | null) => void;
   resolveTarget: ResolveTarget;
 }): React.JSX.Element {
   const [tab, setTab] = useState<Tab>(layer.findings.length > 0 ? "findings" : "hunks");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: findingSelectSeq re-fires this on every selection, including reselecting the same finding
   useEffect(() => {
     if (selectedFindingId !== null && layer.findings.some((f) => f.id === selectedFindingId)) setTab("findings");
-  }, [selectedFindingId, layer.findings]);
+  }, [findingSelectSeq, selectedFindingId, layer.findings]);
   const findingsRef = useRef<HTMLButtonElement>(null);
   const hunksRef = useRef<HTMLButtonElement>(null);
 
@@ -116,6 +120,7 @@ export function PanelTabs({
   overviewFindings,
   activeHunkId,
   selectedFindingId,
+  findingSelectSeq,
   onQueue,
   onOpenLayer,
   resolveTarget,
@@ -140,6 +145,7 @@ export function PanelTabs({
       layers={layers}
       activeHunkId={activeHunkId}
       selectedFindingId={selectedFindingId}
+      findingSelectSeq={findingSelectSeq}
       onQueue={onQueue}
       onOpenLayer={onOpenLayer}
       resolveTarget={resolveTarget}
