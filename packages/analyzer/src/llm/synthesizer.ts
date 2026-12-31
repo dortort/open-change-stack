@@ -11,7 +11,7 @@ import {
 } from "../constants.ts";
 import { AnalyzerError } from "../types.ts";
 import { planBatches } from "./budget.ts";
-import { buildPrompt, buildReducePrompt, type PromptContext } from "./prompt.ts";
+import { buildPrompt, buildReducePrompt, type PromptContext, type ReduceSummaryRow } from "./prompt.ts";
 import { toProviderSchema } from "./provider-schema.ts";
 import type { LlmProvider, LlmResponse } from "./providers.ts";
 
@@ -115,6 +115,7 @@ export async function synthesize(ctx: PromptContext, provider: LlmProvider): Pro
   const mapSchema = toProviderSchemaFor("map");
   const maps: MapOutput[] = [];
   const hunkSummaries: HunkSummary[] = [];
+  const reduceSummaries: ReduceSummaryRow[] = [];
   const seenSummaryHunks = new Set<string>();
   for (const batch of batches) {
     const batchIds = new Set(batch.hunkIds);
@@ -134,6 +135,12 @@ export async function synthesize(ctx: PromptContext, provider: LlmProvider): Pro
         if (!batchIds.has(s.hunk_id) || seenSummaryHunks.has(s.hunk_id) || s.summary === "") continue;
         seenSummaryHunks.add(s.hunk_id);
         hunkSummaries.push({ hunk_id: s.hunk_id, summary: s.summary, complexity: s.complexity ?? null });
+        reduceSummaries.push({
+          hunk_id: s.hunk_id,
+          summary: s.summary,
+          complexity: s.complexity ?? null,
+          concern: s.concern,
+        });
       }
     } else
       warnings.push(
@@ -141,7 +148,7 @@ export async function synthesize(ctx: PromptContext, provider: LlmProvider): Pro
       );
   }
 
-  const reduce = buildReducePrompt(ctx, maps);
+  const reduce = buildReducePrompt(ctx, reduceSummaries, maps);
   const reduceSchema = toProviderSchemaFor("reduce");
   const output = await callWithRetry(provider, reduce, "llm_output", reduceSchema, LlmReduceOutputSchema, counter);
   return { output, calls: counter.calls, mode: "map-reduce", warnings, hunkSummaries };
