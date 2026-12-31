@@ -155,17 +155,16 @@ describe("the tab's brand glyph", () => {
   });
 });
 
-function looksSelected(a: Element): boolean {
-  const current = a.getAttribute("aria-current");
-  return (current !== null && current !== "false") || /(?:^|\s)selected(?:__|\s|$)/.test(a.className);
+function nativeOuterHtml(): string[] {
+  return Array.from(document.querySelectorAll<HTMLAnchorElement>("a"))
+    .filter((a) => !a.hasAttribute("data-ocs-tab"))
+    .map((a) => a.outerHTML);
 }
 
-describe("setTabActive moves GitHub's selected state onto the injected tab", () => {
-  it("selects the injected tab and deselects the native tab while open, restoring both on close", () => {
+describe("setTabActive styles only the injected tab and leaves native tabs untouched", () => {
+  it("adds the selected marker class and aria-current to the injected tab while open, restoring it on close", () => {
     currentMarkup();
-    const conversation = document.querySelector<HTMLAnchorElement>('a[href="/o/r/pull/7"]');
-    if (!conversation) throw new Error("no conversation tab");
-    const nativeBefore = conversation.outerHTML;
+    const nativeBefore = nativeOuterHtml();
     const tab = injectTab("sha_a");
     if (!tab) throw new Error("no injected tab");
     const injectedBefore = tab.outerHTML;
@@ -173,31 +172,27 @@ describe("setTabActive moves GitHub's selected state onto the injected tab", () 
     setTabActive(true);
     expect(tab.getAttribute("aria-current")).toBe("page");
     expect(tab.classList.contains("selected__NLIm71")).toBe(true);
-    expect(looksSelected(conversation)).toBe(false);
-
-    const selected = Array.from(document.querySelectorAll<HTMLAnchorElement>("nav a")).filter(looksSelected);
-    expect(selected).toHaveLength(1);
-    expect(selected[0]).toBe(tab);
+    expect(nativeOuterHtml()).toEqual(nativeBefore);
 
     setTabActive(false);
-    expect(conversation.outerHTML).toBe(nativeBefore);
     expect(tab.outerHTML).toBe(injectedBefore);
+    expect(nativeOuterHtml()).toEqual(nativeBefore);
   });
 
-  it("restores the native tab exactly for the legacy markup too", () => {
+  it("works against the legacy markup without touching native tabs", () => {
     legacyMarkup('class="tabnav-tabs"');
-    const conversation = document.querySelector<HTMLAnchorElement>('a[href="/o/r/pull/7"]');
-    if (!conversation) throw new Error("no conversation tab");
-    const nativeBefore = conversation.outerHTML;
+    const nativeBefore = nativeOuterHtml();
     const tab = injectTab("sha_a");
     if (!tab) throw new Error("no injected tab");
+    const injectedBefore = tab.outerHTML;
 
     setTabActive(true);
     expect(tab.classList.contains("selected")).toBe(true);
-    expect(looksSelected(conversation)).toBe(false);
-    expect(Array.from(document.querySelectorAll<HTMLAnchorElement>("a")).filter(looksSelected)).toEqual([tab]);
+    expect(tab.getAttribute("aria-current")).toBe("page");
+    expect(nativeOuterHtml()).toEqual(nativeBefore);
 
     setTabActive(false);
-    expect(conversation.outerHTML).toBe(nativeBefore);
+    expect(tab.outerHTML).toBe(injectedBefore);
+    expect(nativeOuterHtml()).toEqual(nativeBefore);
   });
 });
