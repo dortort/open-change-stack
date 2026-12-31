@@ -1,7 +1,14 @@
-import type { LlmOutput, MapOutput } from "@open-changestack/schema";
-import { LlmOutputSchema, MapOutputSchema } from "@open-changestack/schema";
+import type { HunkComplexity, LlmOutput, MapOutput } from "@open-changestack/schema";
+import { LlmOutputSchema, LlmReduceOutputSchema, MapOutputSchema } from "@open-changestack/schema";
 import { z } from "zod";
-import { MAP_BATCH_MAX_TOKENS, RETRY_FEEDBACK_MAX_CHARS, SINGLE_PASS_MAX_TOKENS } from "../constants.ts";
+import {
+  estimateSinglePassOutputTokens,
+  MAP_BATCH_MAX_HUNKS,
+  MAP_BATCH_MAX_TOKENS,
+  RETRY_FEEDBACK_MAX_CHARS,
+  SINGLE_PASS_MAX_OUTPUT_TOKENS,
+  SINGLE_PASS_MAX_TOKENS,
+} from "../constants.ts";
 import { AnalyzerError } from "../types.ts";
 import { planBatches } from "./budget.ts";
 import { buildPrompt, buildReducePrompt, type PromptContext } from "./prompt.ts";
@@ -10,11 +17,18 @@ import type { LlmProvider, LlmResponse } from "./providers.ts";
 
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000;
 
+export interface HunkSummary {
+  hunk_id: string;
+  summary: string;
+  complexity: HunkComplexity | null;
+}
+
 export interface SynthesisResult {
   output: LlmOutput;
   calls: number;
   mode: "single" | "map-reduce";
   warnings: string[];
+  hunkSummaries: HunkSummary[];
 }
 
 type Unusable = { ok: false; feedback: string };
@@ -39,14 +53,14 @@ function withFeedback(user: string, feedback: string): string {
   return `${user}\n\n<previous_attempt_errors>${trimmed}</previous_attempt_errors>\nReturn corrected JSON only.`;
 }
 
-async function callWithRetry(
+async function callWithRetry<T extends LlmOutput>(
   provider: LlmProvider,
   prompt: { system: string; user: string },
   schemaName: string,
   jsonSchema: Record<string, unknown>,
-  schema: z.ZodType<LlmOutput>,
+  schema: z.ZodType<T>,
   counter: { calls: number },
-): Promise<LlmOutput> {
+): Promise<T> {
   const first = await provider.complete({
     system: prompt.system,
     user: prompt.user,
@@ -81,7 +95,10 @@ export async function synthesize(ctx: PromptContext, provider: LlmProvider): Pro
   const warnings: string[] = [];
   const single = buildPrompt(ctx);
 
-  if (single.estimatedTokens <= SINGLE_PASS_MAX_TOKENS) {
+  if (
+    single.estimatedTokens <= SINGLE_PASS_MAX_TOKENS &&
+    estimateSinglePassOutputTokens(ctx.hunks.length) <= SINGLE_PASS_MAX_OUTPUT_TOKENS
+  ) {
     const outputSchema = toProviderSchemaFor("llm");
     const output = await callWithRetry(
       provider,
@@ -91,15 +108,17 @@ export async function synthesize(ctx: PromptContext, provider: LlmProvider): Pro
       LlmOutputSchema,
       counter,
     );
-    return { output, calls: counter.calls, mode: "single", warnings };
+    return { output, calls: counter.calls, mode: "single", warnings, hunkSummaries: [] };
   }
 
-  const batches = planBatches(ctx.hunks, ctx.readingOrder, MAP_BATCH_MAX_TOKENS);
+  const batches = planBatches(ctx.hunks, ctx.readingOrder, MAP_BATCH_MAX_TOKENS, MAP_BATCH_MAX_HUNKS);
   const mapSchema = toProviderSchemaFor("map");
   const maps: MapOutput[] = [];
+  const hunkSummaries: HunkSummary[] = [];
+  const seenSummaryHunks = new Set<string>();
   for (const batch of batches) {
-    const only = new Set(batch.hunkIds);
-    const prompt = buildPrompt(ctx, only);
+    const batchIds = new Set(batch.hunkIds);
+    const prompt = buildPrompt(ctx, batchIds);
     const response = await provider.complete({
       system: prompt.system,
       user: prompt.user,
@@ -109,19 +128,27 @@ export async function synthesize(ctx: PromptContext, provider: LlmProvider): Pro
     });
     counter.calls += 1;
     const result = evaluate(response, MapOutputSchema);
-    if (result.ok) maps.push(result.value);
-    else
+    if (result.ok) {
+      maps.push(result.value);
+      for (const s of result.value.hunk_summaries) {
+        if (!batchIds.has(s.hunk_id) || seenSummaryHunks.has(s.hunk_id) || s.summary === "") continue;
+        seenSummaryHunks.add(s.hunk_id);
+        hunkSummaries.push({ hunk_id: s.hunk_id, summary: s.summary, complexity: s.complexity ?? null });
+      }
+    } else
       warnings.push(
         `Dropped an unusable map response for directories [${batch.directories.join(", ")}]: ${result.feedback.slice(0, 120)}`,
       );
   }
 
   const reduce = buildReducePrompt(ctx, maps);
-  const reduceSchema = toProviderSchemaFor("llm");
-  const output = await callWithRetry(provider, reduce, "llm_output", reduceSchema, LlmOutputSchema, counter);
-  return { output, calls: counter.calls, mode: "map-reduce", warnings };
+  const reduceSchema = toProviderSchemaFor("reduce");
+  const output = await callWithRetry(provider, reduce, "llm_output", reduceSchema, LlmReduceOutputSchema, counter);
+  return { output, calls: counter.calls, mode: "map-reduce", warnings, hunkSummaries };
 }
 
-function toProviderSchemaFor(which: "llm" | "map"): Record<string, unknown> {
-  return toProviderSchema(which === "llm" ? LlmOutputSchema : MapOutputSchema);
+function toProviderSchemaFor(which: "llm" | "reduce" | "map"): Record<string, unknown> {
+  if (which === "map") return toProviderSchema(MapOutputSchema);
+  if (which === "reduce") return toProviderSchema(LlmReduceOutputSchema);
+  return toProviderSchema(LlmOutputSchema);
 }
