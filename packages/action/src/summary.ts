@@ -49,6 +49,7 @@ export async function writeStepSummary(s: {
       `- Purged hunks: ${r.purgedHunkIds.length}; dropped layers: ${r.droppedLayerIds.length}; fallback hunks: ${r.fallbackHunkIds.length}`,
       `- Findings repointed: ${r.repointedFindingIds.length}; dropped: ${r.droppedFindingIds.length}; clamped: ${r.clampedFindingIds.length}`,
       `- Diagrams nulled: ${r.nulledDiagramLayerIds.length}; truncated fields: ${r.truncatedFields.length}; quoted-code removed: ${r.quotedCodeRemovedFields.length}`,
+      `- Findings filtered: self-refuted ${r.refutedFindingIds.length}; stale version claims ${r.staleClaimFindingIds.length}; fields humanized: ${r.humanizedFields.length}; notes backfilled: ${r.backfilledNoteHunkIds.length}; dependencies dropped: ${r.droppedDependsOn.length}`,
     );
   }
 
