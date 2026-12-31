@@ -14,8 +14,12 @@ export interface CalibrateResult {
 const SELF_REFUTED_GUARD =
   /\b(but|however|although|though|except|unless|yet|whereas|still|otherwise|if|when|only|once|after|before|until|with|then|should|would|must)\b/;
 
+const AFFIRM = "correct|fine|consistent|safe|valid|ok|okay|intended|expected|acceptable|harmless|reasonable|sound";
+
 const SELF_REFUTED_PATTERNS: RegExp[] = [
-  /\b(?:this|that|it|the (?:code|change|logic|implementation|behaviou?r|handling|check|value|usage|ordering|default))\s+(?:is|are|looks|seems|appears|remains|stays)\s+(?:(?:already|actually|therefore|thus)\s+)?(?:correct|fine|consistent|safe|valid|ok|okay|intended|expected|acceptable|harmless|reasonable|sound)\b/,
+  new RegExp(
+    `\\b(?:this|that|it|the (?:code|change|logic|implementation|behaviou?r|handling|check|value|usage|ordering|default))\\s+(?:is|are|looks|seems|appears|remains|stays)\\s+(?:(?:already|actually|therefore|thus)\\s+)?(?:${AFFIRM})(?:,?\\s+(?:and\\s+)?(?:${AFFIRM}))*\\s*[.!?)\\]]*$`,
+  ),
   /\b(?:no|not an?)\s+(?:real\s+|actual\s+)?(?:issue|bug|defect|problem|regression|concern)\b(?!\s+tests?\b)/,
   /\b(?:no|nothing)\s+(?:change|fix|action)s?\s+(?:is\s+)?(?:needed|required|necessary)\b/,
   /\bworks?\s+as\s+(?:intended|expected|designed)\b/,
