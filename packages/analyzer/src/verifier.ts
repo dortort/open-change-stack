@@ -143,9 +143,21 @@ const LAYER_MERGE_TRIGGER = 10;
 const LAYER_MERGE_TARGET = 7;
 const RISK_RANK: Record<Risk, number> = { low: 0, medium: 1, high: 2 };
 
-function mergeLayerPair(into: WLayer, from: WLayer): void {
+function pickMergedDiagram(
+  a: WDiagram | null,
+  b: WDiagram | null,
+  valid: ReadonlyMap<WDiagram, boolean>,
+): WDiagram | null {
+  if (a === null) return b;
+  if (b === null) return a;
+  if (valid.get(a) === true) return a;
+  if (valid.get(b) === true) return b;
+  return a;
+}
+
+function mergeLayerPair(into: WLayer, from: WLayer, diagramValid: ReadonlyMap<WDiagram, boolean>): void {
   if (RISK_RANK[from.risk] > RISK_RANK[into.risk]) into.risk = from.risk;
-  if (into.diagram === null) into.diagram = from.diagram;
+  into.diagram = pickMergedDiagram(into.diagram, from.diagram, diagramValid);
   const byId = new Map(into.hunks.map((h) => [h.hunk_id, h]));
   for (const ref of from.hunks) {
     const kept = byId.get(ref.hunk_id);
@@ -166,6 +178,7 @@ function capLayerCount(
   target: number,
   cohortOrder: Map<string, number>,
   report: VerifierReport,
+  diagramValid: ReadonlyMap<WDiagram, boolean>,
 ): Map<string, string> {
   const mergedInto = new Map<string, string>();
   const rankOf = (c: string): number => cohortOrder.get(c) ?? Number.POSITIVE_INFINITY;
@@ -188,7 +201,7 @@ function capLayerCount(
     if (best === null) break;
     const into = layers[best.i] as WLayer;
     const from = layers[best.i + 1] as WLayer;
-    mergeLayerPair(into, from);
+    mergeLayerPair(into, from, diagramValid);
     mergedInto.set(from.id, into.id);
     report.droppedLayerIds.push(from.id);
     layers.splice(best.i + 1, 1);
@@ -449,17 +462,45 @@ export async function verifyArtifact(
   }
 
   // ---- Step 3a: cap excess layer count ----
-  const provisionalCohortOrder = new Map<string, number>();
-  const sortedCohorts = [...wCohorts].sort((a, b) =>
-    a.order !== b.order ? a.order - b.order : a.origIndex - b.origIndex,
-  );
-  sortedCohorts.forEach((c, i) => {
-    provisionalCohortOrder.set(c.id, i + 1);
-  });
-  const mergedLayerInto =
-    survivingLlmLayers.length > LAYER_MERGE_TRIGGER
-      ? capLayerCount(survivingLlmLayers, LAYER_MERGE_TARGET, provisionalCohortOrder, report)
-      : new Map<string, string>();
+  const evaluateWDiagram = async (d: WDiagram, hunks: LayerHunkRef[]): Promise<boolean> => {
+    const ownHunks = new Set(hunks.map((h) => h.hunk_id));
+    const links = new Map<string, string[]>();
+    for (const pair of d.pairs) {
+      const ids = pair.hunk_ids.filter((id) => ownHunks.has(id) && manifest.has(id));
+      if (ids.length === 0) continue;
+      const existing = links.get(pair.node) ?? [];
+      for (const id of ids) if (!existing.includes(id)) existing.push(id);
+      links.set(pair.node, existing);
+    }
+    return ctx.mermaid.evaluate({
+      type: d.type,
+      title: d.title,
+      mermaid: d.mermaid,
+      node_links: Object.fromEntries(links),
+    });
+  };
+
+  let mergedLayerInto = new Map<string, string>();
+  if (survivingLlmLayers.length > LAYER_MERGE_TRIGGER) {
+    const diagramValid = new Map<WDiagram, boolean>();
+    for (const layer of survivingLlmLayers) {
+      if (layer.diagram !== null) diagramValid.set(layer.diagram, await evaluateWDiagram(layer.diagram, layer.hunks));
+    }
+    const provisionalCohortOrder = new Map<string, number>();
+    const sortedCohorts = [...wCohorts].sort((a, b) =>
+      a.order !== b.order ? a.order - b.order : a.origIndex - b.origIndex,
+    );
+    sortedCohorts.forEach((c, i) => {
+      provisionalCohortOrder.set(c.id, i + 1);
+    });
+    mergedLayerInto = capLayerCount(
+      survivingLlmLayers,
+      LAYER_MERGE_TARGET,
+      provisionalCohortOrder,
+      report,
+      diagramValid,
+    );
+  }
   const resolveMergedLayer = (id: string): string => {
     let cur = id;
     const seen = new Set<string>();
