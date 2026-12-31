@@ -43,6 +43,15 @@
   --banner-error-bg: #fce4e1;
   --banner-error-fg: #b42318;
 
+  --cx-high-bg: #fce4e1;
+  --cx-high-fg: #b42318;
+  --cx-med-bg: #fbefd5;
+  --cx-med-fg: #9a5b00;
+  --cx-low-bg: #e6ffec;
+  --cx-low-fg: #1a7f37;
+  --cx-unrated-bg: var(--shelf);
+  --cx-unrated-fg: var(--quiet);
+
   --radius: 8px;
   --radius-control: 6px;
   --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
@@ -76,4 +85,13 @@
   --banner-stale-fg: #f0c674;
   --banner-error-bg: #3a1512;
   --banner-error-fg: #f2b8b5;
+
+  --cx-high-bg: #3a1512;
+  --cx-high-fg: #f2b8b5;
+  --cx-med-bg: #3a2a0e;
+  --cx-med-fg: #f0c674;
+  --cx-low-bg: #163626;
+  --cx-low-fg: #68c285;
+  --cx-unrated-bg: var(--shelf);
+  --cx-unrated-fg: var(--quiet);
 }

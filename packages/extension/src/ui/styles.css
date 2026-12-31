@@ -581,6 +581,292 @@
   }
 }
 
+/* ---- reference links in model text ---- */
+.ocs-ref {
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.ocs-ref:hover {
+  text-decoration: underline;
+}
+
+.ocs-ref:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ---- chips (dependencies, filters, finding layer) ---- */
+.ocs-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ocs-chip:hover {
+  background: var(--muted);
+}
+
+.ocs-chip[aria-pressed="true"],
+.ocs-chip[data-active="1"] {
+  background: var(--petrol-wash);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.ocs-more {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--primary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ocs-more:hover {
+  text-decoration: underline;
+}
+
+/* ---- line clamps ---- */
+.ocs-clamp-3,
+.ocs-clamp-4,
+.ocs-clamp-6 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ocs-clamp-3 {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.ocs-clamp-4 {
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+
+.ocs-clamp-6 {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+
+.ocs-layer-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ---- rail body: stats and dependency chips below the select button ---- */
+.ocs-layer-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ocs-layer-stats {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.ocs-layer-deps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ocs-layer-depends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.ocs-layer-stats-row {
+  margin: 0 0 10px;
+}
+
+/* ---- overview rows ---- */
+.ocs-overview-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ocs-overview-primary {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.ocs-overview-primary:hover {
+  background: var(--muted);
+}
+
+.ocs-overview-bullets {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--foreground);
+}
+
+.ocs-overview-bullets li {
+  margin: 2px 0;
+}
+
+.ocs-finding-loc {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ocs-finding-loc:hover {
+  text-decoration: underline;
+}
+
+/* ---- right panel tabs ---- */
+.ocs-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ocs-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 6px 4px;
+  margin-bottom: -1px;
+  color: var(--muted-foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ocs-tab[aria-selected="true"] {
+  color: var(--foreground);
+  border-bottom-color: var(--primary);
+}
+
+/* ---- hunk cards ---- */
+.ocs-hunk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+
+.ocs-hunk-card[data-active="1"] {
+  border-color: var(--primary);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
+
+.ocs-hunk-card-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.ocs-hunk-card-label {
+  min-width: 0;
+  font-family: var(--mono-font);
+  font-size: 12px;
+  color: var(--foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ocs-hunk-complexity {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--cx-unrated-bg);
+  color: var(--cx-unrated-fg);
+}
+
+.ocs-hunk-complexity[data-complexity="high"] {
+  background: var(--cx-high-bg);
+  color: var(--cx-high-fg);
+}
+
+.ocs-hunk-complexity[data-complexity="medium"] {
+  background: var(--cx-med-bg);
+  color: var(--cx-med-fg);
+}
+
+.ocs-hunk-complexity[data-complexity="low"] {
+  background: var(--cx-low-bg);
+  color: var(--cx-low-fg);
+}
+
+.ocs-hunk-card-comment {
+  align-self: flex-start;
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ocs-hunk-card-comment:hover {
+  background: var(--muted);
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     /* biome-ignore lint/complexity/noImportantStyles: reduced-motion override must beat component transitions */
