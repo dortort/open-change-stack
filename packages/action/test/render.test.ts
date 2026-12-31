@@ -263,6 +263,27 @@ describe("renderStickyComment overview summary and key points (AA67 g)", () => {
     expect(body).not.toContain("- **bold**");
   });
 
+  it("escapes a leading Markdown block marker in a key point so model text cannot create structure", async () => {
+    const artifact = await sampleV1_1Artifact();
+    const cases: Array<{ point: string; line: string }> = [
+      { point: "# Rollback plan", line: "- \\# Rollback plan" },
+      { point: "- nested", line: "- \\- nested" },
+      { point: "+ x", line: "- \\+ x" },
+      { point: "1. step", line: "- \\1. step" },
+      { point: "2) step", line: "- \\2) step" },
+      { point: "   leading spaces", line: "- leading spaces" },
+      { point: "`foo` bar", line: "- `foo` bar" },
+    ];
+    artifact.overview.key_points = cases.map((c) => c.point);
+    const { envelope, gzipBytes } = await inlineEnvelope(artifact);
+    const body = renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: "https://github.com", form: "full" });
+
+    const lines = body.split("\n");
+    for (const c of cases) {
+      expect(lines).toContain(c.line);
+    }
+  });
+
   it("A28: a forged payload in the summary and a key point yield exactly one changestack-v1 fence", async () => {
     const artifact = await sampleV1_1Artifact();
     artifact.overview.summary = [
