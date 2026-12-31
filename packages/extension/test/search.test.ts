@@ -80,4 +80,30 @@ describe("hunk-note search targeting", () => {
     expect(results[0]?.hunkId).toBe("h2");
     expect(results[0]?.layerId).toBe("L2");
   });
+
+  it("gives a path query rows with distinct titles", () => {
+    const live = (id: string, newStart: number, newLines: number) => ({
+      id,
+      path: "src/app.ts",
+      coords: { path: "src/app.ts", oldStart: newStart, oldLines: newLines, newStart, newLines },
+    });
+    const hydration = {
+      layers: [
+        {
+          layer: { id: "L1", title: "L1", rationale: "r" },
+          refs: [{ ref: { file: "src/app.ts", hunk_id: "h1", note: "alpha" }, live: live("h1", 1, 3) }],
+        },
+        {
+          layer: { id: "L2", title: "L2", rationale: "r" },
+          refs: [{ ref: { file: "src/app.ts", hunk_id: "h2", note: "zebra" }, live: live("h2", 20, 4) }],
+        },
+      ],
+      remaining: [],
+      staleIds: [],
+    } as unknown as HydrationResult;
+    const pathDocs = buildSearchDocs({ findings: [] } as unknown as ChangeStackArtifactV1, hydration);
+    const titles = searchDocs(createSearchIndex(pathDocs), "app.ts").map((d) => d.title);
+    expect(titles.length).toBeGreaterThan(1);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
 });
