@@ -7,7 +7,7 @@ import {
   STICKY_MARKER,
   type TransportEnvelope,
 } from "@open-changestack/schema";
-import { escapeBlock, escapeInline, escapeTableCell } from "./escape.ts";
+import { escapeBlock, escapeInline, escapeLeadingBlockMarker, escapeTableCell } from "./escape.ts";
 
 export interface StickyRenderInput {
   artifact: ChangeStackArtifactV1;
@@ -110,7 +110,9 @@ function summaryText(artifact: ChangeStackArtifactV1): string | undefined {
 }
 
 function keyPointLines(artifact: ChangeStackArtifactV1): string[] {
-  return (artifact.overview.key_points ?? []).map((point) => `- ${escapeInline(point)}`);
+  return (artifact.overview.key_points ?? []).map(
+    (point) => `- ${escapeLeadingBlockMarker(escapeInline(point).replace(/^\s+/, ""))}`,
+  );
 }
 
 function overviewSlot(artifact: ChangeStackArtifactV1, trimmed: boolean): string {

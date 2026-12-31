@@ -73,15 +73,18 @@ export function escapeTableCell(s: string): string {
 
 const LEADING_BLOCK_MARKER = /^(#|-|\+|=|\d+[.)])/;
 
+export function escapeLeadingBlockMarker(line: string): string {
+  return LEADING_BLOCK_MARKER.test(line) ? `\\${line}` : line;
+}
+
 export function escapeBlock(s: string): string {
   const lines = s
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map((raw) => {
       const stripped = raw.replace(/^\s+/, "");
-      let line = renderWithSpans(stripped, (t) => escapeInlineText(t).replaceAll("|", "\\|"), collapseTabs);
-      if (LEADING_BLOCK_MARKER.test(line)) line = `\\${line}`;
-      return line;
+      const line = renderWithSpans(stripped, (t) => escapeInlineText(t).replaceAll("|", "\\|"), collapseTabs);
+      return escapeLeadingBlockMarker(line);
     });
   return lines.join("\n").replace(/\n{3,}/g, "\n\n");
 }
