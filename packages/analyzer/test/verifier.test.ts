@@ -7,7 +7,7 @@ import type {
   SemanticMove,
   VerifierReport,
 } from "@open-changestack/schema";
-import { hunkLabel, parseUnifiedDiff, STRING_LIMITS } from "@open-changestack/schema";
+import { parseUnifiedDiff, STRING_LIMITS } from "@open-changestack/schema";
 import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES, PROSE_LIMITS } from "../src/constants.ts";

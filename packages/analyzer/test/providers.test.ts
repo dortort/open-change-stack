@@ -125,13 +125,17 @@ describe("schema conformance (recorded requests)", () => {
   }
 
   test("the embedded llm schema still carries the new nullable keys", async () => {
-    const schema = toProviderSchema(LlmOutputSchema) as any;
+    interface SchemaNode {
+      properties?: Record<string, SchemaNode>;
+      items?: SchemaNode;
+    }
+    const schema = toProviderSchema(LlmOutputSchema);
     const body = await record({ provider: "openai", model: "gpt", apiKey: "k" }, schema);
-    const embedded = asObj(asObj(asObj(body.response_format).json_schema).schema) as any;
-    expect(embedded.properties.overview.properties.summary).toBeDefined();
-    expect(embedded.properties.overview.properties.key_points).toBeDefined();
-    expect(embedded.properties.layers.items.properties.depends_on).toBeDefined();
-    expect(embedded.properties.layers.items.properties.hunks.items.properties.complexity).toBeDefined();
+    const embedded = asObj(asObj(asObj(body.response_format).json_schema).schema) as unknown as SchemaNode;
+    expect(embedded.properties?.overview?.properties?.summary).toBeDefined();
+    expect(embedded.properties?.overview?.properties?.key_points).toBeDefined();
+    expect(embedded.properties?.layers?.items?.properties?.depends_on).toBeDefined();
+    expect(embedded.properties?.layers?.items?.properties?.hunks?.items?.properties?.complexity).toBeDefined();
   });
 });
 
