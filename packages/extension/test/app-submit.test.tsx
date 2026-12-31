@@ -49,10 +49,11 @@ const LAYER = {
   moves: [],
 };
 const MODEL = {
-  cohorts: [{ order: 1, title: "Cohort", layers: [LAYER] }],
+  cohorts: [{ id: "C1", order: 1, title: "Cohort", layers: [LAYER] }],
   layers: [LAYER],
   filesByPath: new Map(),
   layerOfHunk: () => null,
+  findings: [FINDING],
 };
 
 vi.mock("../src/ui/model.ts", async (orig) => {
