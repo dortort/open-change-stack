@@ -220,7 +220,7 @@ export async function publishArtifact(
       : `Payload of ${payloadChars} chars exceeds 48000; published the walkthrough without a payload (storage-mode: comment-only)`;
     const warnings = [warning];
     if (form === "trimmed") warnings.push(`Comment trimmed to fit ${COMMENT_MAX_CHARS} characters`);
-    return finish(artifact, enc, "markdown-only", body, form, null, warnings);
+    return finish(artifact, { data: "", gzipBytes: 0 }, "markdown-only", body, form, null, warnings);
   }
 
   let envelope: RefPointerEnvelope;

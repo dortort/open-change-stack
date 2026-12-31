@@ -299,24 +299,31 @@ describe("publishArtifact", () => {
     expect(outcome.tier).toBe("inline");
   });
 
-  it("comment-only + oversize body (payload fits inline) → markdown-only, warning about the comment size", async () => {
+  it("comment-only + oversize body (payload fits inline) → markdown-only reports zero published payload", async () => {
     const { deps, fake, warnings } = makeDeps({ comments: { [PR]: [] } });
     const artifact = syntheticArtifact(1600, 0, 2);
+    const fullChars = (await encodeArtifact(artifact)).data.length;
     const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "comment-only" });
     expect(outcome.tier).toBe("markdown-only");
+    expect(outcome.payloadChars).toBe(0);
+    expect(outcome.gzipBytes).toBe(0);
     expect(fake.state.refs.size).toBe(0);
     const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
     expect(body).not.toContain("```changestack-v1");
     expect(outcome.warnings.some((w) => w.includes("65536"))).toBe(true);
+    expect(outcome.warnings.some((w) => w.includes(`Payload of ${fullChars} chars`))).toBe(true);
     expect(warnings).toEqual([]);
   });
 
-  it("comment-only + payload over 48000 → markdown-only, warning about the payload size", async () => {
+  it("comment-only + payload over 48000 → markdown-only reports zero published payload", async () => {
     const { deps, warnings } = makeDeps({ comments: { [PR]: [] } });
     const artifact = syntheticArtifact(120, 500, 3);
+    const fullChars = (await encodeArtifact(artifact)).data.length;
     const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "comment-only" });
     expect(outcome.tier).toBe("markdown-only");
-    expect(outcome.warnings.some((w) => w.includes("exceeds 48000"))).toBe(true);
+    expect(outcome.payloadChars).toBe(0);
+    expect(outcome.gzipBytes).toBe(0);
+    expect(outcome.warnings.some((w) => w.includes(`Payload of ${fullChars} chars exceeds 48000`))).toBe(true);
     expect(warnings).toEqual([]);
   });
 
@@ -372,6 +379,8 @@ describe("publishArtifact lean fallback (AA67 g)", () => {
     const { deps, fake } = makeDeps({ comments: { [PR]: [] } });
     const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "comment-only" });
     expect(outcome.tier).toBe("markdown-only");
+    expect(outcome.payloadChars).toBe(0);
+    expect(outcome.gzipBytes).toBe(0);
     const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
     expect(body).not.toContain("```changestack-v1");
     expect(outcome.warnings.some((w) => w.includes("exceeds 48000"))).toBe(true);
