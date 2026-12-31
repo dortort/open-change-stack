@@ -146,11 +146,11 @@ export function DiagramView({ diagram, onNodeHunk }: DiagramViewProps): React.JS
     const svg = svgElRef.current;
     if (!svg || !rendered) return;
     const onNode = (hunkId: string): void => handleNodeRef.current(hunkId);
-    if (diagram.type === "sequence") {
-      bindSequenceNodes(svg, diagram.node_links, diagram.mermaid, onNode);
-    } else {
-      bindGraphNodes(svg, diagram, rendered.renderId, onNode);
-    }
+    const cleanup =
+      diagram.type === "sequence"
+        ? bindSequenceNodes(svg, diagram.node_links, diagram.mermaid, onNode)
+        : bindGraphNodes(svg, diagram, rendered.renderId, onNode);
+    return cleanup;
   }, [rendered, diagram]);
 
   const close = useCallback(() => setFullscreen(false), []);
