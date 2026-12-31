@@ -1,7 +1,9 @@
-import { useCallback, useRef, useState } from "react";
+import { useState } from "react";
 import type { FileGap, GapSegment } from "../../shared/context-gaps.ts";
 import { useWorkspaceActions, useWorkspaceEnv } from "../workspace-context.tsx";
 import { UnifiedRow } from "./DiffRows.tsx";
+import { SplitContextRow } from "./SplitDiff.tsx";
+import type { DiffMode } from "./useDiffMode.ts";
 
 interface SegReveal {
   top: number;
@@ -14,46 +16,31 @@ const SMALL_MAX = 40;
 
 interface GapRowProps {
   gap: FileGap;
-  path: string;
   language: string | null;
+  mode: DiffMode;
+  lines: string[] | null;
+  failed: boolean;
+  onExpand: () => void;
 }
 
-export function GapRow({ gap, path, language }: GapRowProps): React.JSX.Element | null {
+export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowProps): React.JSX.Element | null {
   const { openLayer } = useWorkspaceActions();
-  const { liveHeadSha, layerOfHunk, fetchFileLines } = useWorkspaceEnv();
-  const [lines, setLines] = useState<string[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { liveHeadSha, layerOfHunk } = useWorkspaceEnv();
   const [reveal, setReveal] = useState<Record<number, SegReveal>>({});
-  const fetching = useRef(false);
-
-  const ensureFetch = useCallback((): void => {
-    if (lines !== null || failed || fetching.current) return;
-    fetching.current = true;
-    void fetchFileLines(path).then(
-      (res) => {
-        fetching.current = false;
-        if (res.ok) setLines(res.lines);
-        else setFailed(true);
-      },
-      () => {
-        fetching.current = false;
-        setFailed(true);
-      },
-    );
-  }, [lines, failed, fetchFileLines, path]);
 
   const unavailable = liveHeadSha === null;
+  const rowsClass = mode === "split" ? "ocs-srows" : "ocs-urows";
   const segReveal = (idx: number): SegReveal => reveal[idx] ?? { top: 0, bottom: 0, all: false };
   const bump = (idx: number, key: "top" | "bottom"): void => {
     setReveal((prev) => {
       const cur = prev[idx] ?? { top: 0, bottom: 0, all: false };
       return { ...prev, [idx]: { ...cur, [key]: cur[key] + STEP } };
     });
-    ensureFetch();
+    onExpand();
   };
   const setAll = (idx: number): void => {
     setReveal((prev) => ({ ...prev, [idx]: { top: 0, bottom: 0, all: true } }));
-    ensureFetch();
+    onExpand();
   };
 
   const testid = `ocs-gap-${gap.position}-${gap.anchorHunkId}`;
@@ -78,16 +65,27 @@ export function GapRow({ gap, path, language }: GapRowProps): React.JSX.Element 
     );
   };
 
+  const contextRow = (seg: Extract<GapSegment, { kind: "unchanged" }>, n: number): React.JSX.Element => {
+    const oldNo = seg.oldStart + (n - seg.newStart);
+    const content = lines?.[n - 1] ?? "";
+    return mode === "split" ? (
+      <SplitContextRow key={`c-${n}`} oldNo={oldNo} newNo={n} content={content} language={language} />
+    ) : (
+      <UnifiedRow key={`c-${n}`} kind="context" oldNo={oldNo} newNo={n} content={content} language={language} />
+    );
+  };
+
   const renderUnchangedSegment = (
     seg: Extract<GapSegment, { kind: "unchanged" }>,
     idx: number,
   ): React.JSX.Element | null => {
     const isEof = seg.newEnd === null;
-    const totalLen = isEof
-      ? lines
-        ? Math.max(0, lines.length - seg.newStart + 1)
-        : null
-      : (seg.newEnd as number) - seg.newStart + 1;
+    const totalLen =
+      seg.newEnd === null
+        ? lines
+          ? Math.max(0, lines.length - seg.newStart + 1)
+          : null
+        : seg.newEnd - seg.newStart + 1;
     if (isEof && totalLen === 0) return null;
 
     const r = segReveal(idx);
@@ -113,17 +111,6 @@ export function GapRow({ gap, path, language }: GapRowProps): React.JSX.Element 
 
     const revealedCount = topNums.length + botNums.length;
     const hasMore = !revealAll && (totalLen === null ? true : revealedCount < totalLen);
-
-    const row = (n: number): React.JSX.Element => (
-      <UnifiedRow
-        key={`c-${n}`}
-        kind="context"
-        oldNo={seg.oldStart + (n - seg.newStart)}
-        newNo={n}
-        content={lines?.[n - 1] ?? ""}
-        language={language}
-      />
-    );
 
     let controls: React.JSX.Element | null = null;
     if (hasMore) {
@@ -160,9 +147,9 @@ export function GapRow({ gap, path, language }: GapRowProps): React.JSX.Element 
 
     return (
       <div key={`u-${idx}`}>
-        {topNums.map(row)}
+        {topNums.length > 0 ? <div className={rowsClass}>{topNums.map((n) => contextRow(seg, n))}</div> : null}
         {controls}
-        {botNums.map(row)}
+        {botNums.length > 0 ? <div className={rowsClass}>{botNums.map((n) => contextRow(seg, n))}</div> : null}
       </div>
     );
   };

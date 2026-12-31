@@ -1,5 +1,5 @@
 import type { ParsedLine } from "@open-changestack/schema";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { toSplitRows } from "../../shared/split-rows.ts";
 import { highlightToHtml } from "../highlight.ts";
 import { isFocusLine } from "../model.ts";
@@ -12,7 +12,8 @@ interface SideProps {
   focus: boolean;
 }
 
-function SplitSide({ side, line, language, focus }: SideProps): React.JSX.Element {
+export const SplitSide = memo(function SplitSide({ side, line, language, focus }: SideProps): React.JSX.Element {
+  const html = useMemo(() => (line === null ? "" : highlightToHtml(line.content, language)), [line, language]);
   if (line === null) {
     return (
       <div className="ocs-sside ocs-side-fill">
@@ -30,7 +31,34 @@ function SplitSide({ side, line, language, focus }: SideProps): React.JSX.Elemen
       <span className="ocs-snum ocs-tnum">{no ?? ""}</span>
       <span className="ocs-smark">{marker}</span>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: highlight.js escapes source before adding spans */}
-      <span className="ocs-scode" dangerouslySetInnerHTML={{ __html: highlightToHtml(line.content, language) }} />
+      <span className="ocs-scode" dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
+  );
+});
+
+export function SplitContextRow({
+  oldNo,
+  newNo,
+  content,
+  language,
+}: {
+  oldNo: number;
+  newNo: number;
+  content: string;
+  language: string | null;
+}): React.JSX.Element {
+  const left: ParsedLine = {
+    kind: "context",
+    content,
+    oldLine: oldNo,
+    newLine: newNo,
+    position: newNo,
+    noNewlineAtEof: false,
+  };
+  return (
+    <div className="ocs-srow">
+      <SplitSide side="del" line={left} language={language} focus={false} />
+      <SplitSide side="add" line={left} language={language} focus={false} />
     </div>
   );
 }
