@@ -89,6 +89,11 @@ test("@screenshot workspace, hunks tab, split diff, move banner and search palet
 
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-layer-title"]')).toBeVisible();
+  // capture the move banner in the default Unified view, before switching to Split
+  await expect(page.locator('[data-testid="ocs-diff-mode-unified"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator('[data-testid="ocs-move-banner"]').first()).toBeVisible();
+  await shot(page, "#ocs-root", "move-banner");
+
   await page.locator('[data-testid="ocs-panel-tab-hunks"]').click();
   await expect(page.locator('[data-testid="ocs-hunk-panel"]')).toBeVisible();
   await shot(page, "#ocs-root", "hunks-tab");
@@ -96,9 +101,6 @@ test("@screenshot workspace, hunks tab, split diff, move banner and search palet
   await page.locator('[data-testid="ocs-diff-mode-split"]').click();
   await expect(page.locator('[data-testid="ocs-diff-mode-split"]')).toHaveAttribute("aria-pressed", "true");
   await shot(page, "#ocs-root", "split-diff");
-
-  await expect(page.locator('[data-testid="ocs-move-banner"]').first()).toBeVisible();
-  await shot(page, "#ocs-root", "move-banner");
 
   await page.keyboard.press("Control+k");
   await expect(page.locator('[data-testid="ocs-search"]')).toBeVisible();
