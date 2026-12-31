@@ -179,6 +179,43 @@ describe("tokenizeRefs layer ids", () => {
   });
 });
 
+describe("tokenizeRefs move references", () => {
+  it("targets the first live covered hunk, not the layer's first hunk", () => {
+    const hA = "h_111111111111";
+    const hB = "h_222222222222";
+    const move: SemanticMove = {
+      id: "m2",
+      from: { file: "src/old.ts", start_line: 3, end_line: 9, side: "LEFT" },
+      to: { file: "src/new.ts", start_line: 3, end_line: 9, side: "RIGHT" },
+      similarity: 0.9,
+      token_edits: 2,
+      summary: "s",
+      covered_hunk_ids: [hB],
+    };
+    const model: RefModel = {
+      layers: [
+        {
+          id: "L",
+          order: 1,
+          title: "L",
+          isVirtual: false,
+          hunks: [
+            { hunkId: hA, file: "src/new.ts", hunk: hunk(hA, "src/new.ts", 1, 2) },
+            { hunkId: hB, file: "src/new.ts", hunk: hunk(hB, "src/new.ts", 3, 7) },
+          ],
+          moves: [move],
+          findings: [],
+        },
+      ],
+      cohorts: [],
+      findings: [],
+      layerOfHunk: (id) => (id === hA || id === hB ? { id: "L", order: 1, title: "L" } : null),
+    };
+    const r = refs(tokenizeRefs("see m2 here", buildRefIndex(model)));
+    expect(r[0]).toMatchObject({ layerId: "L", hunkId: hB });
+  });
+});
+
 describe("tokenizeRefs findings, cohorts and unknowns", () => {
   it("resolves a finding id to a ref at its live hunk", () => {
     const r = refs(tokenizeRefs("tracked by finding-burst today", index));
