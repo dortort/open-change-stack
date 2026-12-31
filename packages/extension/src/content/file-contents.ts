@@ -5,7 +5,8 @@ export type FileLinesResult =
   | { ok: true; lines: string[] }
   | { ok: false; reason: "unavailable" | "too-large" | "error" };
 
-const MAX_ENTRIES = 64;
+// Successful reads are kept for the life of the page (AA67 i): no eviction and no cap.
+// Failed reads are evicted so a later retry fetches again.
 const cache = new Map<string, Promise<FileLinesResult>>();
 
 function splitLines(text: string): string[] {
@@ -14,24 +15,10 @@ function splitLines(text: string): string[] {
   return lines;
 }
 
-function touch(key: string, promise: Promise<FileLinesResult>): void {
-  cache.delete(key);
-  cache.set(key, promise);
-  while (cache.size > MAX_ENTRIES) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) break;
-    cache.delete(oldest);
-  }
-}
-
 export function fetchFileLines(coords: PrCoords, ref: string, path: string): Promise<FileLinesResult> {
   const key = `${ref}\u0000${path}`;
   const existing = cache.get(key);
-  if (existing) {
-    cache.delete(key);
-    cache.set(key, existing);
-    return existing;
-  }
+  if (existing) return existing;
 
   const promise = (async (): Promise<FileLinesResult> => {
     const res = await rpc({ type: "gh.fileContents", owner: coords.owner, repo: coords.repo, path, ref });
@@ -54,6 +41,6 @@ export function fetchFileLines(coords: PrCoords, ref: string, path: string): Pro
     },
   );
 
-  touch(key, promise);
+  cache.set(key, promise);
   return promise;
 }
