@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { HUNK_ID_RE } from "./constants.ts";
 
+export const KEY_POINTS_MAX_ITEMS = 10;
+export const DEPENDS_ON_MAX_ITEMS = 20;
+
+export const HunkComplexitySchema = z.enum(["low", "medium", "high"]);
+export type HunkComplexity = z.infer<typeof HunkComplexitySchema>;
+
 export const LineRangeSchema = z.object({
   file: z.string().min(1),
   start_line: z.int().positive(),
@@ -40,6 +46,7 @@ export const LayerHunkRefSchema = z.object({
   hunk_id: z.string().regex(HUNK_ID_RE),
   file: z.string(),
   note: z.string().max(280).optional(),
+  complexity: HunkComplexitySchema.optional(),
   focus_lines: z.array(z.int().positive()).max(10).optional(),
 });
 
@@ -51,6 +58,7 @@ export const LayerSchema = z.object({
   rationale: z.string().max(600),
   risk: z.enum(["low", "medium", "high"]),
   is_fallback: z.boolean().default(false),
+  depends_on: z.array(z.string().min(1)).max(DEPENDS_ON_MAX_ITEMS).optional(),
   diagram: DiagramSchema.nullable(),
   hunks: z.array(LayerHunkRefSchema).min(1),
 });
@@ -82,6 +90,8 @@ export const SnapshotSchema = z.object({
 export const OverviewSchema = z.object({
   headline: z.string().max(140),
   narrative: z.string().max(2000),
+  summary: z.string().max(1000).optional(),
+  key_points: z.array(z.string().max(300)).max(KEY_POINTS_MAX_ITEMS).optional(),
   risk_level: z.enum(["low", "medium", "high"]),
   blast_radius: z.object({
     affected_modules: z.array(z.string()),
@@ -114,6 +124,8 @@ export type ChangeStackArtifactV1 = z.infer<typeof ChangeStackArtifactV1Schema>;
 export type StringLimitKey =
   | "overview.headline"
   | "overview.narrative"
+  | "overview.summary"
+  | "overview.key_points[]"
   | "cohorts[].title"
   | "cohorts[].intent"
   | "layers[].title"
@@ -127,6 +139,8 @@ export type StringLimitKey =
 export const STRING_LIMITS: Readonly<Record<StringLimitKey, number>> = {
   "overview.headline": 140,
   "overview.narrative": 2000,
+  "overview.summary": 1000,
+  "overview.key_points[]": 300,
   "cohorts[].title": 100,
   "cohorts[].intent": 400,
   "layers[].title": 120,
