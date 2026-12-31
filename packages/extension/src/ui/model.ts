@@ -2,8 +2,10 @@ import {
   CLIENT_REMAINING_LAYER_ID,
   CLIENT_REMAINING_LAYER_TITLE,
   type Diagram,
+  type FileStatus,
   type Finding,
   GENERATED_LAYER_ID,
+  type ParsedDiffFile,
   type ParsedHunk,
   type ParsedLine,
   type SemanticMove,
@@ -57,6 +59,16 @@ export interface DisplayHunk {
   stale: boolean;
 }
 
+export interface DisplayFileGroup {
+  path: string;
+  oldPath: string | null;
+  status: FileStatus | null;
+  isBinary: boolean;
+  hunks: DisplayHunk[];
+  additions: number;
+  deletions: number;
+}
+
 export interface DisplayLayer {
   id: string;
   cohortId: string;
@@ -67,7 +79,9 @@ export interface DisplayLayer {
   isGenerated: boolean;
   isVirtual: boolean;
   diagram: Diagram | null;
+  files: DisplayFileGroup[];
   hunks: DisplayHunk[];
+  stats: { files: number; additions: number; deletions: number };
   findings: Finding[];
   moves: SemanticMove[];
 }
@@ -81,6 +95,8 @@ export interface DisplayCohort {
 export interface DisplayModel {
   cohorts: DisplayCohort[];
   layers: DisplayLayer[];
+  filesByPath: ReadonlyMap<string, ParsedDiffFile>;
+  layerOfHunk(hunkId: string): { id: string; order: number; title: string } | null;
 }
 
 export interface AskSelection {
@@ -133,8 +149,62 @@ export function editLinesFor(layer: DisplayLayer, move: SemanticMove): string[] 
   return lines;
 }
 
+function groupFiles(hunks: DisplayHunk[], filesByPath: ReadonlyMap<string, ParsedDiffFile>): DisplayFileGroup[] {
+  const order: string[] = [];
+  const byPath = new Map<string, DisplayHunk[]>();
+  for (const dh of hunks) {
+    let list = byPath.get(dh.file);
+    if (!list) {
+      list = [];
+      byPath.set(dh.file, list);
+      order.push(dh.file);
+    }
+    list.push(dh);
+  }
+  return order.map((path) => {
+    const list = byPath.get(path) ?? [];
+    const live = list.filter((dh) => dh.hunk !== null);
+    const stale = list.filter((dh) => dh.hunk === null);
+    live.sort(
+      (a, b) =>
+        (a.hunk?.coords.newStart ?? 0) - (b.hunk?.coords.newStart ?? 0) ||
+        (a.hunk?.coords.oldStart ?? 0) - (b.hunk?.coords.oldStart ?? 0),
+    );
+    const groupHunks = [...live, ...stale];
+    const file = filesByPath.get(path) ?? null;
+    let additions = 0;
+    let deletions = 0;
+    for (const dh of live) {
+      additions += dh.hunk?.additions ?? 0;
+      deletions += dh.hunk?.deletions ?? 0;
+    }
+    return {
+      path,
+      oldPath: file?.oldPath ?? null,
+      status: file?.status ?? null,
+      isBinary: file?.isBinary ?? false,
+      hunks: groupHunks,
+      additions,
+      deletions,
+    };
+  });
+}
+
+function statsOf(files: DisplayFileGroup[]): { files: number; additions: number; deletions: number } {
+  let additions = 0;
+  let deletions = 0;
+  for (const f of files) {
+    additions += f.additions;
+    deletions += f.deletions;
+  }
+  return { files: files.length, additions, deletions };
+}
+
 export function buildModel(data: WorkspaceData): DisplayModel {
   const { artifact, hydration } = data;
+  const filesByPath = new Map<string, ParsedDiffFile>();
+  for (const file of data.files) filesByPath.set(file.path, file);
+
   const findingsByLayer = new Map<string, Finding[]>();
   for (const finding of artifact.findings) {
     const list = findingsByLayer.get(finding.layer_id) ?? [];
@@ -147,6 +217,15 @@ export function buildModel(data: WorkspaceData): DisplayModel {
 
   const layers: DisplayLayer[] = hydration.layers.map(({ layer, refs }) => {
     const hunkIds = new Set(refs.map((r) => r.ref.hunk_id));
+    const displayHunks: DisplayHunk[] = refs.map(({ ref, live }) => ({
+      hunkId: ref.hunk_id,
+      file: ref.file,
+      note: ref.note ?? null,
+      focusLines: ref.focus_lines ?? null,
+      hunk: live,
+      stale: live === null,
+    }));
+    const files = groupFiles(displayHunks, filesByPath);
     return {
       id: layer.id,
       cohortId: layer.cohort_id,
@@ -157,14 +236,9 @@ export function buildModel(data: WorkspaceData): DisplayModel {
       isGenerated: layer.id === GENERATED_LAYER_ID,
       isVirtual: false,
       diagram: layer.diagram,
-      hunks: refs.map(({ ref, live }) => ({
-        hunkId: ref.hunk_id,
-        file: ref.file,
-        note: ref.note ?? null,
-        focusLines: ref.focus_lines ?? null,
-        hunk: live,
-        stale: live === null,
-      })),
+      files,
+      hunks: files.flatMap((f) => f.hunks),
+      stats: statsOf(files),
       findings: findingsByLayer.get(layer.id) ?? [],
       moves: movesFor(hunkIds),
     };
@@ -172,6 +246,15 @@ export function buildModel(data: WorkspaceData): DisplayModel {
 
   if (hydration.remaining.length > 0) {
     const maxOrder = layers.reduce((max, l) => Math.max(max, l.order), 0);
+    const displayHunks: DisplayHunk[] = hydration.remaining.map((hunk) => ({
+      hunkId: hunk.id,
+      file: hunk.path,
+      note: null,
+      focusLines: null,
+      hunk,
+      stale: false,
+    }));
+    const files = groupFiles(displayHunks, filesByPath);
     layers.push({
       id: CLIENT_REMAINING_LAYER_ID,
       cohortId: CLIENT_REMAINING_LAYER_ID,
@@ -182,14 +265,9 @@ export function buildModel(data: WorkspaceData): DisplayModel {
       isGenerated: false,
       isVirtual: true,
       diagram: null,
-      hunks: hydration.remaining.map((hunk) => ({
-        hunkId: hunk.id,
-        file: hunk.path,
-        note: null,
-        focusLines: null,
-        hunk,
-        stale: false,
-      })),
+      files,
+      hunks: files.flatMap((f) => f.hunks),
+      stats: statsOf(files),
       findings: [],
       moves: [],
     });
@@ -211,5 +289,19 @@ export function buildModel(data: WorkspaceData): DisplayModel {
 
   const cohorts = [...cohortMap.values()].filter((c) => c.layers.length > 0).sort((a, b) => a.order - b.order);
 
-  return { cohorts, layers };
+  const layerByHunk = new Map<string, { id: string; order: number; title: string }>();
+  for (const layer of [...layers].sort((a, b) => a.order - b.order)) {
+    for (const h of layer.hunks) {
+      if (!layerByHunk.has(h.hunkId)) {
+        layerByHunk.set(h.hunkId, { id: layer.id, order: layer.order, title: layer.title });
+      }
+    }
+  }
+
+  return {
+    cohorts,
+    layers,
+    filesByPath,
+    layerOfHunk: (hunkId: string) => layerByHunk.get(hunkId) ?? null,
+  };
 }
