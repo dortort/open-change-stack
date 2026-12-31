@@ -99,6 +99,36 @@ describe("buildModel file grouping", () => {
     expect(model.layerOfHunk("h2")).toEqual({ id: "L1", order: 1, title: "L1" });
     expect(model.layerOfHunk("missing")).toBeNull();
   });
+
+  it("counts only live files in stats but keeps stale-only groups for navigation", () => {
+    const liveLayer = {
+      id: "L2",
+      cohort_id: "C1",
+      order: 1,
+      title: "L2",
+      rationale: "r",
+      risk: "low",
+      diagram: null,
+    } as unknown as Layer;
+    const h = liveHunk("hl", 5, 5, 2, 1);
+    const onlyStale: HydrationResult = {
+      layers: [
+        {
+          layer: liveLayer,
+          refs: [
+            { ref: ref("hl", "live.ts"), live: h },
+            { ref: ref("hs", "gone.ts"), live: null },
+          ],
+        },
+      ],
+      remaining: [],
+      staleIds: ["hs"],
+    };
+    const model = buildModel(workspace(onlyStale, [diffFile("live.ts", "modified", null)]));
+    const l = model.layers[0];
+    expect(l?.files.map((f) => f.path)).toEqual(["live.ts", "gone.ts"]);
+    expect(l?.stats.files).toBe(1);
+  });
 });
 
 describe("buildModel on the sample artifact", () => {
