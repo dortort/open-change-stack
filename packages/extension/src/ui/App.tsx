@@ -119,6 +119,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [activeHunkId, setActiveHunkId] = useState<string | null>(null);
   const [selectedFindingId, setSelectedFindingId] = useState<string | null>(null);
+  const [findingSelectSeq, setFindingSelectSeq] = useState(0);
   const [selectedThread, setSelectedThread] = useState<ReviewThread | null>(null);
   const [resolvedOverrides, setResolvedOverrides] = useState<Record<string, boolean>>({});
   const [postedReplies, setPostedReplies] = useState<Record<string, ThreadComment[]>>({});
@@ -512,6 +513,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       if (item.kind === "finding") {
         setSelectedThread(null);
         setSelectedFindingId(item.finding.id);
+        setFindingSelectSeq((s) => s + 1);
         const t = findingTarget(item.finding);
         goToLayer(t.layerId, t.hunkId);
       } else {
@@ -679,6 +681,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
                 overviewFindings={model.findings ?? []}
                 activeHunkId={activeHunkId}
                 selectedFindingId={selectedFindingId}
+                findingSelectSeq={findingSelectSeq}
                 onQueue={queueFinding}
                 onOpenLayer={(layerId, hunkId) => goToLayer(layerId, hunkId)}
                 resolveTarget={findingTarget}
@@ -726,6 +729,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
                   if (doc.kind === "finding") {
                     const findingId = doc.id.replace(/^finding:/, "");
                     setSelectedFindingId(findingId);
+                    setFindingSelectSeq((s) => s + 1);
                     const finding = artifact.findings.find((f) => f.id === findingId);
                     if (finding) {
                       const t = findingTarget(finding);
