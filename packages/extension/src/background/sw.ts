@@ -82,6 +82,17 @@ export function checkSender(
   return null;
 }
 
+export function validateFileContents(path: string, ref: string): RpcError | null {
+  const bad = (message: string): RpcError => ({ code: "BAD_REQUEST", message });
+  if (path.length < 1 || path.length > 1024) return bad("path length out of range");
+  if (path.includes("\0")) return bad("path contains NUL");
+  if (path.includes("\\")) return bad("path contains a backslash");
+  if (path.startsWith("/")) return bad("path is absolute");
+  if (path.split("/").some((s) => s === "." || s === "..")) return bad("path contains a relative segment");
+  if (!/^[0-9a-f]{7,40}$/.test(ref.toLowerCase())) return bad("ref is not a commit sha");
+  return null;
+}
+
 function toRpcError(err: unknown): RpcError {
   if (err instanceof GhHttpError) {
     const code = err.status === 401 || err.status === 403 ? "UNAUTHENTICATED" : "HTTP";
@@ -167,6 +178,19 @@ async function dispatch(req: RpcRequest): Promise<unknown> {
       return {
         base64: await rest.getBlob({ fetchImpl: boundFetch, token: await getToken() }, req.owner, req.repo, req.sha),
       };
+    case "gh.fileContents": {
+      const invalid = validateFileContents(req.path, req.ref);
+      if (invalid) throw invalid;
+      return {
+        text: await rest.getFileContents(
+          { fetchImpl: boundFetch, token: await getToken() },
+          req.owner,
+          req.repo,
+          req.path,
+          req.ref,
+        ),
+      };
+    }
     case "gh.prState":
       return gql.getPrState({ fetchImpl: boundFetch, token: await requireToken() }, req.owner, req.repo, req.number);
     case "gh.submitReview":

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkSender } from "../src/background/sw.ts";
+import { checkSender, validateFileContents } from "../src/background/sw.ts";
+import { POPUP_ONLY_TYPES } from "../src/shared/rpc.ts";
 
 const RID = "ext-id";
 
@@ -29,5 +30,21 @@ describe("checkSender", () => {
 
   it("allows a popup-only request from the extension popup page", () => {
     expect(checkSender(sender({ url: `chrome-extension://${RID}/src/popup/index.html` }), RID, true)).toBeNull();
+  });
+});
+
+describe("gh.fileContents is a content-script RPC that validates its input", () => {
+  it("is not popup-only, so the content script may send it", () => {
+    expect(POPUP_ONLY_TYPES.has("gh.fileContents")).toBe(false);
+  });
+
+  it("is accepted from a content-script tab sender", () => {
+    expect(checkSender(sender({ tab: { id: 1 } as chrome.tabs.Tab }), RID, false)).toBeNull();
+  });
+
+  it("validates the path and ref, rejecting traversal and non-sha refs", () => {
+    expect(validateFileContents("src/limiter/store.ts", "dde9381")).toBeNull();
+    expect(validateFileContents("../secret", "dde9381")?.code).toBe("BAD_REQUEST");
+    expect(validateFileContents("src/a.ts", "not-a-sha")?.code).toBe("BAD_REQUEST");
   });
 });
