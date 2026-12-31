@@ -101,6 +101,18 @@ describe("OverviewView narrative fallback", () => {
     expect(q("ocs-overview-narrative-toggle")?.textContent).toBe("Show less");
   });
 
+  it("does not merge a code span across a line break in a paragraph", () => {
+    const base = fixture("sample.artifact.json");
+    const narrative = "lead text `foo\nbar` more text";
+    const artifact = {
+      ...base,
+      overview: { ...base.overview, summary: undefined, narrative },
+    } as ChangeStackArtifactV1;
+    render(artifact, []);
+    expect(container?.querySelector("code")).toBeNull();
+    expect(container?.textContent?.replace(/\s+/g, " ")).toContain("`foo bar`");
+  });
+
   it("renders all key points and drops the truncated trailing bullets from the narrative", () => {
     const base = fixture("sample.artifact.json");
     const keyPoints = [
