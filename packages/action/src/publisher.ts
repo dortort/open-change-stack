@@ -108,6 +108,19 @@ function hasDiagram(artifact: ChangeStackArtifactV1): boolean {
   return artifact.layers.some((l) => l.diagram !== null);
 }
 
+export function leanArtifact(artifact: ChangeStackArtifactV1): ChangeStackArtifactV1 {
+  return {
+    ...artifact,
+    layers: artifact.layers.map((layer) => ({
+      ...layer,
+      hunks: layer.hunks.map((hunk) => {
+        const { note, complexity, ...rest } = hunk;
+        return rest;
+      }),
+    })),
+  };
+}
+
 function firstFittingForm(
   render: (envelope: TransportEnvelope | null, form: Form) => string,
   envelope: TransportEnvelope | null,
@@ -122,6 +135,11 @@ function firstFittingForm(
   return last as { body: string; form: Form };
 }
 
+interface Encoded {
+  data: string;
+  gzipBytes: number;
+}
+
 export async function publishArtifact(
   d: PublisherDeps,
   a: { prNumber: number; artifact: ChangeStackArtifactV1; storageMode: "auto" | "comment-only" | "git-ref-only" },
@@ -129,14 +147,18 @@ export async function publishArtifact(
   const { artifact, prNumber, storageMode } = a;
   const enc = await encodeArtifact(artifact);
   const payloadChars = enc.data.length;
-  const gzipBytes = enc.gzipBytes;
   const headSha = artifact.snapshot.head_sha;
-  const diagramPresent = hasDiagram(artifact);
 
-  const render = (envelope: TransportEnvelope | null, form: Form): string =>
-    renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: d.serverUrl, form });
+  const renderWith =
+    (art: ChangeStackArtifactV1, gzipBytes: number) =>
+    (envelope: TransportEnvelope | null, form: Form): string =>
+      renderStickyComment({ artifact: art, envelope, gzipBytes, serverUrl: d.serverUrl, form });
+
+  const render = renderWith(artifact, enc.gzipBytes);
 
   const finish = async (
+    art: ChangeStackArtifactV1,
+    published: Encoded,
     tier: PublishOutcome["tier"],
     body: string,
     form: Form,
@@ -149,37 +171,77 @@ export async function publishArtifact(
       commentId: comment.id,
       created,
       ref,
-      payloadChars,
-      gzipBytes,
+      payloadChars: published.data.length,
+      gzipBytes: published.gzipBytes,
       commentChars: body.length,
-      diagramIncluded: form === "full" && diagramPresent,
+      diagramIncluded: form === "full" && hasDiagram(art),
       trimmed: form === "trimmed",
       warnings,
     };
   };
 
-  if (storageMode !== "git-ref-only" && fitsInline(enc.data)) {
-    const inlineEnvelope = buildInlineEnvelope(headSha, enc.data);
-    const full = render(inlineEnvelope, "full");
-    if (full.length <= COMMENT_MAX_CHARS) return finish("inline", full, "full", null, []);
-    const noDiagram = render(inlineEnvelope, "no-diagram");
-    if (noDiagram.length <= COMMENT_MAX_CHARS) return finish("inline", noDiagram, "no-diagram", null, []);
+  const tryInline = async (
+    art: ChangeStackArtifactV1,
+    published: Encoded,
+    warnings: string[],
+  ): Promise<PublishOutcome | null> => {
+    const inlineEnvelope = buildInlineEnvelope(art.snapshot.head_sha, published.data);
+    const renderArt = renderWith(art, published.gzipBytes);
+    const full = renderArt(inlineEnvelope, "full");
+    if (full.length <= COMMENT_MAX_CHARS) return finish(art, published, "inline", full, "full", null, warnings);
+    const noDiagram = renderArt(inlineEnvelope, "no-diagram");
+    if (noDiagram.length <= COMMENT_MAX_CHARS) {
+      return finish(art, published, "inline", noDiagram, "no-diagram", null, warnings);
+    }
+    return null;
+  };
+
+  const encFitsInline = fitsInline(enc.data);
+
+  if (storageMode !== "git-ref-only" && encFitsInline) {
+    const inline = await tryInline(artifact, enc, []);
+    if (inline !== null) return inline;
   }
 
   if (storageMode === "comment-only") {
+    if (!encFitsInline) {
+      const lean = leanArtifact(artifact);
+      const leanEnc = await encodeArtifact(lean);
+      if (fitsInline(leanEnc.data)) {
+        const inline = await tryInline(lean, leanEnc, [
+          "The payload was over the inline limit, so hunk notes were left out of the embedded walkthrough.",
+        ]);
+        if (inline !== null) return inline;
+      }
+    }
     const { body, form } = firstFittingForm(render, null, ["full", "no-diagram", "trimmed"]);
-    const warning = fitsInline(enc.data)
+    const warning = encFitsInline
       ? `Payload of ${payloadChars} chars fits inline but the comment would exceed ${COMMENT_MAX_CHARS} characters; published the walkthrough without a payload (storage-mode: comment-only)`
       : `Payload of ${payloadChars} chars exceeds 48000; published the walkthrough without a payload (storage-mode: comment-only)`;
     const warnings = [warning];
     if (form === "trimmed") warnings.push(`Comment trimmed to fit ${COMMENT_MAX_CHARS} characters`);
-    return finish("markdown-only", body, form, null, warnings);
+    return finish(artifact, enc, "markdown-only", body, form, null, warnings);
   }
 
-  const envelope = await writeOrphanRef(d.gh, { prNumber, headSha, data: enc.data, gzipBytes });
+  let envelope: RefPointerEnvelope;
+  try {
+    envelope = await writeOrphanRef(d.gh, { prNumber, headSha, data: enc.data, gzipBytes: enc.gzipBytes });
+  } catch (err) {
+    if (storageMode === "auto" && err instanceof GitHubHttpError && (err.status === 403 || err.status === 404)) {
+      const lean = leanArtifact(artifact);
+      const leanEnc = await encodeArtifact(lean);
+      if (fitsInline(leanEnc.data)) {
+        const inline = await tryInline(lean, leanEnc, [
+          `The payload ref could not be written (HTTP ${err.status}), so the walkthrough was embedded without hunk notes.`,
+        ]);
+        if (inline !== null) return inline;
+      }
+    }
+    throw err;
+  }
   const { body, form } = firstFittingForm(render, envelope, ["full", "no-diagram", "trimmed"]);
   const warnings = form === "trimmed" ? [`Comment trimmed to fit ${COMMENT_MAX_CHARS} characters`] : [];
-  return finish("git-ref", body, form, envelope.ref, warnings);
+  return finish(artifact, enc, "git-ref", body, form, envelope.ref, warnings);
 }
 
 export async function publishSkip(
