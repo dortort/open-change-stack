@@ -191,13 +191,15 @@ function groupFiles(hunks: DisplayHunk[], filesByPath: ReadonlyMap<string, Parse
 }
 
 function statsOf(files: DisplayFileGroup[]): { files: number; additions: number; deletions: number } {
+  let fileCount = 0;
   let additions = 0;
   let deletions = 0;
   for (const f of files) {
+    if (f.hunks.some((h) => h.hunk !== null)) fileCount++;
     additions += f.additions;
     deletions += f.deletions;
   }
-  return { files: files.length, additions, deletions };
+  return { files: fileCount, additions, deletions };
 }
 
 export function buildModel(data: WorkspaceData): DisplayModel {
