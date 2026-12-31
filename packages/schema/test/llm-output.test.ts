@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { LlmOutputSchema, MapOutputSchema } from "../src/index.ts";
+import { LlmOutputSchema, LlmReduceOutputSchema, MapOutputSchema } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const gatewayLlm = JSON.parse(
@@ -62,6 +62,62 @@ describe("LlmOutputSchema (shape-only)", () => {
     const diagram = gatewayLlm.layers.find((l: { diagram: unknown }) => l.diagram !== null)?.diagram;
     expect(Array.isArray(diagram.node_links)).toBe(true);
     expect(diagram.node_links[0]).toMatchObject({ node: expect.any(String), hunk_ids: expect.any(Array) });
+  });
+
+  it("still parses a 1.0-shape output with no new keys and a string narrative", () => {
+    const old = {
+      overview: {
+        headline: "Headline",
+        narrative: "A plain narrative string from the 1.0 era.",
+        risk_level: "low",
+        affected_modules: [],
+        breaking_risks: [],
+      },
+      cohorts: [{ id: "c1", order: 1, title: "C", intent: "i" }],
+      layers: [
+        {
+          id: "L1",
+          cohort_id: "c1",
+          order: 1,
+          title: "T",
+          rationale: "r",
+          risk: "low",
+          diagram: null,
+          hunks: [{ hunk_id: "h_5d294a9d3784", note: null, focus_lines: null }],
+        },
+      ],
+      findings: [],
+    };
+    expect(LlmOutputSchema.safeParse(old).success).toBe(true);
+  });
+});
+
+describe("LlmReduceOutputSchema (shape-only)", () => {
+  it("accepts everything a 1.0 reduce output contained (1.0-shape layer hunks)", () => {
+    const reduce = {
+      overview: {
+        headline: "Headline",
+        narrative: "A plain narrative string.",
+        risk_level: "medium",
+        affected_modules: ["src/limiter"],
+        breaking_risks: ["risk"],
+      },
+      cohorts: [{ id: "c1", order: 1, title: "C", intent: "i" }],
+      layers: [
+        {
+          id: "L1",
+          cohort_id: "c1",
+          order: 1,
+          title: "T",
+          rationale: "r",
+          risk: "low",
+          diagram: null,
+          hunks: [{ hunk_id: "h_5d294a9d3784", note: "n", focus_lines: [1, 2] }],
+        },
+      ],
+      findings: [],
+    };
+    expect(LlmReduceOutputSchema.safeParse(reduce).success).toBe(true);
   });
 });
 

@@ -1,5 +1,6 @@
-import { HUNK_ID_RE } from "@open-changestack/schema";
 import { z } from "zod";
+
+const HUNK_ID_RE = /^h_[0-9a-f]{12}$/;
 
 const LegacyLineRangeSchema = z.object({
   file: z.string().min(1),
