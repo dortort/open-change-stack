@@ -121,9 +121,9 @@ interface PreparedSet {
   prefixKinds: PrefixKind[];
 }
 
-const prepCache = new WeakMap<IdCandidate[], PreparedSet>();
+const prepCache = new WeakMap<readonly IdCandidate[], PreparedSet>();
 
-function prepareCandidates(candidates: IdCandidate[]): PreparedSet {
+function prepareCandidates(candidates: readonly IdCandidate[]): PreparedSet {
   const cached = prepCache.get(candidates);
   if (cached !== undefined) return cached;
   const bareById = new Map<string, IdKind[]>();
@@ -212,7 +212,7 @@ function bestMatchAt(text: string, pos: number, prep: PreparedSet): Match | null
   return best;
 }
 
-export function scanIdRefs(text: string, candidates: IdCandidate[]): IdScanToken[] {
+export function scanIdRefs(text: string, candidates: readonly IdCandidate[]): IdScanToken[] {
   const prepared = prepareCandidates(candidates);
 
   const hunkStarts = new Map<number, number>();
