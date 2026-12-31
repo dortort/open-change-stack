@@ -53,3 +53,61 @@
 .ocs-diagram :where([data-ocs-node]) {
   cursor: pointer;
 }
+
+/* ---- sequence diagrams (light and dark follow the :host tokens) ---- */
+.ocs-diagram :where(.actor, rect.actor) {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1px;
+}
+
+.ocs-diagram :where(.actor[data-ocs-node], rect.actor[data-ocs-node]) {
+  stroke: var(--primary);
+  stroke-width: 1.25px;
+}
+
+.ocs-diagram :where(.actor-line) {
+  stroke: var(--border);
+  stroke-width: 1px;
+}
+
+.ocs-diagram :where(text.actor, text.actor tspan, .actor > tspan) {
+  fill: var(--foreground);
+  stroke: none;
+}
+
+.ocs-diagram :where(.messageText, .labelText, .loopText, .loopText tspan, .noteText, .sequenceNumber) {
+  fill: var(--foreground);
+  stroke: none;
+}
+
+.ocs-diagram :where(.messageLine0, .messageLine1) {
+  stroke: var(--border);
+  stroke-width: 1.25px;
+  fill: none;
+}
+
+.ocs-diagram :where(.loopLine) {
+  stroke: var(--muted-foreground);
+  fill: none;
+}
+
+.ocs-diagram :where(.labelBox) {
+  fill: var(--muted);
+  stroke: var(--border);
+}
+
+.ocs-diagram :where(.note) {
+  fill: var(--muted);
+  stroke: var(--border);
+}
+
+.ocs-diagram :where(.activation0, .activation1, .activation2) {
+  fill: var(--muted);
+  stroke: var(--border);
+}
+
+.ocs-diagram :where(#arrowhead path) {
+  fill: var(--border);
+  stroke: var(--border);
+}
