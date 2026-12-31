@@ -1,13 +1,5 @@
-import {
-  type ChangeStackArtifactV1,
-  expect,
-  HEAD_SHA,
-  PR_URL,
-  pageWithArtifact,
-  routeGitHub,
-  sampleArtifact,
-  test,
-} from "./support.ts";
+import type { ChangeStackArtifactV1 } from "@open-changestack/schema";
+import { expect, HEAD_SHA, PR_URL, pageWithArtifact, routeGitHub, sampleArtifact, test } from "./support.ts";
 
 function seqArtifact(aliased: boolean): { artifact: ChangeStackArtifactV1; actorId: string } {
   const artifact = sampleArtifact();
