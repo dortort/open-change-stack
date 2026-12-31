@@ -104,11 +104,13 @@ export function buildRefIndex(model: RefModel): RefIndex {
   const orderSeen = new Set<number>();
   for (const layer of model.layers) {
     for (const dh of layer.hunks) {
-      const live = dh.hunk;
-      if (live === null) continue;
       const owner = model.layerOfHunk(dh.hunkId);
       const layerId = owner ? owner.id : layer.id;
-      const label = hunkLabel(live.path, live.coords);
+      if (dh.hunk === null) {
+        add("hunk", dh.hunkId, { label: dh.file, layerId, hunkId: dh.hunkId });
+        continue;
+      }
+      const label = hunkLabel(dh.hunk.path, dh.hunk.coords);
       add("label", label, { label, layerId, hunkId: dh.hunkId });
       add("hunk", dh.hunkId, { label, layerId, hunkId: dh.hunkId });
     }

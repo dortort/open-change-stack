@@ -232,6 +232,35 @@ describe("tokenizeRefs findings, cohorts and unknowns", () => {
     expect(textOf(toks)).toContain('the "Rate limiting" group');
   });
 
+  it("keeps a known stale hunk id as a ref to its file, reserving another change for unknown ids", () => {
+    const stale = "h_333333333333";
+    const model: RefModel = {
+      layers: [
+        {
+          id: "L",
+          order: 1,
+          title: "L",
+          isVirtual: false,
+          hunks: [{ hunkId: stale, file: "src/gone.ts", hunk: null }],
+          moves: [],
+          findings: [],
+        },
+      ],
+      cohorts: [],
+      findings: [],
+      layerOfHunk: (id) => (id === stale ? { id: "L", order: 1, title: "L" } : null),
+    };
+    const idx = buildRefIndex(model);
+    expect(refs(tokenizeRefs(`change ${stale} now`, idx))[0]).toMatchObject({
+      label: "src/gone.ts",
+      layerId: "L",
+      hunkId: stale,
+    });
+    const unknown = tokenizeRefs("change h_444444444444 now", idx);
+    expect(refs(unknown)).toHaveLength(0);
+    expect(textOf(unknown)).toBe("change another change now");
+  });
+
   it("renders an unknown hunk id as another change", () => {
     const toks = tokenizeRefs("changed h_ffffffffffff somewhere", index);
     expect(refs(toks)).toHaveLength(0);
