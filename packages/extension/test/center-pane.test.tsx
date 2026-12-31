@@ -162,9 +162,19 @@ describe("CenterPane", () => {
     expect(container?.querySelector('[data-testid="ocs-file-33"]')).not.toBeNull();
   });
 
-  it("expands a collapsed section that holds the node target", () => {
+  it("expands a collapsed section that holds the node target, even on a repeat click", () => {
     nodeTarget = "h1";
     render(diagramLayer([file(0), file(1), file(2)]), null);
+    act(() => {
+      clickTestId("ocs-file-toggle-1");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).toBeNull();
+    act(() => {
+      clickTestId("fake-node");
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
+
+    // collapse again and click the same node: the repeat must re-expand it
     act(() => {
       clickTestId("ocs-file-toggle-1");
     });

@@ -36,7 +36,7 @@ export function CenterPane({
   const { effectiveMode, narrow, setMode } = useDiffMode();
   const files = layer.files ?? [];
   const [extra, setExtra] = useState(0);
-  const [reveal, setReveal] = useState<string | null>(null);
+  const [reveal, setReveal] = useState<{ hunkId: string; seq: number } | null>(null);
   const [lastLayer, setLastLayer] = useState(layer.id);
   if (lastLayer !== layer.id) {
     setLastLayer(layer.id);
@@ -47,13 +47,13 @@ export function CenterPane({
   const indexOfHunk = (hunkId: string | null): number =>
     hunkId !== null ? files.findIndex((f) => f.hunks.some((h) => h.hunkId === hunkId)) : -1;
   const activeIndex = indexOfHunk(activeHunkId);
-  const revealIndex = indexOfHunk(reveal);
+  const revealIndex = indexOfHunk(reveal?.hunkId ?? null);
   const base = Math.max(BASE_FILE_CAP, activeIndex + 1, revealIndex + 1);
   const shownCount = Math.min(files.length, base + extra);
   const remaining = files.length - shownCount;
 
   const revealAndScroll = (hunkId: string): void => {
-    if (indexOfHunk(hunkId) >= 0) setReveal(hunkId);
+    if (indexOfHunk(hunkId) >= 0) setReveal((prev) => ({ hunkId, seq: (prev?.seq ?? 0) + 1 }));
     onNodeHunk(hunkId);
   };
 
@@ -115,7 +115,8 @@ export function CenterPane({
           file={file}
           viewed={viewed}
           activeHunkId={activeHunkId}
-          revealHunkId={reveal}
+          revealHunkId={reveal?.hunkId ?? null}
+          revealSeq={reveal?.seq ?? 0}
           moves={layer.moves}
           mode={effectiveMode}
           onToggleHunkViewed={onToggleHunkViewed}
