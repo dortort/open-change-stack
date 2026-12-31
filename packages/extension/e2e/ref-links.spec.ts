@@ -61,3 +61,29 @@ test("history grows on a reference click and a layer change but not on a card op
   await expect.poll(() => page.evaluate(() => location.hash)).toContain("layer/layer-policy");
   expect(await page.evaluate(() => history.length)).toBeGreaterThan(beforeLayer);
 });
+
+test("re-clicking a reference to the current hunk re-scrolls it without a duplicate history entry", async ({
+  context,
+}) => {
+  const artifact = testSupportArtifact("sample.artifact.json");
+  const core = artifact.layers.find((l) => l.id === "layer-core");
+  if (!core) throw new Error("no layer-core in fixture");
+  core.rationale = "The middleware change h_7e49996fa0d9 is the focus of this layer.";
+  await routeGitHub(context, { prPageHtml: await pageWithArtifact(artifact) });
+  const page = await context.newPage();
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}&hunk=h_7e49996fa0d9`);
+
+  const hunk = page.locator('[data-testid="ocs-hunk-h_7e49996fa0d9"]');
+  await expect(hunk).toBeVisible();
+  const ref = page.locator('.ocs-rationale [data-ocs-ref-hunk="h_7e49996fa0d9"]');
+  await expect(ref).toHaveAttribute("data-ocs-ref-layer", "layer-core");
+
+  // let the initial deep-link pulse clear before re-clicking
+  await expect(hunk).not.toHaveAttribute("data-pulse", "1");
+
+  const before = await page.evaluate(() => history.length);
+  await ref.click();
+  await expect(hunk).toHaveAttribute("data-pulse", "1");
+  expect(await page.evaluate(() => history.length)).toBe(before);
+  await expect.poll(() => page.evaluate(() => location.hash)).toContain("hunk=h_7e49996fa0d9");
+});

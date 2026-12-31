@@ -161,10 +161,6 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     setHash(formatRoute(nextRoute));
   }, []);
 
-  const goToLayer = useCallback(
-    (layerId: string, hunk: string | null = null): void => navigate({ view: "layer", layerId, sha, hunk }, false),
-    [navigate, sha],
-  );
   const scrollToHunk = useCallback((hunkId: string): void => {
     let attempts = 0;
     const tryScroll = (): void => {
@@ -180,6 +176,20 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     };
     tryScroll();
   }, []);
+  const goToLayer = useCallback(
+    (layerId: string, hunk: string | null = null): void => {
+      const next: Parameters<typeof formatRoute>[0] = { view: "layer", layerId, sha, hunk };
+      if (formatRoute(next) === location.hash) {
+        if (hunk) {
+          setActiveHunkId(hunk);
+          scrollToHunk(hunk);
+        }
+        return;
+      }
+      navigate(next, false);
+    },
+    [navigate, sha, scrollToHunk],
+  );
 
   useEffect(() => {
     if (!activeLayer) {

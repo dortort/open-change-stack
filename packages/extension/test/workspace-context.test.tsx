@@ -199,12 +199,12 @@ describe("App provides the workspace contexts", () => {
     expect(writeViewedMock).toHaveBeenCalledTimes(1);
   });
 
-  it("openLayer uses pushState and focusHunk uses replaceState", async () => {
+  it("openLayer uses pushState for a new route and focusHunk uses replaceState", async () => {
     await mount();
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     await act(async () => {
-      mockCaptured.actions?.openLayer("L1");
+      mockCaptured.actions?.openLayer("L1", "h_x");
       await flush();
     });
     expect(push).toHaveBeenCalled();
@@ -215,6 +215,21 @@ describe("App provides the workspace contexts", () => {
     expect(replace).toHaveBeenCalled();
     push.mockRestore();
     replace.mockRestore();
+  });
+
+  it("openLayer on the current hunk re-scrolls without pushing a duplicate history entry", async () => {
+    await mount();
+    await act(async () => {
+      mockCaptured.actions?.openLayer("L1", "h_x");
+      await flush();
+    });
+    const push = vi.spyOn(history, "pushState");
+    await act(async () => {
+      mockCaptured.actions?.openLayer("L1", "h_x");
+      await flush();
+    });
+    expect(push).not.toHaveBeenCalled();
+    push.mockRestore();
   });
 
   it("scrollToHunk finds an element that appears one frame later", async () => {
