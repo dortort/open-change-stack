@@ -40,13 +40,12 @@ describe("fetchFileLines caching", () => {
     expect(countFor("p/fail.ts")).toBe(2);
   });
 
-  it("evicts the least-recently-used entry past 64", async () => {
+  it("keeps a successful read for the life of the page, past 64 other files", async () => {
     rpcMock.mockImplementation(okText("x\n"));
-    await fetchFileLines(COORDS, "lru", "A");
-    for (let i = 0; i < 64; i++) await fetchFileLines(COORDS, "lru", `k${i}`);
+    await fetchFileLines(COORDS, "life", "A");
+    for (let i = 0; i < 64; i++) await fetchFileLines(COORDS, "life", `k${i}`);
+    await fetchFileLines(COORDS, "life", "A");
     expect(countFor("A")).toBe(1);
-    await fetchFileLines(COORDS, "lru", "A");
-    expect(countFor("A")).toBe(2);
   });
 });
 
