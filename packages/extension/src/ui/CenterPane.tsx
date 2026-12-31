@@ -36,22 +36,31 @@ export function CenterPane({
   const { effectiveMode, narrow, setMode } = useDiffMode();
   const files = layer.files ?? [];
   const [extra, setExtra] = useState(0);
+  const [reveal, setReveal] = useState<string | null>(null);
   const [lastLayer, setLastLayer] = useState(layer.id);
   if (lastLayer !== layer.id) {
     setLastLayer(layer.id);
     setExtra(0);
+    setReveal(null);
   }
 
-  const activeIndex =
-    activeHunkId !== null ? files.findIndex((f) => f.hunks.some((h) => h.hunkId === activeHunkId)) : -1;
-  const base = Math.max(BASE_FILE_CAP, activeIndex >= 0 ? activeIndex + 1 : 0);
+  const indexOfHunk = (hunkId: string | null): number =>
+    hunkId !== null ? files.findIndex((f) => f.hunks.some((h) => h.hunkId === hunkId)) : -1;
+  const activeIndex = indexOfHunk(activeHunkId);
+  const revealIndex = indexOfHunk(reveal);
+  const base = Math.max(BASE_FILE_CAP, activeIndex + 1, revealIndex + 1);
   const shownCount = Math.min(files.length, base + extra);
   const remaining = files.length - shownCount;
+
+  const revealAndScroll = (hunkId: string): void => {
+    if (indexOfHunk(hunkId) >= 0) setReveal(hunkId);
+    onNodeHunk(hunkId);
+  };
 
   return (
     <div className="ocs-center" data-testid="ocs-center" ref={containerRef}>
       <LayerHeader layer={layer} />
-      {layer.diagram ? <DiagramView diagram={layer.diagram} onNodeHunk={onNodeHunk} /> : null}
+      {layer.diagram ? <DiagramView diagram={layer.diagram} onNodeHunk={revealAndScroll} /> : null}
       {layer.moves.map((move) => (
         <MoveBanner
           key={move.id}
@@ -106,6 +115,7 @@ export function CenterPane({
           file={file}
           viewed={viewed}
           activeHunkId={activeHunkId}
+          revealHunkId={reveal}
           moves={layer.moves}
           mode={effectiveMode}
           onToggleHunkViewed={onToggleHunkViewed}
