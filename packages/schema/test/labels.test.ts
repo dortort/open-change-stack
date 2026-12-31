@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  type IdCandidate,
-  type IdScanToken,
   hunkIdTokenRe,
   hunkLabel,
+  type IdCandidate,
+  type IdScanToken,
   idMatchMode,
   isHunkId,
   layerLabel,

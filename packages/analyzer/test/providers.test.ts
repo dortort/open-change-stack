@@ -2,8 +2,8 @@ import type { LlmConfig } from "@open-changestack/schema";
 import { LlmOutputSchema, LlmReduceOutputSchema, MapOutputSchema } from "@open-changestack/schema";
 import { createFakeLlm } from "@open-changestack/test-support";
 import { describe, expect, test } from "vitest";
-import { createProvider, type LlmRequest, LlmTransportError } from "../src/llm/providers.ts";
 import { toProviderSchema } from "../src/llm/provider-schema.ts";
+import { createProvider, type LlmRequest, LlmTransportError } from "../src/llm/providers.ts";
 import { AnalyzerError } from "../src/types.ts";
 
 const REQ: LlmRequest = {

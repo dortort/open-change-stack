@@ -64,12 +64,7 @@ function groupByDir(hunks: PromptHunk[], readingOrder: string[]): DirGroup[] {
   return groups;
 }
 
-export function planBatches(
-  hunks: PromptHunk[],
-  readingOrder: string[],
-  maxTokens: number,
-  maxHunks: number,
-): Batch[] {
+export function planBatches(hunks: PromptHunk[], readingOrder: string[], maxTokens: number, maxHunks: number): Batch[] {
   const groups = groupByDir(hunks, readingOrder);
   const batches: Batch[] = [];
 

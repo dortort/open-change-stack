@@ -192,9 +192,7 @@ describe("buildReducePrompt", () => {
         findings: [],
       },
     ]);
-    const row = JSON.parse(
-      (user.split("<map_summaries>\n")[1] ?? "").split("\n")[0] ?? "{}",
-    );
+    const row = JSON.parse((user.split("<map_summaries>\n")[1] ?? "").split("\n")[0] ?? "{}");
     expect(row.complexity).toBe("high");
     expect(row.summary).toHaveLength(240);
     expect(row.concern).toHaveLength(80);
