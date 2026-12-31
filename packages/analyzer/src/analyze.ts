@@ -15,10 +15,13 @@ import { type AnalyzeInput, type AnalyzeResult, AnalyzerError } from "./types.ts
 import { createMermaidEvaluator } from "./verifier/mermaid.ts";
 import { verifyArtifact } from "./verifier.ts";
 
+const GENERATED_ONLY_NARRATIVE =
+  "This pull request only changes lockfiles or generated assets. They are listed in a single layer and were not analyzed by AI.";
+
 const GENERATED_ONLY_OVERVIEW: LlmOutput["overview"] = {
   headline: "Lockfile and generated changes only",
-  narrative:
-    "This pull request only changes lockfiles or generated assets. They are listed in a single layer and were not analyzed by AI.",
+  narrative: GENERATED_ONLY_NARRATIVE,
+  summary: GENERATED_ONLY_NARRATIVE,
   risk_level: "low",
   affected_modules: [],
   breaking_risks: [],
@@ -39,7 +42,15 @@ export async function analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
 
   if (analyzableHunks.length === 0) {
     const emptyLlm: LlmOutput = { overview: GENERATED_ONLY_OVERVIEW, cohorts: [], layers: [], findings: [] };
-    const candidate = mergeArtifact({ llm: emptyLlm, diff, snapshot, model: "none", moves: [], upstreamCallers: [] });
+    const candidate = mergeArtifact({
+      llm: emptyLlm,
+      diff,
+      snapshot,
+      model: "none",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
     const { artifact, report } = await verifyArtifact(candidate, { diff, mermaid });
     return { artifact, report, mode: "none", llmCalls: 0, estimatedTokens: 0 };
   }
@@ -191,6 +202,7 @@ export async function analyze(input: AnalyzeInput): Promise<AnalyzeResult> {
       model: llm.model,
       moves,
       upstreamCallers,
+      hunkSummaries: synthResult.hunkSummaries,
     });
     const { artifact, report } = await verifyArtifact(candidate, { diff, mermaid });
     return { artifact, report, mode: synthResult.mode, llmCalls: synthResult.calls, estimatedTokens };
