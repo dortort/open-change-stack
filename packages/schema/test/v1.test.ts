@@ -5,13 +5,19 @@ import { describe, expect, it } from "vitest";
 import { artifactJsonSchema, ChangeStackArtifactV1Schema, STRING_LIMITS } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const sample = JSON.parse(
-  readFileSync(join(here, "..", "..", "test-support", "fixtures", "sample.artifact.json"), "utf8"),
-);
+const fixture = (name: string) =>
+  JSON.parse(readFileSync(join(here, "..", "..", "test-support", "fixtures", name), "utf8"));
+const sample = fixture("sample.artifact.json");
+const sampleV1_1 = fixture("sample-v1_1.artifact.json");
 
 describe("ChangeStackArtifactV1Schema", () => {
   it("accepts the sample fixture artifact", () => {
     const result = ChangeStackArtifactV1Schema.safeParse(sample);
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts the 1.1.0 sample fixture artifact", () => {
+    const result = ChangeStackArtifactV1Schema.safeParse(sampleV1_1);
     expect(result.success).toBe(true);
   });
 
@@ -48,7 +54,9 @@ describe("ChangeStackArtifactV1Schema", () => {
     expect(STRING_LIMITS["overview.headline"]).toBe(140);
     expect(STRING_LIMITS["layers[].rationale"]).toBe(600);
     expect(STRING_LIMITS["semantic_moves[].summary"]).toBe(240);
-    expect(Object.keys(STRING_LIMITS)).toHaveLength(11);
+    expect(STRING_LIMITS["overview.summary"]).toBe(1000);
+    expect(STRING_LIMITS["overview.key_points[]"]).toBe(300);
+    expect(Object.keys(STRING_LIMITS)).toHaveLength(13);
   });
 });
 
@@ -74,5 +82,16 @@ describe("artifactJsonSchema", () => {
 
   it("matches the committed JSON Schema snapshot", () => {
     expect(artifactJsonSchema()).toMatchSnapshot();
+  });
+
+  it("never lists the new optional keys as required", () => {
+    const schema = artifactJsonSchema() as Record<string, any>;
+    const overview = schema.properties.overview;
+    expect(overview.required).not.toContain("summary");
+    expect(overview.required).not.toContain("key_points");
+    const layer = schema.properties.layers.items;
+    expect(layer.required).not.toContain("depends_on");
+    const hunkRef = layer.properties.hunks.items;
+    expect(hunkRef.required).not.toContain("complexity");
   });
 });
