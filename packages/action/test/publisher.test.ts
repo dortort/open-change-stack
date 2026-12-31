@@ -1,6 +1,9 @@
 import {
   type ChangeStackArtifactV1,
   ChangeStackArtifactV1Schema,
+  decodeArtifact,
+  encodeArtifact,
+  extractEnvelopeFromMarkdown,
   type Layer,
   type Logger,
   STICKY_MARKER,
@@ -13,6 +16,7 @@ import {
   classifySticky,
   cleanupRefs,
   findStickyComment,
+  leanArtifact,
   type PublisherDeps,
   publishArtifact,
   publishSkip,
@@ -89,6 +93,71 @@ function syntheticArtifact(layerCount: number, rationaleLen: number, seed: numbe
 
 async function sampleArtifact(): Promise<ChangeStackArtifactV1> {
   return ChangeStackArtifactV1Schema.parse(JSON.parse(await readFixture("sample.artifact.json")));
+}
+
+function notesArtifact(opts: {
+  hunks: number;
+  noteLen: number;
+  randomPaths: boolean;
+  withNotes: boolean;
+  seed: number;
+}): ChangeStackArtifactV1 {
+  const rng = mulberry32(opts.seed);
+  const hunks: Layer["hunks"] = [];
+  for (let i = 0; i < opts.hunks; i++) {
+    const hunk: Layer["hunks"][number] = {
+      hunk_id: `h_${i.toString(16).padStart(12, "0")}`,
+      file: opts.randomPaths ? `src/${randString(rng, 40)}.ts` : `src/file-${i}.ts`,
+    };
+    if (opts.withNotes) {
+      hunk.note = randString(rng, opts.noteLen);
+      hunk.complexity = "high";
+    }
+    hunks.push(hunk);
+  }
+  return {
+    schema_version: "1.0",
+    snapshot: {
+      repo: "acme/gateway",
+      pr_number: PR,
+      base_sha: "0".repeat(40),
+      head_sha: HEAD,
+      generated_at: "2026-01-01T00:00:00.000Z",
+      generator_version: "1.0.0",
+      model: "fake-model",
+      stats: {
+        files_changed: opts.hunks,
+        additions: 1,
+        deletions: 0,
+        total_hunks: opts.hunks,
+        moved_lines_collapsed: 0,
+      },
+    },
+    overview: {
+      headline: "Notes-heavy change set",
+      narrative: "Narrative.",
+      summary: "This pull request rewires many hunks and carries a per-hunk note on each one.",
+      key_points: ["First point a reviewer must know.", "Second point a reviewer must know."],
+      risk_level: "low",
+      blast_radius: { affected_modules: [], upstream_callers: [], breaking_risks: [] },
+    },
+    cohorts: [{ id: "cohort-1", order: 1, title: "Everything", intent: "All of it." }],
+    layers: [
+      {
+        id: "layer-0",
+        cohort_id: "cohort-1",
+        order: 1,
+        title: "Carry a note on every hunk",
+        rationale: "Rationale.",
+        risk: "low",
+        is_fallback: false,
+        diagram: null,
+        hunks,
+      },
+    ],
+    findings: [],
+    semantic_moves: [],
+  };
 }
 
 function makeDeps(seed: Partial<FakeGitHubSeed> = {}): {
@@ -258,6 +327,129 @@ describe("publishArtifact", () => {
     expect(outcome.created).toBe(false);
     expect(outcome.commentId).toBe(5);
     expect(fake.state.comments.get(PR)).toHaveLength(1);
+  });
+});
+
+describe("publishArtifact lean fallback (AA67 g)", () => {
+  const encChars = async (a: ChangeStackArtifactV1): Promise<number> => (await encodeArtifact(a)).data.length;
+  const overByNotes = (): ChangeStackArtifactV1 =>
+    notesArtifact({ hunks: 300, noteLen: 240, randomPaths: false, withNotes: true, seed: 11 });
+  const overEvenLean = (): ChangeStackArtifactV1 =>
+    notesArtifact({ hunks: 1400, noteLen: 240, randomPaths: true, withNotes: true, seed: 22 });
+
+  it("comment-only: an over-limit payload whose lean copy fits publishes lean inline", async () => {
+    const artifact = overByNotes();
+    expect(await encChars(artifact)).toBeGreaterThan(48000);
+    expect(await encChars(leanArtifact(artifact))).toBeLessThanOrEqual(48000);
+
+    const { deps, fake } = makeDeps({ comments: { [PR]: [] } });
+    const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "comment-only" });
+    expect(outcome.tier).toBe("inline");
+    expect(outcome.warnings).toContain(
+      "The payload was over the inline limit, so hunk notes were left out of the embedded walkthrough.",
+    );
+    expect(fake.state.refs.size).toBe(0);
+    expect(outcome.payloadChars).toBe(await encChars(leanArtifact(artifact)));
+
+    const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
+    const envelope = extractEnvelopeFromMarkdown(body);
+    if (envelope?.mode !== "inline") throw new Error("expected an inline envelope");
+    const decoded = await decodeArtifact(envelope.data);
+    for (const layer of decoded.layers) {
+      for (const h of layer.hunks) {
+        expect(h.note).toBeUndefined();
+        expect(h.complexity).toBeUndefined();
+      }
+    }
+    expect(decoded.overview.summary).toBe(artifact.overview.summary);
+    expect(decoded.overview.key_points).toEqual(artifact.overview.key_points);
+  });
+
+  it("comment-only: when even the lean copy is over the inline limit, publishes markdown-only", async () => {
+    const artifact = overEvenLean();
+    expect(await encChars(leanArtifact(artifact))).toBeGreaterThan(48000);
+
+    const { deps, fake } = makeDeps({ comments: { [PR]: [] } });
+    const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "comment-only" });
+    expect(outcome.tier).toBe("markdown-only");
+    const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
+    expect(body).not.toContain("```changestack-v1");
+    expect(outcome.warnings.some((w) => w.includes("exceeds 48000"))).toBe(true);
+  });
+
+  it("auto: the same over-limit artifact with a working ref write carries the notes in the ref", async () => {
+    const artifact = overByNotes();
+    const { deps, fake } = makeDeps({ comments: { [PR]: [] } });
+    const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "auto" });
+    expect(outcome.tier).toBe("git-ref");
+    expect(fake.state.refs.size).toBe(1);
+    const blob = [...fake.state.blobs.values()][0] ?? "";
+    const stored = await decodeArtifact(blob);
+    expect(stored.layers[0]?.hunks[0]?.note).toBeDefined();
+    expect(stored.layers[0]?.hunks[0]?.complexity).toBe("high");
+  });
+
+  it("auto: a 403 on the ref write falls back to lean inline with the 403 warning", async () => {
+    const artifact = overByNotes();
+    const { deps, fake } = makeDeps({
+      comments: { [PR]: [] },
+      failures: [{ method: "POST", path: /\/git\/blobs/, status: 403 }],
+    });
+    const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "auto" });
+    expect(outcome.tier).toBe("inline");
+    expect(outcome.warnings).toContain(
+      "The payload ref could not be written (HTTP 403), so the walkthrough was embedded without hunk notes.",
+    );
+    expect(fake.state.refs.size).toBe(0);
+    const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
+    const envelope = extractEnvelopeFromMarkdown(body);
+    if (envelope?.mode !== "inline") throw new Error("expected an inline envelope");
+    const decoded = await decodeArtifact(envelope.data);
+    expect(decoded.layers[0]?.hunks[0]?.note).toBeUndefined();
+  });
+
+  it("auto: a 500 on the ref write propagates", async () => {
+    const artifact = overByNotes();
+    const { deps } = makeDeps({
+      comments: { [PR]: [] },
+      failures: [{ method: "POST", path: /\/git\/refs/, status: 500 }],
+    });
+    await expect(publishArtifact(deps, { prNumber: PR, artifact, storageMode: "auto" })).rejects.toMatchObject({
+      status: 500,
+    });
+  });
+
+  it("auto: a 404 on the ref write propagates when the lean copy does not fit", async () => {
+    const artifact = overEvenLean();
+    expect(await encChars(leanArtifact(artifact))).toBeGreaterThan(48000);
+    const { deps } = makeDeps({
+      comments: { [PR]: [] },
+      failures: [{ method: "POST", path: /\/git\/refs/, status: 404 }],
+    });
+    await expect(publishArtifact(deps, { prNumber: PR, artifact, storageMode: "auto" })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
+describe("leanArtifact", () => {
+  it("does not mutate its input", () => {
+    const artifact = notesArtifact({ hunks: 3, noteLen: 40, randomPaths: false, withNotes: true, seed: 5 });
+    const before = JSON.stringify(artifact);
+    const lean = leanArtifact(artifact);
+    expect(JSON.stringify(artifact)).toBe(before);
+    for (const layer of artifact.layers) {
+      for (const h of layer.hunks) {
+        expect(h.note).toBeDefined();
+        expect(h.complexity).toBe("high");
+      }
+    }
+    for (const layer of lean.layers) {
+      for (const h of layer.hunks) {
+        expect(h.note).toBeUndefined();
+        expect(h.complexity).toBeUndefined();
+      }
+    }
   });
 });
 
