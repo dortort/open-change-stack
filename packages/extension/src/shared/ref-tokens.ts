@@ -97,6 +97,11 @@ export function buildRefIndex(model: RefModel): RefIndex {
     map.set(key, res);
   };
 
+  const liveIds = new Set<string>();
+  for (const layer of model.layers) {
+    for (const dh of layer.hunks) if (dh.hunk !== null) liveIds.add(dh.hunkId);
+  }
+
   const orderSeen = new Set<number>();
   for (const layer of model.layers) {
     for (const dh of layer.hunks) {
@@ -123,7 +128,9 @@ export function buildRefIndex(model: RefModel): RefIndex {
       const b = move.from.end_line;
       const label =
         a === b ? `moved block ${move.from.file} line ${a}` : `moved block ${move.from.file} lines ${a}-${b}`;
-      add("move", move.id, { label, layerId: layer.id, hunkId: null });
+      const coveredLive = move.covered_hunk_ids.find((id) => liveIds.has(id)) ?? null;
+      const owner = coveredLive ? model.layerOfHunk(coveredLive) : null;
+      add("move", move.id, { label, layerId: owner ? owner.id : layer.id, hunkId: coveredLive });
     }
   }
 
