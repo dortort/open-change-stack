@@ -79,6 +79,17 @@ export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowP
     seg: Extract<GapSegment, { kind: "unchanged" }>,
     idx: number,
   ): React.JSX.Element | null => {
+    const r = segReveal(idx);
+    const requested = r.all || r.top > 0 || r.bottom > 0;
+    if (requested && lines === null) {
+      return (
+        <div className="ocs-gap-controls" key={`u-${idx}`}>
+          <span className="ocs-gap-error" data-testid="ocs-gap-loading">
+            Loading…
+          </span>
+        </div>
+      );
+    }
     const isEof = seg.newEnd === null;
     const totalLen =
       seg.newEnd === null
@@ -88,7 +99,6 @@ export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowP
         : seg.newEnd - seg.newStart + 1;
     if (isEof && totalLen === 0) return null;
 
-    const r = segReveal(idx);
     const small = !isEof && (totalLen as number) <= SMALL_MAX;
     const isTop = seg.newStart === 1;
 
