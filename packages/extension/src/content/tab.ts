@@ -79,6 +79,7 @@ export function removeTab(): void {
 }
 
 interface TabSelection {
+  tab: HTMLAnchorElement;
   injectedClass: string;
   injectedAria: string | null;
 }
@@ -96,26 +97,30 @@ function selectedMarkerClasses(bar: Element): string[] {
 
 export function setTabActive(active: boolean): void {
   const tab = findTab();
-  if (!tab) return;
   if (active) {
+    if (!tab) return;
+    if (selection && selection.tab !== tab) selection = null;
     if (selection) {
       tab.setAttribute("data-ocs-active", "1");
       return;
     }
-    selection = { injectedClass: tab.className, injectedAria: tab.getAttribute("aria-current") };
+    selection = { tab, injectedClass: tab.className, injectedAria: tab.getAttribute("aria-current") };
     const bar = findTabBar();
     if (bar) for (const c of selectedMarkerClasses(bar)) tab.classList.add(c);
     tab.setAttribute("data-ocs-active", "1");
     tab.setAttribute("aria-current", "page");
     return;
   }
-  tab.removeAttribute("data-ocs-active");
-  if (!selection) {
-    tab.removeAttribute("aria-current");
-    return;
-  }
-  tab.className = selection.injectedClass;
-  if (selection.injectedAria === null) tab.removeAttribute("aria-current");
-  else tab.setAttribute("aria-current", selection.injectedAria);
+  const saved = selection;
   selection = null;
+  const target = saved?.tab ?? tab;
+  if (!target) return;
+  target.removeAttribute("data-ocs-active");
+  if (saved) {
+    target.className = saved.injectedClass;
+    if (saved.injectedAria === null) target.removeAttribute("aria-current");
+    else target.setAttribute("aria-current", saved.injectedAria);
+  } else {
+    target.removeAttribute("aria-current");
+  }
 }
