@@ -51,4 +51,10 @@ describe("search", () => {
     const index = createSearchIndex(docs);
     expect(searchDocs(index, "   ")).toEqual([]);
   });
+
+  it("finds a file by a word from its hunk note", () => {
+    const index = createSearchIndex(docs);
+    const results = searchDocs(index, "consumeToken");
+    expect(results.some((d) => d.kind === "file" && d.title.includes("store.ts"))).toBe(true);
+  });
 });
