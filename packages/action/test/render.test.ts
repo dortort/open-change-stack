@@ -302,8 +302,12 @@ describe("renderStickyComment overview summary and key points (AA67 g)", () => {
     expect(extractEnvelopeFromMarkdown(body)?.sha).toBe(artifact.snapshot.head_sha);
   });
 
-  it("trimmed form uses the sliced summary, drops key points and stays within the limit", async () => {
+  it("trimmed form slices the summary at 500 chars, drops key points and stays within the limit", async () => {
     const artifact = await sampleV1_1Artifact();
+    const summary = `${"A sentence about this change. ".repeat(20)}SUFFIXAFTERCUTOFF tail.`;
+    expect(summary.length).toBeGreaterThan(500);
+    expect(summary.length).toBeLessThanOrEqual(1000);
+    artifact.overview.summary = summary;
     const body = renderStickyComment({
       artifact,
       envelope: null,
@@ -312,8 +316,8 @@ describe("renderStickyComment overview summary and key points (AA67 g)", () => {
       form: "trimmed",
     });
 
-    const summary = artifact.overview.summary ?? "";
     expect(body).toContain(escapeBlock(summary.slice(0, 500)));
+    expect(body).not.toContain("SUFFIXAFTERCUTOFF");
     for (const point of artifact.overview.key_points ?? []) {
       expect(body).not.toContain(`- ${escapeInline(point)}`);
     }
