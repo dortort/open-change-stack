@@ -1,9 +1,16 @@
 import { readFile } from "node:fs/promises";
 import type { ChangeStackArtifactV1, Diagram, LlmOutput, ParsedDiff } from "@open-changestack/schema";
-import { ChangeStackArtifactV1Schema, parseUnifiedDiff } from "@open-changestack/schema";
-import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
+import { ChangeStackArtifactV1Schema, hunkIdTokenRe, parseUnifiedDiff } from "@open-changestack/schema";
+import {
+  fixturePath,
+  GATEWAY_META,
+  gatewayIsLinguistGenerated,
+  LegacyArtifactV1_0Schema,
+} from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
+import { PROSE_LIMITS } from "../src/constants.ts";
 import { mergeArtifact } from "../src/merge.ts";
+import type { HunkSummary } from "../src/llm/synthesizer.ts";
 import { createMermaidEvaluator, type MermaidEvaluator, verifyArtifact } from "../src/verifier.ts";
 
 let diff: ParsedDiff;
@@ -14,6 +21,11 @@ beforeAll(async () => {
     isLinguistGenerated: gatewayIsLinguistGenerated,
   });
   mermaid = await createMermaidEvaluator();
+  quotedLines = [
+    ...new Set(
+      [...diff.manifest.values()].flatMap((h) => h.lines.map((l) => l.content.trim())).filter((l) => l.length >= 12),
+    ),
+  ];
 });
 
 function mulberry32(seed: number): () => number {
@@ -84,9 +96,38 @@ const UNSAFE_NARROWING: Array<{ type: Diagram["type"]; mermaid: string }> = [
 ];
 const FILES = ["src/limiter/policy.ts", "src/limiter/store.ts", "src/middleware/auth.ts", "nonexistent.ts"];
 const NODE_NAMES = ["A", "B", "constructor", "toString", "hasOwnProperty", "__proto__", "valueOf"];
+const COMPLEXITIES = ["low", "medium", "high", null] as const;
+const DEPENDS_POOL = ["L1", "L2", "layer-generated", "client-remaining", "dup", "ghost", "L3"];
+
+let quotedLines: string[] = [];
 
 function pick<T>(rng: () => number, arr: readonly T[]): T {
   return arr[Math.floor(rng() * arr.length)] as T;
+}
+
+const NOISE_BITS = [
+  "Refactors h_5d294a9d3784 and h_ffffffffffff here.",
+  "See **bold** and __init__ and layer l1 nearby.",
+  "Edits src/h_0123456789ab.ts and src/m1/x.ts paths.",
+  "Inline `h_e3c6f286966c` span and `arr[h_7e49996fa0d9]` access.",
+  "Mentions cohort c1, finding F0 and move m1.",
+  "- a dash bullet with layer-generated reference",
+  "1. a numbered bullet citing h_bbbfa79bcf78",
+];
+
+function noise(rng: () => number): string {
+  const count = 1 + Math.floor(rng() * 3);
+  const parts: string[] = [];
+  for (let i = 0; i < count; i++) parts.push(pick(rng, NOISE_BITS));
+  return parts.join(" ");
+}
+
+function noisyKeyPoints(rng: () => number): string[] {
+  const n = Math.floor(rng() * 6);
+  const points = Array.from({ length: n }, () => noise(rng));
+  // Occasionally overload the joint quote budget with real diff lines.
+  if (rng() < 0.3 && quotedLines.length >= 3) points.push(...quotedLines.slice(0, 4));
+  return points;
 }
 
 function randomLlm(rng: () => number): LlmOutput {
@@ -94,8 +135,8 @@ function randomLlm(rng: () => number): LlmOutput {
   const cohorts = Array.from({ length: cohortCount }, (_, i) => ({
     id: pick(rng, COHORT_IDS),
     order: Math.floor(rng() * 5),
-    title: rng() < 0.3 ? "<script>x</script>".repeat(10) : `Cohort ${i}`,
-    intent: "intent text here that is long enough",
+    title: rng() < 0.3 ? "<script>x</script>".repeat(10) : `Cohort ${i} ${noise(rng)}`,
+    intent: `intent ${noise(rng)}`,
   }));
   const layerCount = Math.floor(rng() * 6);
   const layers = Array.from({ length: layerCount }, (_, i) => {
@@ -104,9 +145,11 @@ function randomLlm(rng: () => number): LlmOutput {
       id: pick(rng, LAYER_IDS),
       cohort_id: pick(rng, COHORT_IDS),
       order: Math.floor(rng() * 7),
-      title: rng() < 0.2 ? "x".repeat(300) : `Layer ${i}`,
-      rationale: `rationale ${"word ".repeat(Math.floor(rng() * 40))}`,
+      title: rng() < 0.2 ? "x".repeat(300) : `Layer ${i} ${noise(rng)}`,
+      rationale: `rationale ${noise(rng)} ${"word ".repeat(Math.floor(rng() * 20))}`,
       risk: pick(rng, RISKS),
+      depends_on:
+        rng() < 0.5 ? null : Array.from({ length: Math.floor(rng() * 5) }, () => pick(rng, DEPENDS_POOL)),
       diagram:
         rng() < 0.25
           ? {
@@ -121,7 +164,8 @@ function randomLlm(rng: () => number): LlmOutput {
           : null,
       hunks: Array.from({ length: hunkCount }, () => ({
         hunk_id: pick(rng, HUNK_IDS),
-        note: rng() < 0.5 ? null : "note text long enough here",
+        note: rng() < 0.5 ? null : `note ${noise(rng)}`,
+        complexity: pick(rng, COMPLEXITIES),
         focus_lines: rng() < 0.5 ? null : [pick(rng, LINES), pick(rng, LINES)],
       })),
     };
@@ -131,8 +175,8 @@ function randomLlm(rng: () => number): LlmOutput {
     id: rng() < 0.3 ? "F" : `F${i}`,
     severity: pick(rng, SEVERITIES),
     category: pick(rng, CATEGORIES),
-    title: rng() < 0.3 ? "<img src=x onerror=alert(1)>" : `Finding ${i}`,
-    explanation: "explanation text that is sufficiently long for the field",
+    title: rng() < 0.3 ? "<img src=x onerror=alert(1)>" : `Finding ${i} ${noise(rng)}`,
+    explanation: `explanation ${noise(rng)} that is long enough`,
     location: {
       file: pick(rng, FILES),
       start_line: pick(rng, LINES),
@@ -144,11 +188,13 @@ function randomLlm(rng: () => number): LlmOutput {
   }));
   return {
     overview: {
-      headline: rng() < 0.3 ? "h".repeat(300) : "Headline",
-      narrative: "Narrative text",
+      headline: rng() < 0.3 ? "h".repeat(300) : `Headline ${noise(rng)}`,
+      narrative: rng() < 0.4 ? null : `Narrative ${noise(rng)}`,
+      summary: rng() < 0.5 ? null : `Summary first. ${noise(rng)}`,
+      key_points: rng() < 0.5 ? null : noisyKeyPoints(rng),
       risk_level: pick(rng, RISKS),
       affected_modules: [],
-      breaking_risks: [],
+      breaking_risks: rng() < 0.5 ? [] : [noise(rng)],
     },
     cohorts,
     layers,
@@ -156,8 +202,16 @@ function randomLlm(rng: () => number): LlmOutput {
   };
 }
 
-async function verify(llm: LlmOutput) {
-  const candidate = mergeArtifact({ llm, diff, snapshot: GATEWAY_META, model: "m", moves: [], upstreamCallers: [] });
+async function verify(llm: LlmOutput, hunkSummaries: HunkSummary[] = []) {
+  const candidate = mergeArtifact({
+    llm,
+    diff,
+    snapshot: GATEWAY_META,
+    model: "m",
+    moves: [],
+    upstreamCallers: [],
+    hunkSummaries,
+  });
   return verifyArtifact(candidate, { diff, mermaid });
 }
 
@@ -165,6 +219,40 @@ function coveredIds(artifact: ChangeStackArtifactV1): Set<string> {
   const ids = new Set<string>();
   for (const layer of artifact.layers) for (const ref of layer.hunks) ids.add(ref.hunk_id);
   return ids;
+}
+
+interface ProseField {
+  value: string;
+  limit: number;
+}
+
+function humanizedProse(artifact: ChangeStackArtifactV1): ProseField[] {
+  const o = artifact.overview;
+  const fields: ProseField[] = [
+    { value: o.headline, limit: 140 },
+    { value: o.narrative, limit: 2000 },
+  ];
+  if (o.summary !== undefined) fields.push({ value: o.summary, limit: PROSE_LIMITS.summary });
+  for (const p of o.key_points ?? []) fields.push({ value: p, limit: PROSE_LIMITS.keyPoint });
+  for (const r of o.blast_radius.breaking_risks) fields.push({ value: r, limit: 200 });
+  for (const c of artifact.cohorts) {
+    fields.push({ value: c.title, limit: 100 }, { value: c.intent, limit: 400 });
+  }
+  for (const l of artifact.layers) {
+    fields.push({ value: l.title, limit: PROSE_LIMITS.layerTitle }, { value: l.rationale, limit: 600 });
+    if (l.diagram !== null) fields.push({ value: l.diagram.title, limit: PROSE_LIMITS.diagramTitle });
+    for (const h of l.hunks) if (h.note !== undefined) fields.push({ value: h.note, limit: PROSE_LIMITS.note });
+  }
+  for (const f of artifact.findings) {
+    fields.push({ value: f.title, limit: 140 }, { value: f.explanation, limit: PROSE_LIMITS.explanation });
+  }
+  return fields;
+}
+
+function llmLayerOrders(artifact: ChangeStackArtifactV1): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const l of artifact.layers) if (!l.is_fallback && l.id !== "layer-generated") m.set(l.id, l.order);
+  return m;
 }
 
 describe("T3: Stage D fuzzing", () => {
@@ -184,6 +272,39 @@ describe("T3: Stage D fuzzing", () => {
       expect(new Set(cohortIds).size, `duplicate cohort id in seed ${seed}`).toBe(cohortIds.length);
       const findingIds = artifact.findings.map((f) => f.id);
       expect(new Set(findingIds).size, `duplicate finding id in seed ${seed}`).toBe(findingIds.length);
+
+      const prose = humanizedProse(artifact);
+      for (const { value, limit } of prose) {
+        expect(hunkIdTokenRe().test(value), `raw hunk id in humanized field, seed ${seed}: ${value}`).toBe(false);
+        expect(value.length, `field over limit in seed ${seed}`).toBeLessThanOrEqual(limit);
+      }
+
+      const orders = llmLayerOrders(artifact);
+      for (const l of artifact.layers) {
+        if (l.depends_on === undefined) continue;
+        expect(l.depends_on.length).toBeLessThanOrEqual(PROSE_LIMITS.dependsOnMax);
+        for (const dep of l.depends_on) {
+          const depOrder = orders.get(dep);
+          expect(depOrder, `depends_on ${dep} not an LLM layer in seed ${seed}`).toBeDefined();
+          expect(depOrder as number, `depends_on not earlier in seed ${seed}`).toBeLessThan(l.order);
+        }
+      }
+
+      const quotedInSummaryAndPoints = [artifact.overview.summary ?? "", ...(artifact.overview.key_points ?? [])].join(
+        "\n",
+      );
+      const countQuoted = (text: string): number => {
+        const present = quotedLines.filter((q) => text.includes(q));
+        return present.filter((q) => !present.some((o) => o !== q && o.includes(q))).length;
+      };
+      expect(countQuoted(quotedInSummaryAndPoints), `quoted lines in summary/points, seed ${seed}`).toBeLessThanOrEqual(
+        3,
+      );
+      expect(countQuoted(artifact.overview.narrative), `quoted lines in narrative, seed ${seed}`).toBeLessThanOrEqual(
+        3,
+      );
+
+      expect(LegacyArtifactV1_0Schema.safeParse(artifact).success, `legacy parse failed in seed ${seed}`).toBe(true);
     }
   });
 

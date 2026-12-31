@@ -1,10 +1,19 @@
 import { readFile } from "node:fs/promises";
-import type { LlmOutput, ParsedDiff } from "@open-changestack/schema";
-import { parseUnifiedDiff } from "@open-changestack/schema";
+import type {
+  ChangeStackArtifactV1,
+  LlmOutput,
+  ParsedDiff,
+  ParsedHunk,
+  SemanticMove,
+  VerifierReport,
+} from "@open-changestack/schema";
+import { hunkLabel, parseUnifiedDiff } from "@open-changestack/schema";
 import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
-import { MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES } from "../src/constants.ts";
+import { MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES, PROSE_LIMITS } from "../src/constants.ts";
 import { mergeArtifact } from "../src/merge.ts";
+import type { HunkSummary } from "../src/llm/synthesizer.ts";
+import { type HumanizeContext, humanizeArtifact } from "../src/verifier/humanize.ts";
 import { createMermaidEvaluator, type MermaidEvaluator, verifyArtifact } from "../src/verifier.ts";
 
 const POLICY = "h_5d294a9d3784"; // src/limiter/policy.ts, RIGHT range [1,15]
@@ -69,8 +78,16 @@ function finding(partial: Partial<LlmOutput["findings"][number]>): LlmOutput["fi
   };
 }
 
-function verify(llm: LlmOutput, mermaid: MermaidEvaluator = keepAll) {
-  const candidate = mergeArtifact({ llm, diff, snapshot: GATEWAY_META, model: "m", moves: [], upstreamCallers: [] });
+function verify(llm: LlmOutput, mermaid: MermaidEvaluator = keepAll, hunkSummaries: HunkSummary[] = []) {
+  const candidate = mergeArtifact({
+    llm,
+    diff,
+    snapshot: GATEWAY_META,
+    model: "m",
+    moves: [],
+    upstreamCallers: [],
+    hunkSummaries,
+  });
   return verifyArtifact(candidate, { diff, mermaid });
 }
 
@@ -336,5 +353,452 @@ describe("Stage D step 8: mermaid", () => {
     ];
     const { artifact } = await verify(llm, realMermaid);
     expect(artifact.layers[0]?.diagram).not.toBeNull();
+  });
+});
+
+const AUTH = "h_7e49996fa0d9"; // src/middleware/auth.ts
+const GEN_LOCK2 = "h_22aaa7c327ab"; // generated lockfile
+
+describe("Stage D step 1/4: backfill from hunkSummaries", () => {
+  test("fills a null note and complexity on an LLM layer ref and records the hunk", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({ hunks: [{ hunk_id: POLICY, note: null, focus_lines: null }] })];
+    const summaries: HunkSummary[] = [{ hunk_id: POLICY, summary: "Backfilled note.", complexity: "high" }];
+    const { artifact, report } = await verify(llm, keepAll, summaries);
+    const ref = artifact.layers.flatMap((l) => l.hunks).find((h) => h.hunk_id === POLICY);
+    expect(ref?.note).toBe("Backfilled note.");
+    expect(ref?.complexity).toBe("high");
+    expect(report.backfilledNoteHunkIds).toContain(POLICY);
+  });
+
+  test("never backfills the generated layer", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({ hunks: [{ hunk_id: POLICY, note: "n", focus_lines: null }] })];
+    const summaries: HunkSummary[] = [{ hunk_id: GEN_LOCK2, summary: "should not apply", complexity: "high" }];
+    const { artifact } = await verify(llm, keepAll, summaries);
+    const gen = artifact.layers.find((l) => l.id === "layer-generated");
+    const ref = gen?.hunks.find((h) => h.hunk_id === GEN_LOCK2);
+    expect(ref).toBeDefined();
+    expect(ref?.note).toBeUndefined();
+    expect(ref?.complexity).toBeUndefined();
+  });
+});
+
+describe("Stage D step 10a: depends_on", () => {
+  test("remaps a reserved-renamed id (original wins), drops self/forward/unknown and records them", async () => {
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "C", intent: "i" }];
+    llm.layers = [
+      layer({ id: "layer-generated", order: 1, hunks: [{ hunk_id: POLICY, note: null, focus_lines: null }] }),
+      layer({
+        id: "L2",
+        order: 2,
+        hunks: [{ hunk_id: STORE, note: null, focus_lines: null }],
+        depends_on: ["layer-generated", "L2", "L3-forward", "ghost"],
+      }),
+      layer({ id: "L3-forward", order: 3, hunks: [{ hunk_id: AUTH, note: null, focus_lines: null }] }),
+    ];
+    const { artifact, report } = await verify(llm);
+    const b = artifact.layers.find((l) => l.id === "L2");
+    expect(b?.depends_on).toEqual(["layer-llm-1"]);
+    expect(report.droppedDependsOn).toEqual(
+      expect.arrayContaining(["L2->L2", "L2->L3-forward", "L2->ghost"]),
+    );
+    expect(report.droppedDependsOn).not.toContain("L2->layer-generated");
+  });
+});
+
+describe("Stage D step 1: joint quote guard", () => {
+  function fiveQuoted(): string[] {
+    return [
+      ...new Set(
+        [...diff.manifest.values()]
+          .flatMap((h) => h.lines.map((l) => l.content.trim()))
+          .filter((l) => l.length >= 12 && !l.includes("  ")),
+      ),
+    ].slice(0, 5);
+  }
+
+  test("summary + key points sharing one budget keep at most 3 quoted lines total and carry the marker", async () => {
+    const q = fiveQuoted();
+    expect(q).toHaveLength(5);
+    const llm = baseLlm();
+    llm.layers = [layer({})];
+    llm.overview.summary = `${q[0]}\n${q[1]}`;
+    llm.overview.key_points = [q[2] as string, q[3] as string, q[4] as string];
+    const { artifact } = await verify(llm);
+    const haystack = `${artifact.overview.summary ?? ""}\n${(artifact.overview.key_points ?? []).join("\n")}`;
+    const kept = q.filter((line) => haystack.includes(line)).length;
+    expect(kept).toBeLessThanOrEqual(3);
+    expect(artifact.overview.summary ?? "").toContain("[quoted code removed]");
+  });
+
+  test("NEGATIVE CONTROL: per-item guarding would keep all 5 quoted lines", async () => {
+    const q = fiveQuoted();
+    const quoteSet = new Set([...diff.manifest.values()].flatMap((h) => h.lines.map((l) => l.content.trim())));
+    // Guard each field on its own QUOTE_MAX_LINES budget instead of jointly.
+    const perItem = [q[0], q[1], q[2], q[3], q[4]].map((line) => (quoteSet.has(line as string) ? line : ""));
+    const kept = perItem.filter((l) => l !== "").length;
+    expect(kept).toBe(5);
+  });
+});
+
+describe("Stage D step 5a: calibrate drops self-refuted findings", () => {
+  const selfRefuted: Array<[string, string]> = [
+    ["correctness affirmed", "There is a subtle path here. The code is correct."],
+    ["no bug", "Looks risky at first. There is no bug here."],
+    ["no change needed", "Reviewed the branch. No change is needed."],
+    ["works as intended", "The flag flips twice. It works as intended."],
+    ["can be ignored", "Noted the ordering. This finding can be ignored."],
+    ["false positive", "The scanner flagged it. This is a false positive."],
+  ];
+  for (const [name, explanation] of selfRefuted) {
+    test(`drops a self-refuted finding (${name})`, async () => {
+      const llm = baseLlm();
+      llm.layers = [layer({})];
+      llm.findings = [finding({ id: "F-self", explanation })];
+      const { artifact, report } = await verify(llm);
+      expect(report.refutedFindingIds).toContain("F-self");
+      expect(artifact.findings.some((f) => f.id === "F-self")).toBe(false);
+    });
+  }
+});
+
+describe("Stage D step 5a: calibrate drops stale-claim findings", () => {
+  const stale: Array<[string, string, string]> = [
+    ["version does not exist", ".github/workflows/ci.yml", "actions/checkout@v7 does not exist."],
+    ["non-existent version", "package.json", "This pins a non-existent version of the tool."],
+    ["latest release is", "action.yml", "The latest release is v4, not v7."],
+  ];
+  for (const [name, file, explanation] of stale) {
+    test(`drops a stale-claim finding (${name})`, async () => {
+      const llm = baseLlm();
+      llm.layers = [layer({})];
+      llm.findings = [
+        finding({ id: "F-stale", explanation, location: { file, start_line: 1, end_line: 1, side: "RIGHT" } }),
+      ];
+      const { report } = await verify(llm);
+      expect(report.staleClaimFindingIds).toContain("F-stale");
+    });
+  }
+});
+
+describe("Stage D step 5a: calibrate keeps negative controls", () => {
+  const selfKept = [
+    "The old code was correct but the new branch never resets the window.",
+    "If the cache is cold there is no issue; otherwise the counter overflows.",
+    "There is no regression test for this path.",
+    "The error returned by flush may be ignored, so writes are lost silently.",
+    "Once the lock is held the code is safe.",
+    "With this fix the behaviour is correct.",
+  ];
+  for (const explanation of selfKept) {
+    test(`keeps: ${explanation.slice(0, 40)}`, async () => {
+      const llm = baseLlm();
+      llm.layers = [layer({})];
+      llm.findings = [finding({ id: "F-keep", explanation })];
+      const { report } = await verify(llm);
+      expect(report.refutedFindingIds).not.toContain("F-keep");
+    });
+  }
+
+  const staleKept: Array<[string, string, string]> = [
+    ["version crash", "src/version.ts", "An invalid version string crashes parseVersion."],
+    ["semver throws", "src/release.ts", "The tag is not a valid semver string, so parse() throws."],
+    ["field unavailable", "src/config.ts", "The version field is not available when config omits it."],
+    ["pins checkout", ".github/workflows/ci.yml", "Pins actions/checkout@v7, which reads the token."],
+  ];
+  for (const [name, file, explanation] of staleKept) {
+    test(`keeps stale negative control (${name})`, async () => {
+      const llm = baseLlm();
+      llm.layers = [layer({})];
+      llm.findings = [
+        finding({ id: "F-keep", explanation, location: { file, start_line: 1, end_line: 1, side: "RIGHT" } }),
+      ];
+      const { report } = await verify(llm);
+      expect(report.staleClaimFindingIds).not.toContain("F-keep");
+    });
+  }
+
+  test("a src/app.ts finding naming uses: with an unreleased version is a stale claim", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({})];
+    llm.findings = [
+      finding({
+        id: "F-app",
+        title: "Bump uses: actions/setup-node@v9",
+        explanation: "Version v9 has not been released yet.",
+        location: { file: "src/app.ts", start_line: 1, end_line: 1, side: "RIGHT" },
+      }),
+    ];
+    const { report } = await verify(llm);
+    expect(report.staleClaimFindingIds).toContain("F-app");
+  });
+});
+
+describe("Stage D: gateway findings survive, the self-refuted one is dropped", () => {
+  test("keeps both real gateway findings and drops f-correct", async () => {
+    const gatewayLlm = JSON.parse(await readFile(fixturePath("gateway.llm-output.json"), "utf8")) as LlmOutput;
+    const { artifact, report } = await verify(gatewayLlm, realMermaid);
+    const ids = artifact.findings.map((f) => f.id).sort();
+    expect(ids).toEqual(["f-burst", "f-default"]);
+    expect(report.refutedFindingIds).toContain("f-correct");
+  });
+});
+
+describe("Stage D step 8: sequence link directive is nulled", () => {
+  test("a sequence diagram with a link directive is dropped", async () => {
+    const llm = baseLlm();
+    llm.layers = [
+      layer({
+        diagram: {
+          type: "sequence",
+          title: "Flow",
+          mermaid: "sequenceDiagram\n  A->>B: x\n  link A: Docs @ https://x",
+          node_links: [],
+        },
+      }),
+    ];
+    const { artifact } = await verify(llm, realMermaid);
+    expect(artifact.layers[0]?.diagram).toBeNull();
+  });
+});
+
+// ---- Direct humanize unit tests ----
+function emptyReport(): VerifierReport {
+  return {
+    purgedHunkIds: [],
+    droppedLayerIds: [],
+    repointedFindingIds: [],
+    droppedFindingIds: [],
+    clampedFindingIds: [],
+    nulledDiagramLayerIds: [],
+    fallbackHunkIds: [],
+    renamedIds: [],
+    truncatedFields: [],
+    droppedSuggestionIds: [],
+    quotedCodeRemovedFields: [],
+    refutedFindingIds: [],
+    staleClaimFindingIds: [],
+    humanizedFields: [],
+    droppedDependsOn: [],
+    backfilledNoteHunkIds: [],
+  };
+}
+
+function mkHunk(id: string, path: string, newStart: number, newLines: number): ParsedHunk {
+  return { id, path, coords: { path, oldStart: 1, oldLines: 1, newStart, newLines } } as unknown as ParsedHunk;
+}
+
+interface ArtifactParts {
+  headline?: string;
+  narrative?: string;
+  summary?: string;
+  keyPoints?: string[];
+  breakingRisks?: string[];
+  layers?: Array<{ title?: string; rationale?: string; note?: string; diagramTitle?: string }>;
+  findings?: Array<{ id: string; title: string; explanation?: string }>;
+  cohorts?: Array<{ id: string; title: string; intent?: string }>;
+}
+
+function mkArtifact(p: ArtifactParts): ChangeStackArtifactV1 {
+  const layers = (p.layers ?? []).map((l, i) => ({
+    id: `L${i}`,
+    cohort_id: "c",
+    order: i + 1,
+    title: l.title ?? "Title",
+    rationale: l.rationale ?? "rationale",
+    risk: "low",
+    is_fallback: false,
+    diagram:
+      l.diagramTitle === undefined
+        ? null
+        : { type: "flowchart", title: l.diagramTitle, mermaid: "flowchart TD\n A-->B", node_links: {} },
+    hunks: [{ hunk_id: "h_000000000001", file: "f", note: l.note }],
+  }));
+  return {
+    schema_version: "1.0",
+    snapshot: {} as ChangeStackArtifactV1["snapshot"],
+    overview: {
+      headline: p.headline ?? "Headline",
+      narrative: p.narrative ?? "",
+      summary: p.summary ?? "",
+      key_points: p.keyPoints ?? [],
+      risk_level: "low",
+      blast_radius: { affected_modules: [], upstream_callers: [], breaking_risks: p.breakingRisks ?? [] },
+    },
+    cohorts: (p.cohorts ?? []).map((c, i) => ({ id: c.id, order: i + 1, title: c.title, intent: c.intent ?? "intent" })),
+    layers: layers as unknown as ChangeStackArtifactV1["layers"],
+    findings: (p.findings ?? []).map((f) => ({
+      id: f.id,
+      severity: "minor",
+      category: "correctness",
+      title: f.title,
+      explanation: f.explanation ?? "explanation",
+      location: { file: "f", start_line: 1, end_line: 1, side: "RIGHT" },
+      layer_id: "L0",
+    })) as unknown as ChangeStackArtifactV1["findings"],
+    semantic_moves: [],
+  };
+}
+
+function runHumanize(artifact: ChangeStackArtifactV1, ctx: Partial<HumanizeContext> & { manifest: Map<string, ParsedHunk> }) {
+  const report = emptyReport();
+  humanizeArtifact(artifact, {
+    manifest: ctx.manifest,
+    moves: ctx.moves ?? [],
+    layerIdRemap: ctx.layerIdRemap ?? new Map(),
+    findingIdRemap: ctx.findingIdRemap ?? new Map(),
+    cohortIdRemap: ctx.cohortIdRemap ?? new Map(),
+    finalLayerOrderById: ctx.finalLayerOrderById ?? new Map(),
+    finalFindingIds: ctx.finalFindingIds ?? new Set(),
+    finalCohortIds: ctx.finalCohortIds ?? new Set(),
+    quoteLines: ctx.quoteLines ?? new Set(),
+    report,
+  });
+  return report;
+}
+
+describe("Stage D step 10b: humanize", () => {
+  test("a hunk id becomes its label", () => {
+    const manifest = new Map([["h_aaaaaaaaaaaa", mkHunk("h_aaaaaaaaaaaa", "src/app.ts", 10, 3)]]);
+    const art = mkArtifact({ layers: [{ rationale: "Touches h_aaaaaaaaaaaa in the handler." }] });
+    runHumanize(art, { manifest });
+    expect(art.layers[0]?.rationale).toBe("Touches src/app.ts lines 10-12 in the handler.");
+  });
+
+  test("a layer id is replaced with and without the layer prefix", () => {
+    const art = mkArtifact({ layers: [{ rationale: "builds on l2" }, { rationale: "see l2 and layer l2" }] });
+    runHumanize(art, {
+      manifest: new Map(),
+      layerIdRemap: new Map([["l2", "l2"]]),
+      finalLayerOrderById: new Map([["l2", 1]]),
+    });
+    expect(art.layers[1]?.rationale).toBe("see layer 1 and layer 1");
+  });
+
+  test("a prefixed id is replaced only after the layer prefix", () => {
+    const art = mkArtifact({ layers: [{ rationale: "uses llm-store and layer llm-store" }] });
+    runHumanize(art, {
+      manifest: new Map(),
+      layerIdRemap: new Map([["llm-store", "llm-store"]]),
+      finalLayerOrderById: new Map([["llm-store", 1]]),
+    });
+    expect(art.layers[0]?.rationale).toBe("uses llm-store and layer 1");
+  });
+
+  test("the unshaped id core is left alone", () => {
+    const art = mkArtifact({ layers: [{ rationale: "the core module" }] });
+    runHumanize(art, {
+      manifest: new Map(),
+      layerIdRemap: new Map([["core", "core"]]),
+      finalLayerOrderById: new Map([["core", 1]]),
+    });
+    expect(art.layers[0]?.rationale).toBe("the core module");
+  });
+
+  test("path-embedded ids are untouched (sequential-rewrite negative control)", () => {
+    const moves: SemanticMove[] = [
+      {
+        id: "m1",
+        from: { file: "a.ts", start_line: 1, end_line: 2, side: "LEFT" },
+        to: { file: "b.ts", start_line: 1, end_line: 2, side: "RIGHT" },
+        similarity: 0.9,
+        token_edits: 1,
+        summary: "s",
+        covered_hunk_ids: ["h_000000000001"],
+      },
+    ];
+    const art = mkArtifact({ layers: [{ rationale: "edits src/layer-core/x.ts and src/m1/x.ts" }] });
+    runHumanize(art, {
+      manifest: new Map(),
+      moves,
+      layerIdRemap: new Map([["layer-core", "layer-core"]]),
+      finalLayerOrderById: new Map([["layer-core", 1]]),
+    });
+    expect(art.layers[0]?.rationale).toBe("edits src/layer-core/x.ts and src/m1/x.ts");
+  });
+
+  test("a label inserted for a hunk whose path contains a move id is not rewritten again", () => {
+    const manifest = new Map([["h_bbbbbbbbbbbb", mkHunk("h_bbbbbbbbbbbb", "src/m1/x.ts", 5, 2)]]);
+    const moves: SemanticMove[] = [
+      {
+        id: "m1",
+        from: { file: "a.ts", start_line: 1, end_line: 2, side: "LEFT" },
+        to: { file: "b.ts", start_line: 1, end_line: 2, side: "RIGHT" },
+        similarity: 0.9,
+        token_edits: 1,
+        summary: "s",
+        covered_hunk_ids: ["h_bbbbbbbbbbbb"],
+      },
+    ];
+    const art = mkArtifact({ layers: [{ rationale: "see h_bbbbbbbbbbbb now" }] });
+    runHumanize(art, { manifest, moves });
+    expect(art.layers[0]?.rationale).toBe("see src/m1/x.ts lines 5-6 now");
+  });
+
+  test("__init__ survives and **bold** is stripped", () => {
+    const art = mkArtifact({ layers: [{ rationale: "call __init__ and **bold** text" }] });
+    runHumanize(art, { manifest: new Map() });
+    expect(art.layers[0]?.rationale).toBe("call __init__ and bold text");
+  });
+
+  test("a code span of only an id is replaced; a hunk id inside a longer span keeps backticks", () => {
+    const manifest = new Map([["h_cccccccccccc", mkHunk("h_cccccccccccc", "src/x.ts", 3, 1)]]);
+    const art = mkArtifact({ layers: [{ rationale: "ref `h_cccccccccccc` and `arr[h_cccccccccccc]`" }] });
+    runHumanize(art, { manifest });
+    expect(art.layers[0]?.rationale).toBe("ref src/x.ts line 3 and `arr[src/x.ts line 3]`");
+  });
+
+  test("finding and cohort ids become quoted titles", () => {
+    const art = mkArtifact({
+      layers: [{ rationale: "see finding F1 and cohort C1" }],
+      findings: [{ id: "F1", title: "Null deref" }],
+      cohorts: [{ id: "C1", title: "Auth" }],
+    });
+    runHumanize(art, {
+      manifest: new Map(),
+      findingIdRemap: new Map([["F1", "F1"]]),
+      finalFindingIds: new Set(["F1"]),
+      cohortIdRemap: new Map([["C1", "C1"]]),
+      finalCohortIds: new Set(["C1"]),
+    });
+    expect(art.layers[0]?.rationale).toBe('see the "Null deref" finding and the "Auth" group');
+  });
+
+  test("re-truncation keeps the prose limit and records the field", () => {
+    const art = mkArtifact({ layers: [{ title: "x".repeat(200) }] });
+    const report = runHumanize(art, { manifest: new Map() });
+    expect((art.layers[0]?.title ?? "").length).toBeLessThanOrEqual(PROSE_LIMITS.layerTitle);
+    expect(report.humanizedFields).toContain("layers[0].title");
+  });
+
+  test("a label at a sentence start is capitalised, but a path label is not", () => {
+    const manifest = new Map([["h_dddddddddddd", mkHunk("h_dddddddddddd", "src/y.ts", 2, 1)]]);
+    const art = mkArtifact({
+      layers: [{ rationale: "Fixed. layer l2 handles it." }, { rationale: "Done. h_dddddddddddd changed." }],
+    });
+    runHumanize(art, {
+      manifest,
+      layerIdRemap: new Map([["l2", "l2"]]),
+      finalLayerOrderById: new Map([["l2", 1]]),
+    });
+    expect(art.layers[0]?.rationale).toBe("Fixed. Layer 1 handles it.");
+    expect(art.layers[1]?.rationale).toBe("Done. src/y.ts line 2 changed.");
+  });
+
+  test("narrative composition with a summary appends bullets", () => {
+    const art = mkArtifact({ summary: "First sentence. Second sentence.", keyPoints: ["Point one", "Point two"] });
+    runHumanize(art, { manifest: new Map() });
+    expect(art.overview.narrative).toBe("First sentence. Second sentence.\n• Point one\n• Point two");
+    expect(art.overview.summary).toBe("First sentence. Second sentence.");
+    expect(art.overview.key_points).toEqual(["Point one", "Point two"]);
+  });
+
+  test("narrative composition without a summary falls back to the model narrative plus bullets", () => {
+    const art = mkArtifact({ summary: "", narrative: "Model narrative here.", keyPoints: ["Only point"] });
+    runHumanize(art, { manifest: new Map() });
+    expect(art.overview.narrative).toBe("Model narrative here.\n• Only point");
+    expect(art.overview.summary).toBeUndefined();
   });
 });
