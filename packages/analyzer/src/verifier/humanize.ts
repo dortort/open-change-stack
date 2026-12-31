@@ -75,8 +75,6 @@ function restore(text: string, verbatims: string[]): string {
   return text.replace(PLACEHOLDER_RE, (_, n) => verbatims[Number(n)] ?? "");
 }
 
-// Collapse whitespace in prose only; placeholders (code spans and inserted labels) carry no
-// whitespace, so their content is preserved across the collapse.
 function collapseProse(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
@@ -172,8 +170,6 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
     return `\`${replaced}\``;
   };
 
-  // Humanize a field into prose/verbatim parts: prose is collapsible, verbatim (code spans and
-  // inserted labels) is kept exactly.
   const humanizeParts = (text: string, phase: "A" | "B"): Part[] => {
     const parts: Part[] = [];
     for (const seg of splitCodeSpans(text)) {
