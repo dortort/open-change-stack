@@ -482,11 +482,59 @@
 /* ---- diagram ---- */
 .ocs-diagram {
   margin: 12px 0 4px;
-  overflow-x: auto;
+}
+
+.ocs-diagram-head,
+.ocs-diagram-overlay-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.ocs-diagram-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.ocs-diagram-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ocs-diagram-viewport {
+  overflow: auto;
+  max-height: 420px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.ocs-diagram-viewport[hidden] {
+  display: none;
+}
+
+.ocs-diagram-canvas {
+  position: relative;
+}
+
+.ocs-diagram-placeholder {
+  padding: 24px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+
+.ocs-diagram-viewport-full {
+  width: min(86vw, 1200px);
+  height: min(78vh, 900px);
+  max-height: none;
 }
 
 .ocs-diagram svg {
-  max-width: 100%;
   height: auto;
 }
 
