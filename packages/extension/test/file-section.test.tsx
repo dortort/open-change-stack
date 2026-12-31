@@ -50,6 +50,7 @@ function fileGroup(): DisplayFileGroup {
 function render(opts: {
   viewed?: Set<string>;
   activeHunkId?: string | null;
+  forcedHunkId?: string | null;
   actions?: Partial<WorkspaceActions>;
   env?: Partial<WorkspaceEnv>;
   file?: DisplayFileGroup;
@@ -65,6 +66,7 @@ function render(opts: {
           file={opts.file ?? fileGroup()}
           viewed={opts.viewed ?? new Set<string>()}
           activeHunkId={opts.activeHunkId ?? null}
+          forcedHunkId={opts.forcedHunkId ?? null}
           moves={[]}
           mode="unified"
           onToggleHunkViewed={() => {}}
@@ -215,6 +217,7 @@ describe("FileSection", () => {
             file={fileGroup()}
             viewed={new Set<string>()}
             activeHunkId={null}
+            forcedHunkId={null}
             moves={[]}
             mode="unified"
             onToggleHunkViewed={() => {}}
@@ -236,8 +239,8 @@ describe("FileSection", () => {
     expect(container?.textContent).not.toContain("OLD1");
   });
 
-  it("disables the toggle on a forced-open section and keeps it open after the active hunk moves away", () => {
-    render({ activeHunkId: "h1" });
+  it("disables the toggle on a forced-open section and keeps it open after the routed hunk moves away", () => {
+    render({ forcedHunkId: "h1" });
     const toggle = container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement;
     expect(toggle.disabled).toBe(true);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
@@ -254,6 +257,7 @@ describe("FileSection", () => {
             file={fileGroup()}
             viewed={new Set<string>()}
             activeHunkId={null}
+            forcedHunkId={null}
             moves={[]}
             mode="unified"
             onToggleHunkViewed={() => {}}

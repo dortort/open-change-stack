@@ -220,6 +220,20 @@ describe("CenterPane", () => {
     expect(container?.querySelector('[data-testid="ocs-hunk-h0"]')).not.toBeNull();
   });
 
+  it("marks the default active hunk active and collapsible when no hunk is routed", () => {
+    render(layer([file(0), file(1)]), "h0", () => {}, null);
+    expect(container?.querySelector('[data-testid="ocs-hunk-h0"]')?.getAttribute("data-active")).toBe("1");
+    const toggle0 = container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement;
+    expect(toggle0.disabled).toBe(false);
+  });
+
+  it("forces the routed hunk's file open and marks that hunk active", () => {
+    render(layer([file(0), file(1)]), "h1", () => {}, "h1");
+    expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')?.getAttribute("data-active")).toBe("1");
+    const toggle1 = container?.querySelector('[data-testid="ocs-file-toggle-1"]') as HTMLButtonElement;
+    expect(toggle1.disabled).toBe(true);
+  });
+
   it("wraps the disabled Split button in a tooltip span when narrow", () => {
     setMatchMedia(true);
     render(layer([file(0)]), null);
