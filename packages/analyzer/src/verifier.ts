@@ -139,6 +139,57 @@ function buildQuoteLines(diff: ParsedDiff): Set<string> {
   return lines;
 }
 
+const LAYER_MERGE_TRIGGER = 10;
+const LAYER_MERGE_TARGET = 7;
+const RISK_RANK: Record<Risk, number> = { low: 0, medium: 1, high: 2 };
+
+function mergeLayerPair(into: WLayer, from: WLayer): void {
+  if (RISK_RANK[from.risk] > RISK_RANK[into.risk]) into.risk = from.risk;
+  if (into.diagram === null) into.diagram = from.diagram;
+  const seen = new Set(into.hunks.map((h) => h.hunk_id));
+  for (const ref of from.hunks) {
+    if (seen.has(ref.hunk_id)) continue;
+    seen.add(ref.hunk_id);
+    into.hunks.push(ref);
+  }
+  for (const d of from.rawDependsOn) if (!into.rawDependsOn.includes(d)) into.rawDependsOn.push(d);
+}
+
+function capLayerCount(
+  layers: WLayer[],
+  target: number,
+  cohortOrder: Map<string, number>,
+  report: VerifierReport,
+): Map<string, string> {
+  const mergedInto = new Map<string, string>();
+  const rankOf = (c: string): number => cohortOrder.get(c) ?? Number.POSITIVE_INFINITY;
+  const cmp = (a: WLayer, b: WLayer): number => {
+    if (rankOf(a.cohortId) !== rankOf(b.cohortId)) return rankOf(a.cohortId) - rankOf(b.cohortId);
+    if (a.order !== b.order) return a.order - b.order;
+    return a.origIndex - b.origIndex;
+  };
+  while (layers.length > target) {
+    layers.sort(cmp);
+    let best: { i: number; hi: number; sum: number } | null = null;
+    for (let i = 0; i < layers.length - 1; i++) {
+      const a = layers[i] as WLayer;
+      const b = layers[i + 1] as WLayer;
+      if (a.cohortId !== b.cohortId) continue;
+      const hi = Math.max(RISK_RANK[a.risk], RISK_RANK[b.risk]);
+      const sum = RISK_RANK[a.risk] + RISK_RANK[b.risk];
+      if (best === null || hi < best.hi || (hi === best.hi && sum < best.sum)) best = { i, hi, sum };
+    }
+    if (best === null) break;
+    const into = layers[best.i] as WLayer;
+    const from = layers[best.i + 1] as WLayer;
+    mergeLayerPair(into, from);
+    mergedInto.set(from.id, into.id);
+    report.droppedLayerIds.push(from.id);
+    layers.splice(best.i + 1, 1);
+  }
+  return mergedInto;
+}
+
 export async function verifyArtifact(
   candidate: MergedCandidate,
   ctx: VerifyContext,
@@ -391,6 +442,32 @@ export async function verifyArtifact(
     else survivingLlmLayers.push(layer);
   }
 
+  // ---- Step 3a: cap excess layer count ----
+  const provisionalCohortOrder = new Map<string, number>();
+  const sortedCohorts = [...wCohorts].sort((a, b) =>
+    a.order !== b.order ? a.order - b.order : a.origIndex - b.origIndex,
+  );
+  sortedCohorts.forEach((c, i) => {
+    provisionalCohortOrder.set(c.id, i + 1);
+  });
+  const mergedLayerInto =
+    survivingLlmLayers.length > LAYER_MERGE_TRIGGER
+      ? capLayerCount(survivingLlmLayers, LAYER_MERGE_TARGET, provisionalCohortOrder, report)
+      : new Map<string, string>();
+  const resolveMergedLayer = (id: string): string => {
+    let cur = id;
+    const seen = new Set<string>();
+    while (mergedLayerInto.has(cur) && !seen.has(cur)) {
+      seen.add(cur);
+      cur = mergedLayerInto.get(cur) as string;
+    }
+    return cur;
+  };
+  if (mergedLayerInto.size > 0) {
+    for (const f of wFindings) f.layerId = resolveMergedLayer(f.layerId);
+    for (const [orig, final] of layerIdRemap) layerIdRemap.set(orig, resolveMergedLayer(final));
+  }
+
   // ---- Step 4: coverage ----
   const covered = new Set<string>();
   for (const layer of survivingLlmLayers) for (const ref of layer.hunks) covered.add(ref.hunk_id);
@@ -586,7 +663,7 @@ export async function verifyArtifact(
     const kept: Array<{ ref: string; target: string; order: number }> = [];
     const seenTargets = new Set<string>();
     for (const ref of w.rawDependsOn) {
-      const resolved = layerIdRemap.has(ref) ? (layerIdRemap.get(ref) as string) : ref;
+      const resolved = resolveMergedLayer(layerIdRemap.has(ref) ? (layerIdRemap.get(ref) as string) : ref);
       const targetOrder = llmFinalIds.has(resolved) ? layerOrderById.get(resolved) : undefined;
       if (targetOrder !== undefined && targetOrder < thisOrder && !seenTargets.has(resolved)) {
         seenTargets.add(resolved);
