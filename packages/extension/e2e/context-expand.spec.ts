@@ -2,6 +2,7 @@ import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
 
 const STORE_PATH = "src/limiter/store.ts";
 const GAP_BEFORE = '[data-testid="ocs-gap-before-h_e3c6f286966c"]';
+const GAP_AFTER = '[data-testid="ocs-gap-after-h_e3c6f286966c"]';
 
 test("the before gap of the store hunk expands the real head lines 1-6", async ({ context }) => {
   await routeGitHub(context);
@@ -19,6 +20,34 @@ test("the before gap of the store hunk expands the real head lines 1-6", async (
 
   const firstNums = await rows.first().locator(".ocs-unum").allInnerTexts();
   expect(firstNums).toEqual(["1", "1"]);
+
+  // revealed context shares the monospace font of the hunk rows (one container/font)
+  const fonts = await page.evaluate(() => {
+    const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
+    const gapCode = sr.querySelector('[data-testid="ocs-gap-before-h_e3c6f286966c"] .ocs-ucode');
+    const hunkCode = sr.querySelector('[data-testid="ocs-hunk-h_e3c6f286966c"] .ocs-ucode');
+    return {
+      gap: gapCode ? getComputedStyle(gapCode).fontFamily : "",
+      hunk: hunkCode ? getComputedStyle(hunkCode).fontFamily : "",
+    };
+  });
+  expect(fonts.gap).not.toBe("");
+  expect(fonts.gap).toBe(fonts.hunk);
+});
+
+test("the end-of-file gap is hidden once the file is fetched and nothing remains", async ({ context }) => {
+  const calls: Array<{ path: string; ref: string }> = [];
+  await routeGitHub(context, { onContents: (path, ref) => calls.push({ path, ref }) });
+  const page = await context.newPage();
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+
+  // the store hunk ends at the file's last line, so the after-gap has nothing to reveal
+  await expect(page.locator(GAP_AFTER)).toBeVisible();
+  await page.locator(GAP_BEFORE).getByText("Expand 6 unchanged lines").click();
+  await expect(page.locator(`${GAP_BEFORE} .ocs-urow`)).toHaveCount(6);
+
+  await expect(page.locator(GAP_AFTER)).toHaveCount(0);
+  expect(calls.filter((c) => c.path === STORE_PATH && c.ref === HEAD_SHA)).toHaveLength(1);
 });
 
 test("the fetched file is cached across a collapse and re-expand", async ({ context }) => {

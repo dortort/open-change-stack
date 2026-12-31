@@ -2,6 +2,40 @@ import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
 
 const STORE_HUNK = '[data-testid="ocs-hunk-h_e3c6f286966c"]';
 
+test("the file header pins to the center top while the section scrolls", async ({ context }) => {
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 420 });
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+  await expect(page.locator(STORE_HUNK)).toBeVisible();
+
+  const result = await page.evaluate(() => {
+    const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
+    const center = sr.querySelector('[data-testid="ocs-center"]') as HTMLElement;
+    const section = sr.querySelector('[data-testid="ocs-file-0"]') as HTMLElement;
+    const head = section.querySelector(".ocs-file-head") as HTMLElement;
+    const cTop = center.getBoundingClientRect().top;
+    const sTop = section.getBoundingClientRect().top;
+    center.scrollTop += sTop - cTop + 80;
+    const c = center.getBoundingClientRect();
+    const h = head.getBoundingClientRect();
+    const s = section.getBoundingClientRect();
+    // the header pins to the scrollport content top (the pane keeps its own 18px top padding)
+    const contentTop = c.top + Number.parseFloat(getComputedStyle(center).paddingTop);
+    return {
+      delta: h.top - contentTop,
+      sectionTop: s.top,
+      sectionBottom: s.bottom,
+      contentTop,
+    };
+  });
+
+  // the section straddles the scrollport top, and its header is pinned there, not scrolled away with it
+  expect(result.sectionTop).toBeLessThan(result.contentTop);
+  expect(result.sectionBottom).toBeGreaterThan(result.contentTop);
+  expect(Math.abs(result.delta)).toBeLessThanOrEqual(1);
+});
+
 test("diff hunks flow in the page with no inner scroll box and both gutters", async ({ context }) => {
   await routeGitHub(context);
   const page = await context.newPage();

@@ -16,6 +16,39 @@ test("T4: a deep link opens the layer and scrolls the target hunk into view", as
   await page.setViewportSize({ width: 1280, height: 420 });
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}&hunk=h_7e49996fa0d9`);
   await expect(page.locator(target)).toBeInViewport();
+
+  // wait for the smooth scroll to settle (two frames with the same scrollTop)
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
+        const center = sr.querySelector('[data-testid="ocs-center"]') as HTMLElement;
+        let last = Number.NaN;
+        const tick = (): void => {
+          const now = center.scrollTop;
+          if (now === last) resolve();
+          else {
+            last = now;
+            requestAnimationFrame(tick);
+          }
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+
+  // the routed hunk's own header is not hidden under the sticky file header
+  const covered = await page.evaluate(() => {
+    const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
+    const hunk = sr.querySelector('[data-testid="ocs-hunk-h_7e49996fa0d9"]') as HTMLElement;
+    const section = hunk.closest(".ocs-file-section") as HTMLElement;
+    const fileHead = section.querySelector(".ocs-file-head") as HTMLElement;
+    const hunkHead = hunk.querySelector(".ocs-hunk-head") as HTMLElement;
+    return {
+      hunkHeadTop: hunkHead.getBoundingClientRect().top,
+      fileHeadBottom: fileHead.getBoundingClientRect().bottom,
+    };
+  });
+  expect(covered.hunkHeadTop).toBeGreaterThanOrEqual(covered.fileHeadBottom - 1);
 });
 
 test("T4: an unknown layer falls back to the overview", async ({ context }) => {
