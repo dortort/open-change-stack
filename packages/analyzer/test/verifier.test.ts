@@ -907,3 +907,52 @@ describe("Stage D step 10b: emphasis-hidden quoted lines via verifyArtifact", ()
     expect(maximalPresent(note, q)).toBeLessThanOrEqual(3);
   });
 });
+
+describe("Stage D step 10b: humanize performance", () => {
+  test("finding 9: humanizing 8000 hunk notes over an 8000-hunk manifest stays well under 10s", () => {
+    const manifest = new Map<string, ParsedHunk>();
+    const ids: string[] = [];
+    for (let i = 0; i < 8000; i++) {
+      const id = `h_${i.toString(16).padStart(12, "0")}`;
+      ids.push(id);
+      manifest.set(id, mkHunk(id, `src/file${i}.ts`, (i % 50) + 1, 2));
+    }
+    const hunks = ids.map((id, i) => ({
+      hunk_id: id,
+      file: `src/file${i}.ts`,
+      note: `updates ${id} alongside ${ids[(i + 1) % ids.length]}`,
+    }));
+    const artifact = {
+      schema_version: "1.0",
+      snapshot: {},
+      overview: {
+        headline: "H",
+        narrative: "",
+        summary: "",
+        key_points: [],
+        risk_level: "low",
+        blast_radius: { affected_modules: [], upstream_callers: [], breaking_risks: [] },
+      },
+      cohorts: [],
+      layers: [
+        {
+          id: "L0",
+          cohort_id: "c",
+          order: 1,
+          title: "T",
+          rationale: "r",
+          risk: "low",
+          is_fallback: false,
+          diagram: null,
+          hunks,
+        },
+      ],
+      findings: [],
+      semantic_moves: [],
+    } as unknown as ChangeStackArtifactV1;
+    const start = Date.now();
+    runHumanize(artifact, { manifest, finalLayerOrderById: new Map([["L0", 1]]) });
+    expect(Date.now() - start).toBeLessThan(10_000);
+    expect(artifact.layers[0]?.hunks[0]?.note).toContain("src/file0.ts");
+  });
+});
