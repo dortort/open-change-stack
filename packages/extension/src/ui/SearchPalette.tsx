@@ -63,7 +63,7 @@ export function SearchPalette({ docs, onSelect, onClose }: SearchPaletteProps): 
           >
             <Badge variant="outline">{KIND_LABEL[doc.kind]}</Badge>
             <span className="truncate text-[13px] text-foreground">
-              {doc.kind === "file" ? doc.title : <InlineText text={doc.title} />}
+              {doc.kind === "file" ? doc.title : <InlineText text={doc.title} links={false} />}
             </span>
           </button>
         ))}
