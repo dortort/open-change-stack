@@ -42,11 +42,18 @@ const LAYER = {
   isGenerated: false,
   isVirtual: false,
   diagram: null,
+  files: [],
   hunks: [],
+  stats: { files: 0, additions: 0, deletions: 0 },
   findings: [FINDING],
   moves: [],
 };
-const MODEL = { cohorts: [{ order: 1, title: "Cohort", layers: [LAYER] }], layers: [LAYER] };
+const MODEL = {
+  cohorts: [{ order: 1, title: "Cohort", layers: [LAYER] }],
+  layers: [LAYER],
+  filesByPath: new Map(),
+  layerOfHunk: () => null,
+};
 
 vi.mock("../src/ui/model.ts", async (orig) => {
   const actual = await orig<typeof import("../src/ui/model.ts")>();
@@ -91,6 +98,7 @@ function readyData() {
       envelope: ENVELOPE,
       artifact: ARTIFACT,
       manifest: {},
+      files: [],
       hydration: { layers: [], remaining: [], staleIds: [] },
       threads: [],
       mappedThreads: [],
