@@ -20,7 +20,6 @@ test("the file header pins to the center top while the section scrolls", async (
     const c = center.getBoundingClientRect();
     const h = head.getBoundingClientRect();
     const s = section.getBoundingClientRect();
-    // the header pins to the scrollport content top (the pane keeps its own 18px top padding)
     const contentTop = c.top + Number.parseFloat(getComputedStyle(center).paddingTop);
     return {
       delta: h.top - contentTop,
@@ -30,7 +29,6 @@ test("the file header pins to the center top while the section scrolls", async (
     };
   });
 
-  // the section straddles the scrollport top, and its header is pinned there, not scrolled away with it
   expect(result.sectionTop).toBeLessThan(result.contentTop);
   expect(result.sectionBottom).toBeGreaterThan(result.contentTop);
   expect(Math.abs(result.delta)).toBeLessThanOrEqual(1);

@@ -21,7 +21,6 @@ test("the before gap of the store hunk expands the real head lines 1-6", async (
   const firstNums = await rows.first().locator(".ocs-unum").allInnerTexts();
   expect(firstNums).toEqual(["1", "1"]);
 
-  // revealed context shares the monospace font of the hunk rows (one container/font)
   const fonts = await page.evaluate(() => {
     const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
     const gapCode = sr.querySelector('[data-testid="ocs-gap-before-h_e3c6f286966c"] .ocs-ucode');
@@ -41,7 +40,6 @@ test("the end-of-file gap is hidden once the file is fetched and nothing remains
   const page = await context.newPage();
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
 
-  // the store hunk ends at the file's last line, so the after-gap has nothing to reveal
   await expect(page.locator(GAP_AFTER)).toBeVisible();
   await page.locator(GAP_BEFORE).getByText("Expand 6 unchanged lines").click();
   await expect(page.locator(`${GAP_BEFORE} .ocs-urow`)).toHaveCount(6);
@@ -59,7 +57,6 @@ test("the fetched file is cached across a collapse and re-expand", async ({ cont
   await page.locator(GAP_BEFORE).getByText("Expand 6 unchanged lines").click();
   await expect(page.locator(`${GAP_BEFORE} .ocs-urow`)).toHaveCount(6);
 
-  // move the active hunk off the store file so its section is free to collapse
   await page.keyboard.press("j");
   await page.locator('[data-testid="ocs-file-toggle-0"]').click();
   await expect(page.locator(GAP_BEFORE)).toHaveCount(0);
