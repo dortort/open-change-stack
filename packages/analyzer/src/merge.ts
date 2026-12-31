@@ -5,6 +5,7 @@ import {
   GENERATED_LAYER_TITLE,
   OTHER_COHORT_ID,
 } from "@open-changestack/schema";
+import type { HunkSummary } from "./llm/synthesizer.ts";
 
 export interface DeterministicLayers {
   generated: Layer | null;
@@ -38,6 +39,7 @@ export interface MergedCandidate {
   snapshot: Snapshot;
   upstreamCallers: string[];
   moves: SemanticMove[];
+  hunkSummaries: HunkSummary[];
 }
 
 export function mergeArtifact(args: {
@@ -47,8 +49,9 @@ export function mergeArtifact(args: {
   model: string;
   moves: SemanticMove[];
   upstreamCallers: string[];
+  hunkSummaries: HunkSummary[];
 }): MergedCandidate {
-  const { llm, diff, snapshot, model, moves, upstreamCallers } = args;
+  const { llm, diff, snapshot, model, moves, upstreamCallers, hunkSummaries } = args;
   let additions = 0;
   let deletions = 0;
   for (const file of diff.files) {
@@ -79,5 +82,6 @@ export function mergeArtifact(args: {
     snapshot: fullSnapshot,
     upstreamCallers,
     moves,
+    hunkSummaries,
   };
 }
