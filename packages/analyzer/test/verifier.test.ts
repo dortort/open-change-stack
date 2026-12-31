@@ -469,6 +469,8 @@ describe("Stage D step 5a: calibrate drops stale-claim findings", () => {
     ["version does not exist", ".github/workflows/ci.yml", "actions/checkout@v7 does not exist."],
     ["non-existent version", "package.json", "This pins a non-existent version of the tool."],
     ["latest release is", "action.yml", "The latest release is v4, not v7."],
+    ["package does not exist", "package.json", "The package does not exist."],
+    ["action does not exist", ".github/workflows/ci.yml", "The action does not exist."],
   ];
   for (const [name, file, explanation] of stale) {
     test(`drops a stale-claim finding (${name})`, async () => {
@@ -509,6 +511,10 @@ describe("Stage D step 5a: calibrate keeps negative controls", () => {
     ["semver throws", "src/release.ts", "The tag is not a valid semver string, so parse() throws."],
     ["field unavailable", "src/config.ts", "The version field is not available when config omits it."],
     ["pins checkout", ".github/workflows/ci.yml", "Pins actions/checkout@v7, which reads the token."],
+    ["file does not exist", "package.json", "The file does not exist."],
+    ["function does not exist", "package.json", "The function does not exist."],
+    ["build dir does not exist", "package.json", "The build directory does not exist."],
+    ["ordinary version defect", "package.json", "The version 1.2.3 is pinned and has a known CVE."],
   ];
   for (const [name, file, explanation] of staleKept) {
     test(`keeps stale negative control (${name})`, async () => {
