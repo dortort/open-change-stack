@@ -13,7 +13,9 @@ const MALICIOUS_FLOWCHART = [
 test("c7: malicious artifact content never executes and benign diagram labels survive", async ({ context }) => {
   const artifact = sampleArtifact();
   artifact.overview.headline = `${XSS} headline`;
-  artifact.findings[0].title = `${XSS} finding`;
+  const finding = artifact.findings[0];
+  if (!finding) throw new Error("fixture missing a finding");
+  finding.title = `${XSS} finding`;
 
   const policy = artifact.layers.find((l) => l.id === "layer-policy");
   const core = artifact.layers.find((l) => l.id === "layer-core");
@@ -114,28 +116,34 @@ test("c7: a malicious sequence diagram injects no script, img, handler or javasc
   });
 
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
-  await page.locator('[data-testid="ocs-center"]').waitFor();
-  await page.waitForTimeout(1200);
+  // require the rendered sequence SVG (the mermaid canvas, not the toolbar icons) so the
+  // negative assertions cannot pass vacuously
+  const svg = page.locator(".ocs-diagram-canvas svg");
+  await svg.waitFor({ state: "attached" });
+  await expect(svg).toContainText("Limiter");
 
   const state = await page.evaluate(() => {
     const root = document.querySelector("#ocs-root")?.shadowRoot;
-    const scope = root?.querySelector(".ocs-diagram") ?? root;
+    const scope = root?.querySelector(".ocs-diagram-canvas svg");
+    if (!scope) return null;
     let handlers = 0;
     let jsHref = 0;
-    for (const el of scope?.querySelectorAll("*") ?? []) {
+    for (const el of scope.querySelectorAll("*")) {
       for (const attr of el.attributes) {
         if (/^on/i.test(attr.name)) handlers++;
         if (/^(href|xlink:href)$/i.test(attr.name) && /javascript:/i.test(attr.value)) jsHref++;
       }
     }
     return {
-      imgs: root ? root.querySelectorAll("img").length : -1,
-      scripts: root ? root.querySelectorAll("script").length : -1,
+      imgs: scope.querySelectorAll("img").length,
+      scripts: scope.querySelectorAll("script").length,
       handlers,
       jsHref,
       injected: (globalThis as { __ocsXss?: boolean }).__ocsXss === true,
     };
   });
+  expect(state).not.toBeNull();
+  if (!state) return;
   expect(state.imgs).toBe(0);
   expect(state.scripts).toBe(0);
   expect(state.handlers).toBe(0);
