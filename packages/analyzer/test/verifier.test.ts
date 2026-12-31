@@ -1046,16 +1046,8 @@ describe("Stage D step 3a: layer-count guard", () => {
       rationale: "rationale",
       risk: highRisk.has(i) ? "high" : "low",
       diagram: null,
-      depends_on: i === 5 ? ["L1"] : i === 13 ? ["L2", "L13"] : null,
       hunks: [{ hunk_id: id, note: null, focus_lines: null }],
     })) as unknown as LlmOutput["layers"];
-    llm.findings = [
-      finding({
-        id: "F1",
-        layer_id: "L13",
-        location: { file: "src/f13.ts", start_line: 2, end_line: 2, side: "RIGHT" },
-      }),
-    ];
 
     const candidate = mergeArtifact({
       llm,
@@ -1074,20 +1066,46 @@ describe("Stage D step 3a: layer-count guard", () => {
 
     const flattened = artifact.layers.flatMap((l) => l.hunks.map((h) => h.hunk_id));
     expect(flattened).toEqual(ids);
+  });
 
-    const finalIds = new Set(artifact.layers.map((l) => l.id));
+  test("findings and depends_on are remapped to the exact surviving layer after a merge", async () => {
+    const n = 11;
+    const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
+    const ids = [...bigDiff.manifest.keys()];
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "Cohort", intent: "intent" }];
+    llm.layers = ids.map((id, i) => ({
+      id: `L${i}`,
+      cohort_id: "c1",
+      order: i + 1,
+      title: `Layer ${i}`,
+      rationale: "rationale",
+      risk: "low",
+      diagram: null,
+      depends_on: i === 1 || i === 5 ? ["L0"] : null,
+      hunks: [{ hunk_id: id, note: null, focus_lines: null }],
+    })) as unknown as LlmOutput["layers"];
+    llm.findings = [
+      finding({ id: "F1", layer_id: "L3", location: { file: "src/f3.ts", start_line: 2, end_line: 2, side: "RIGHT" } }),
+    ];
+    const candidate = mergeArtifact({
+      llm,
+      diff: bigDiff,
+      snapshot: GATEWAY_META,
+      model: "m",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
+    const { artifact, report } = await verifyArtifact(candidate, { diff: bigDiff, mermaid: keepAll });
+
+    expect(artifact.layers.map((l) => l.id)).toEqual(["L0", "L5", "L6", "L7", "L8", "L9", "L10"]);
+    expect(report.droppedLayerIds).toEqual(["L1", "L2", "L3", "L4"]);
     expect(artifact.findings).toHaveLength(1);
-    expect(finalIds.has(artifact.findings[0]?.layer_id ?? "")).toBe(true);
-
-    for (const layer of artifact.layers) {
-      if (layer.depends_on === undefined) continue;
-      const ownOrder = layer.order;
-      for (const dep of layer.depends_on) {
-        const target = artifact.layers.find((l) => l.id === dep);
-        expect(target).toBeDefined();
-        expect(target?.order).toBeLessThan(ownOrder);
-      }
-    }
+    expect(artifact.findings[0]?.layer_id).toBe("L0");
+    expect(artifact.layers.find((l) => l.id === "L5")?.depends_on).toEqual(["L0"]);
+    expect(report.droppedDependsOn).toContain("L0->L0");
+    expect(artifact.layers.find((l) => l.id === "L0")?.depends_on).toBeUndefined();
   });
 
   test("layers are only merged within a shared cohort", async () => {
