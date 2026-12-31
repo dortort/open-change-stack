@@ -15,6 +15,7 @@ interface CenterPaneProps {
   layer: DisplayLayer;
   viewed: ReadonlySet<string>;
   activeHunkId: string | null;
+  routedHunkId: string | null;
   expandedMoves: ReadonlySet<string>;
   onToggleHunkViewed: (hunkId: string) => void;
   onCommentHunk: (hunkId: string) => void;
@@ -27,6 +28,7 @@ export function CenterPane({
   layer,
   viewed,
   activeHunkId,
+  routedHunkId,
   expandedMoves,
   onToggleHunkViewed,
   onCommentHunk,
@@ -47,8 +49,9 @@ export function CenterPane({
   const indexOfHunk = (hunkId: string | null): number =>
     hunkId !== null ? files.findIndex((f) => f.hunks.some((h) => h.hunkId === hunkId)) : -1;
   const activeIndex = indexOfHunk(activeHunkId);
+  const routedIndex = indexOfHunk(routedHunkId);
   const revealIndex = indexOfHunk(reveal?.hunkId ?? null);
-  const base = Math.max(BASE_FILE_CAP, activeIndex + 1, revealIndex + 1);
+  const base = Math.max(BASE_FILE_CAP, activeIndex + 1, routedIndex + 1, revealIndex + 1);
   const shownCount = Math.min(files.length, base + extra);
   const remaining = files.length - shownCount;
 
@@ -114,7 +117,7 @@ export function CenterPane({
           index={index}
           file={file}
           viewed={viewed}
-          activeHunkId={activeHunkId}
+          activeHunkId={routedHunkId}
           revealHunkId={reveal?.hunkId ?? null}
           revealSeq={reveal?.seq ?? 0}
           moves={layer.moves}
