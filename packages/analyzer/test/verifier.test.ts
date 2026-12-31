@@ -7,7 +7,7 @@ import type {
   SemanticMove,
   VerifierReport,
 } from "@open-changestack/schema";
-import { hunkLabel, parseUnifiedDiff } from "@open-changestack/schema";
+import { hunkLabel, parseUnifiedDiff, STRING_LIMITS } from "@open-changestack/schema";
 import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES, PROSE_LIMITS } from "../src/constants.ts";
@@ -806,5 +806,94 @@ describe("Stage D step 10b: humanize", () => {
     runHumanize(art, { manifest: new Map() });
     expect(art.overview.narrative).toBe("Model narrative here.\n• Only point");
     expect(art.overview.summary).toBeUndefined();
+  });
+});
+
+function manifestQuotedLines(n: number): string[] {
+  const all = [
+    ...new Set(
+      [...diff.manifest.values()]
+        .flatMap((h) => h.lines.map((l) => l.content.trim()))
+        .filter((l) => l.length >= 12 && !l.includes("  ")),
+    ),
+  ];
+  const chosen: string[] = [];
+  for (const line of all) {
+    if (chosen.some((c) => c.includes(line) || line.includes(c))) continue;
+    chosen.push(line);
+    if (chosen.length === n) break;
+  }
+  return chosen;
+}
+
+function maximalPresent(text: string, lines: string[]): number {
+  const present = lines.filter((l) => text.includes(l));
+  return present.filter((l) => !present.some((o) => o !== l && o.includes(l))).length;
+}
+
+describe("Stage D step 10b: humanize quote-guard and limit fixes", () => {
+  test("finding 1: a multi-line field stays within its limit after the guard, keeping the marker", () => {
+    const lines = ["const a000 = 11", "const b111 = 22", "const c222 = 33", "const d333 = 44"];
+    const quoteLines = new Set(lines);
+    const rationale = `${lines.join("\n")}\n${"x".repeat(560)}`;
+    const art = mkArtifact({ layers: [{ rationale }] });
+    runHumanize(art, { manifest: new Map(), quoteLines });
+    const out = art.layers[0]?.rationale ?? "";
+    expect(out.length).toBeLessThanOrEqual(STRING_LIMITS["layers[].rationale"]);
+    expect(out).toContain("[quoted code removed]");
+  });
+
+  test("finding 3: key_points and narrative bullets use the same jointly guarded points", () => {
+    const q = ["const q111 = 11", "const q222 = 22", "const q333 = 33", "const q444 = 44"];
+    const quoteLines = new Set(q);
+    const art = mkArtifact({ summary: "", narrative: q.slice(0, 3).join("\n"), keyPoints: [q[3] as string] });
+    runHumanize(art, { manifest: new Map(), quoteLines });
+    const bullets = art.overview.narrative.split("\n• ").slice(1);
+    expect(art.overview.key_points ?? []).toEqual(bullets);
+    expect((art.overview.key_points ?? []).some((p) => p.includes(q[3] as string))).toBe(false);
+    expect(bullets.some((b) => b.includes(q[3] as string))).toBe(false);
+  });
+
+  test("finding 4: the joint guard marks the summary when it drops quoted key points", () => {
+    const q = ["const w111 = 11", "const w222 = 22", "const w333 = 33", "const w444 = 44"];
+    const quoteLines = new Set(q);
+    const art = mkArtifact({ summary: "", keyPoints: q.map((l) => `- ${l}`) });
+    runHumanize(art, { manifest: new Map(), quoteLines });
+    expect(`${art.overview.summary ?? ""}${art.overview.narrative}`).toContain("[quoted code removed]");
+  });
+
+  test("finding 5: whitespace inside labels and code spans is preserved through collapse", () => {
+    const manifest = new Map([["h_eeeeeeeeeeee", mkHunk("h_eeeeeeeeeeee", "src/my  file.ts", 5, 2)]]);
+    const art = mkArtifact({ layers: [{ note: "see h_eeeeeeeeeeee and `a  b` end" }] });
+    runHumanize(art, { manifest });
+    const note = art.layers[0]?.hunks[0]?.note ?? "";
+    expect(note).toContain("src/my  file.ts lines 5-6");
+    expect(note).toContain("`a  b`");
+  });
+});
+
+describe("Stage D step 10b: emphasis-hidden quoted lines via verifyArtifact", () => {
+  test("finding 2: the summary guard runs on de-emphasised lines before collapsing", async () => {
+    const q = manifestQuotedLines(4);
+    expect(q).toHaveLength(4);
+    const llm = baseLlm();
+    llm.layers = [layer({})];
+    llm.overview.summary = q.map((l) => `**${l}**`).join("\n");
+    llm.overview.key_points = [];
+    const { artifact } = await verify(llm);
+    const text = `${artifact.overview.summary ?? ""}\n${artifact.overview.narrative}`;
+    expect(maximalPresent(text, q)).toBeLessThanOrEqual(3);
+    expect(artifact.overview.summary ?? "").toContain("[quoted code removed]");
+  });
+
+  test("finding 2: a note guard runs on de-emphasised lines before collapsing", async () => {
+    const q = manifestQuotedLines(4);
+    const llm = baseLlm();
+    llm.layers = [
+      layer({ hunks: [{ hunk_id: POLICY, note: q.map((l) => `**${l}**`).join("\n"), focus_lines: null }] }),
+    ];
+    const { artifact } = await verify(llm);
+    const note = artifact.layers.flatMap((l) => l.hunks).find((h) => h.hunk_id === POLICY)?.note ?? "";
+    expect(maximalPresent(note, q)).toBeLessThanOrEqual(3);
   });
 });
