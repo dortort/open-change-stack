@@ -11,7 +11,7 @@ import { readFixture } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { WorkspaceData } from "../src/content/loader.ts";
 import { type HydrationResult, hydrate } from "../src/shared/hydrate.ts";
-import { buildModel } from "../src/ui/model.ts";
+import { buildModel, statsLine } from "../src/ui/model.ts";
 
 function workspace(
   hydration: HydrationResult,
@@ -73,6 +73,13 @@ describe("buildModel reference fields on sample-v1_1", () => {
   it("exposes every finding in artifact order", () => {
     const model = buildModel(workspace(hydrate(sample, manifest), files, sample));
     expect(model.findings?.map((f) => f.id)).toEqual(["finding-burst"]);
+  });
+});
+
+describe("statsLine", () => {
+  it("pluralises the file count and formats additions and deletions", () => {
+    expect(statsLine({ files: 1, additions: 2, deletions: 0 })).toBe("1 file · +2 −0");
+    expect(statsLine({ files: 2, additions: 5, deletions: 1 })).toBe("2 files · +5 −1");
   });
 });
 

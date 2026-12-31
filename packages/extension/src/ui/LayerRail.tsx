@@ -2,7 +2,7 @@ import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
 import { Check } from "lucide-react";
 import { isLayerViewed } from "../shared/viewed.ts";
 import { InlineText } from "./InlineText.tsx";
-import type { DisplayCohort, DisplayLayer } from "./model.ts";
+import { type DisplayCohort, type DisplayLayer, statsLine } from "./model.ts";
 
 interface LayerRailProps {
   cohorts: DisplayCohort[];
@@ -25,11 +25,6 @@ function RiskRow({ layer }: { layer: DisplayLayer }): React.JSX.Element | null {
       {word}
     </span>
   );
-}
-
-function statsLine(stats: DisplayLayer["stats"]): string {
-  const files = `${stats.files} ${stats.files === 1 ? "file" : "files"}`;
-  return `${files} · +${stats.additions} −${stats.deletions}`;
 }
 
 export function LayerRail({
