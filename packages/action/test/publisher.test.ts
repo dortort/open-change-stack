@@ -1,4 +1,5 @@
 import {
+  buildInlineEnvelope,
   type ChangeStackArtifactV1,
   ChangeStackArtifactV1Schema,
   decodeArtifact,
@@ -22,7 +23,7 @@ import {
   publishSkip,
   writeOrphanRef,
 } from "../src/publisher.ts";
-import { renderSkipNotice, renderSupersededNotice } from "../src/render.ts";
+import { renderSkipNotice, renderStickyComment, renderSupersededNotice } from "../src/render.ts";
 
 const PR = 42;
 const HEAD = "a".repeat(40);
@@ -155,6 +156,62 @@ function notesArtifact(opts: {
         hunks,
       },
     ],
+    findings: [],
+    semantic_moves: [],
+  };
+}
+
+function tableHeavyArtifact(opts: { layers: number; noteLen: number; seed: number }): ChangeStackArtifactV1 {
+  const rng = mulberry32(opts.seed);
+  const layers: Layer[] = [];
+  for (let i = 0; i < opts.layers; i++) {
+    layers.push({
+      id: `layer-${i}`,
+      cohort_id: "cohort-1",
+      order: i + 1,
+      title: `Layer ${i} ${"descriptive detail ".repeat(8)}`.slice(0, 118),
+      rationale: "Rationale.",
+      risk: "low",
+      is_fallback: false,
+      diagram: null,
+      hunks: [
+        {
+          hunk_id: `h_${i.toString(16).padStart(12, "0")}`,
+          file: `src/file-${i}.ts`,
+          note: randString(rng, opts.noteLen),
+          complexity: "high",
+        },
+      ],
+    });
+  }
+  return {
+    schema_version: "1.0",
+    snapshot: {
+      repo: "acme/gateway",
+      pr_number: PR,
+      base_sha: "0".repeat(40),
+      head_sha: HEAD,
+      generated_at: "2026-01-01T00:00:00.000Z",
+      generator_version: "1.0.0",
+      model: "fake-model",
+      stats: {
+        files_changed: opts.layers,
+        additions: 1,
+        deletions: 0,
+        total_hunks: opts.layers,
+        moved_lines_collapsed: 0,
+      },
+    },
+    overview: {
+      headline: "Table-heavy change set",
+      narrative: "Narrative.",
+      summary: "This pull request touches a great many layers, each with its own hunk and note.",
+      key_points: ["Many layers, each with one hunk."],
+      risk_level: "low",
+      blast_radius: { affected_modules: [], upstream_callers: [], breaking_risks: [] },
+    },
+    cohorts: [{ id: "cohort-1", order: 1, title: "Everything", intent: "All of it." }],
+    layers,
     findings: [],
     semantic_moves: [],
   };
@@ -384,6 +441,51 @@ describe("publishArtifact lean fallback (AA67 g)", () => {
     const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
     expect(body).not.toContain("```changestack-v1");
     expect(outcome.warnings.some((w) => w.includes("exceeds 48000"))).toBe(true);
+  });
+
+  it("a lean copy that fits inline but whose lean body overflows the comment stays markdown-only / rethrows", async () => {
+    const artifact = tableHeavyArtifact({ layers: 550, noteLen: 240, seed: 31 });
+    const fullChars = (await encodeArtifact(artifact)).data.length;
+    const lean = leanArtifact(artifact);
+    const leanEnc = await encodeArtifact(lean);
+    expect(fullChars).toBeGreaterThan(48000);
+    expect(leanEnc.data.length).toBeLessThanOrEqual(48000);
+
+    const leanEnvelope = buildInlineEnvelope(lean.snapshot.head_sha, leanEnc.data);
+    const leanFull = renderStickyComment({
+      artifact: lean,
+      envelope: leanEnvelope,
+      gzipBytes: leanEnc.gzipBytes,
+      serverUrl: "https://github.com",
+      form: "full",
+    });
+    const leanNoDiagram = renderStickyComment({
+      artifact: lean,
+      envelope: leanEnvelope,
+      gzipBytes: leanEnc.gzipBytes,
+      serverUrl: "https://github.com",
+      form: "no-diagram",
+    });
+    expect(leanFull.length).toBeGreaterThan(65536);
+    expect(leanNoDiagram.length).toBeGreaterThan(65536);
+
+    const commentOnly = makeDeps({ comments: { [PR]: [] } });
+    const outcome = await publishArtifact(commentOnly.deps, { prNumber: PR, artifact, storageMode: "comment-only" });
+    expect(outcome.tier).toBe("markdown-only");
+    expect(outcome.payloadChars).toBe(0);
+    expect(outcome.gzipBytes).toBe(0);
+    expect(outcome.warnings.some((w) => w.includes("exceeds 48000"))).toBe(true);
+
+    for (const status of [403, 404]) {
+      const auto = makeDeps({
+        comments: { [PR]: [] },
+        failures: [{ method: "POST", path: /\/git\/blobs/, status }],
+      });
+      await expect(publishArtifact(auto.deps, { prNumber: PR, artifact, storageMode: "auto" })).rejects.toMatchObject({
+        status,
+      });
+      expect(auto.fake.state.comments.get(PR) ?? []).toHaveLength(0);
+    }
   });
 
   it("auto: the same over-limit artifact with a working ref write carries the notes in the ref", async () => {
