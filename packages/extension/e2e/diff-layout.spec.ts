@@ -34,6 +34,38 @@ test("the file header pins to the center top while the section scrolls", async (
   expect(Math.abs(result.delta)).toBeLessThanOrEqual(1);
 });
 
+test("a long file path keeps the one-line header off a deep-link target", async ({ context }) => {
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 520, height: 600 });
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+  await expect(page.locator(STORE_HUNK)).toBeVisible();
+
+  const result = await page.evaluate(
+    () =>
+      new Promise<{ hunkHeadTop: number; fileHeadBottom: number; headHeight: number }>((resolve) => {
+        const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
+        const section = sr.querySelector('[data-testid="ocs-file-0"]') as HTMLElement;
+        const path = section.querySelector(".ocs-file-path") as HTMLElement;
+        path.textContent = `src/${"deeply/nested/".repeat(40)}really-long-renamed-module-name.ts`;
+        const hunk = sr.querySelector('[data-testid="ocs-hunk-h_e3c6f286966c"]') as HTMLElement;
+        hunk.scrollIntoView({ block: "start" });
+        requestAnimationFrame(() => {
+          const head = section.querySelector(".ocs-file-head") as HTMLElement;
+          const hunkHead = hunk.querySelector(".ocs-hunk-head") as HTMLElement;
+          const headRect = head.getBoundingClientRect();
+          resolve({
+            hunkHeadTop: hunkHead.getBoundingClientRect().top,
+            fileHeadBottom: headRect.bottom,
+            headHeight: headRect.height,
+          });
+        });
+      }),
+  );
+  expect(result.headHeight).toBeLessThan(60);
+  expect(result.hunkHeadTop).toBeGreaterThanOrEqual(result.fileHeadBottom - 1);
+});
+
 test("diff hunks flow in the page with no inner scroll box and both gutters", async ({ context }) => {
   await routeGitHub(context);
   const page = await context.newPage();
