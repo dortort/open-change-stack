@@ -16,17 +16,12 @@ export interface SearchDoc {
 
 export function buildSearchDocs(artifact: ChangeStackArtifactV1, hydration: HydrationResult): SearchDoc[] {
   const docs: SearchDoc[] = [];
-  const fileOrder: string[] = [];
-  const fileAgg = new Map<string, { layerId: string; hunkId: string; notes: string[] }>();
+  const seenFiles = new Set<string>();
 
-  const addFile = (path: string, layerId: string, hunkId: string, note: string | null): void => {
-    let agg = fileAgg.get(path);
-    if (!agg) {
-      agg = { layerId, hunkId, notes: [] };
-      fileAgg.set(path, agg);
-      fileOrder.push(path);
-    }
-    if (note) agg.notes.push(note);
+  const addFile = (path: string, layerId: string, hunkId: string): void => {
+    if (seenFiles.has(path)) return;
+    seenFiles.add(path);
+    docs.push({ id: `file:${path}`, kind: "file", title: path, text: path, layerId, hunkId });
   };
 
   for (const { layer, refs } of hydration.layers) {
@@ -37,23 +32,23 @@ export function buildSearchDocs(artifact: ChangeStackArtifactV1, hydration: Hydr
       text: layer.rationale,
       layerId: layer.id,
     });
-    for (const { ref } of refs) addFile(ref.file, layer.id, ref.hunk_id, ref.note ?? null);
+    for (const { ref } of refs) {
+      addFile(ref.file, layer.id, ref.hunk_id);
+      if (ref.note) {
+        docs.push({
+          id: `note:${ref.hunk_id}`,
+          kind: "file",
+          title: ref.file,
+          text: `${ref.file} ${ref.note}`,
+          layerId: layer.id,
+          hunkId: ref.hunk_id,
+        });
+      }
+    }
   }
 
   for (const hunk of hydration.remaining) {
-    addFile(hunk.path, CLIENT_REMAINING_LAYER_ID, hunk.id, null);
-  }
-
-  for (const path of fileOrder) {
-    const agg = fileAgg.get(path) as { layerId: string; hunkId: string; notes: string[] };
-    docs.push({
-      id: `file:${path}`,
-      kind: "file",
-      title: path,
-      text: [path, ...agg.notes].join(" "),
-      layerId: agg.layerId,
-      hunkId: agg.hunkId,
-    });
+    addFile(hunk.path, CLIENT_REMAINING_LAYER_ID, hunk.id);
   }
 
   for (const finding of artifact.findings) {

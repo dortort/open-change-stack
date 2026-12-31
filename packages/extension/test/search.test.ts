@@ -1,7 +1,7 @@
 import { type ChangeStackArtifactV1, parseUnifiedDiff } from "@open-changestack/schema";
 import { readFixture } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, it } from "vitest";
-import { hydrate } from "../src/shared/hydrate.ts";
+import { type HydrationResult, hydrate } from "../src/shared/hydrate.ts";
 import { buildSearchDocs, createSearchIndex, searchDocs } from "../src/shared/search.ts";
 
 let docs: ReturnType<typeof buildSearchDocs>;
@@ -56,5 +56,28 @@ describe("search", () => {
     const index = createSearchIndex(docs);
     const results = searchDocs(index, "consumeToken");
     expect(results.some((d) => d.kind === "file" && d.title.includes("store.ts"))).toBe(true);
+  });
+});
+
+describe("hunk-note search targeting", () => {
+  it("opens the hunk whose note matched, not the file's first hunk", () => {
+    const hydration = {
+      layers: [
+        {
+          layer: { id: "L1", title: "L1", rationale: "r" },
+          refs: [{ ref: { file: "src/app.ts", hunk_id: "h1", note: "alpha handler setup" } }],
+        },
+        {
+          layer: { id: "L2", title: "L2", rationale: "r" },
+          refs: [{ ref: { file: "src/app.ts", hunk_id: "h2", note: "zebra teardown logic" } }],
+        },
+      ],
+      remaining: [],
+      staleIds: [],
+    } as unknown as HydrationResult;
+    const noteDocs = buildSearchDocs({ findings: [] } as unknown as ChangeStackArtifactV1, hydration);
+    const results = searchDocs(createSearchIndex(noteDocs), "zebra");
+    expect(results[0]?.hunkId).toBe("h2");
+    expect(results[0]?.layerId).toBe("L2");
   });
 });
