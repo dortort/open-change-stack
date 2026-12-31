@@ -1,0 +1,227 @@
+:host {
+  --ocs-gutter-w: 48px;
+  --ocs-gap-bg: var(--shelf);
+}
+
+.ocs-diff-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 14px;
+}
+
+.ocs-diff-toolbar-label {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.ocs-split-tip {
+  position: relative;
+  display: inline-flex;
+}
+
+.ocs-split-tip-text {
+  visibility: hidden;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border-radius: var(--radius-control);
+  background: var(--foreground);
+  color: var(--background);
+  font-size: 12px;
+}
+
+.ocs-split-tip:hover .ocs-split-tip-text,
+.ocs-split-tip:focus-within .ocs-split-tip-text {
+  visibility: visible;
+}
+
+.ocs-file-section {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin: 12px 0;
+  background: var(--card);
+  overflow: hidden;
+}
+
+.ocs-file-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--shelf);
+  border-bottom: 1px solid var(--border);
+}
+
+.ocs-file-path {
+  font-family: var(--mono-font);
+  font-size: 12.5px;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ocs-file-stat {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.ocs-file-spacer {
+  flex: 1 1 auto;
+}
+
+.ocs-file-viewed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.ocs-file-body {
+  display: block;
+}
+
+/* ---- unified rows ---- */
+.ocs-urows {
+  font-family: var(--mono-font);
+  font-size: 12.5px;
+}
+
+.ocs-urow {
+  display: grid;
+  grid-template-columns: var(--ocs-gutter-w) var(--ocs-gutter-w) 20px 1fr;
+  line-height: 1.5;
+}
+
+.ocs-urow.ocs-row-add {
+  background: var(--diff-add-bg);
+}
+
+.ocs-urow.ocs-row-del {
+  background: var(--diff-del-bg);
+}
+
+.ocs-urow.ocs-row-focus {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.ocs-unum {
+  text-align: right;
+  padding: 0 8px 0 4px;
+  color: var(--muted-foreground);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+  background: var(--shelf);
+}
+
+.ocs-row-add .ocs-unum {
+  background: var(--diff-add-gutter);
+}
+
+.ocs-row-del .ocs-unum {
+  background: var(--diff-del-gutter);
+}
+
+.ocs-umark {
+  text-align: center;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+.ocs-ucode {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-right: 8px;
+}
+
+/* ---- split rows ---- */
+.ocs-srows {
+  font-family: var(--mono-font);
+  font-size: 12.5px;
+}
+
+.ocs-srow {
+  display: grid;
+  grid-template-columns: var(--ocs-gutter-w) 18px 1fr var(--ocs-gutter-w) 18px 1fr;
+  line-height: 1.5;
+}
+
+.ocs-sside {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: span 3;
+}
+
+.ocs-sside.ocs-side-del {
+  background: var(--diff-del-bg);
+}
+
+.ocs-sside.ocs-side-add {
+  background: var(--diff-add-bg);
+}
+
+.ocs-sside.ocs-side-fill {
+  background: var(--muted);
+}
+
+.ocs-sside.ocs-side-focus {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.ocs-snum {
+  text-align: right;
+  padding: 0 6px 0 4px;
+  color: var(--muted-foreground);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocs-smark {
+  text-align: center;
+  color: var(--muted-foreground);
+  user-select: none;
+}
+
+.ocs-scode {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-right: 8px;
+}
+
+/* ---- gap rows ---- */
+.ocs-gap-row {
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  background: var(--ocs-gap-bg);
+}
+
+.ocs-gap-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.ocs-gap-error {
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.ocs-hunk-more {
+  margin: 6px 10px;
+}
+
+.ocs-reveal {
+  background: transparent;
+}
