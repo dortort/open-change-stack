@@ -158,4 +158,58 @@ describe("no source duplication (I2)", () => {
     }
     expect(kept).toBeLessThanOrEqual(3);
   });
+
+  test("the joint quote guard caps quoted lines across the summary, key points, narrative and comment", async () => {
+    const diff = await gatewayDiff();
+    const candidates = sourceLines(diff).filter((l) => l.length >= 12 && !l.includes("  "));
+    const chosen: string[] = [];
+    for (const line of candidates) {
+      if (chosen.some((c) => c.includes(line) || line.includes(c))) continue;
+      chosen.push(line);
+      if (chosen.length === 5) break;
+    }
+    expect(chosen).toHaveLength(5);
+
+    const base: LlmOutput = JSON.parse(await readFixture("gateway.llm-output.json"));
+    const tampered: LlmOutput = {
+      ...base,
+      overview: {
+        ...base.overview,
+        narrative: null,
+        summary: `${chosen[0]}\n${chosen[1]}`,
+        key_points: [chosen[2] as string, chosen[3] as string, chosen[4] as string],
+      },
+    };
+
+    const fakeLlm = createFakeLlm({ responses: [JSON.stringify(tampered)] });
+    const analysis = await analyze({
+      diff,
+      snapshot: GATEWAY_META,
+      contents: gatewayContents(),
+      callers: gatewayCallers,
+      llm: { provider: "openai-compatible", model: "fake-model", apiKey: "test-key", baseUrl: "http://llm.test/v1" },
+      grammarsDir: GRAMMARS_DIR,
+      fetchImpl: fakeLlm.fetch,
+    });
+
+    const github = createFakeGitHub({ owner: "acme", repo: "gateway", pulls: {} });
+    const outcome = await publishArtifact(
+      { gh: makeGh(github.fetch), logger: silentLogger, serverUrl: "https://github.com" },
+      { prNumber: 42, artifact: analysis.artifact, storageMode: "auto" },
+    );
+    expect(outcome.tier).toBe("inline");
+    const commentBody = ((github.state.comments.get(42) ?? [])[0] as IssueComment).body;
+
+    const overview = analysis.artifact.overview;
+    const combined = [overview.summary ?? "", ...(overview.key_points ?? []), overview.narrative].join("\n");
+    const countMaximal = (text: string): number => {
+      const present = chosen.filter((q) => text.includes(q));
+      return present.filter((q) => !present.some((o) => o !== q && o.includes(q))).length;
+    };
+    expect(countMaximal(combined)).toBeLessThanOrEqual(3);
+    expect(countMaximal(commentBody)).toBeLessThanOrEqual(3);
+    expect(overview.narrative).toContain("[quoted code removed]");
+    // The comment escapes markdown brackets, so the marker appears as \[quoted code removed\].
+    expect(commentBody).toContain("quoted code removed");
+  });
 });
