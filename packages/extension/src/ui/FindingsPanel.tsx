@@ -1,5 +1,4 @@
 import type { Finding } from "@open-changestack/schema";
-import { hunkContains } from "../shared/hydrate.ts";
 import { Button } from "./components/ui/button.tsx";
 import { InlineText } from "./InlineText.tsx";
 import type { DisplayLayer } from "./model.ts";
@@ -23,17 +22,7 @@ interface FindingsPanelProps {
   selectedFindingId: string | null;
   onQueue: (finding: Finding) => void;
   onOpenLayer: (layerId: string, hunkId: string | null) => void;
-}
-
-function locationHunkId(layer: DisplayLayer | undefined, finding: Finding): string | null {
-  if (!layer) return null;
-  const loc = finding.location;
-  for (const dh of layer.hunks) {
-    if (dh.hunk && dh.hunk.path === loc.file && hunkContains(dh.hunk, loc.side, loc.start_line)) {
-      return dh.hunkId;
-    }
-  }
-  return null;
+  resolveTarget: (finding: Finding) => { layerId: string; hunkId: string | null };
 }
 
 export function FindingsPanel({
@@ -43,6 +32,7 @@ export function FindingsPanel({
   selectedFindingId,
   onQueue,
   onOpenLayer,
+  resolveTarget,
 }: FindingsPanelProps): React.JSX.Element {
   return (
     <div>
@@ -54,8 +44,8 @@ export function FindingsPanel({
       ) : (
         <div className="-mx-1 flex flex-col">
           {findings.map((finding) => {
-            const layer = layers.find((l) => l.id === finding.layer_id);
-            const hunkId = locationHunkId(layer, finding);
+            const target = resolveTarget(finding);
+            const layer = layers.find((l) => l.id === target.layerId);
             return (
               <div
                 key={finding.id}
@@ -74,7 +64,7 @@ export function FindingsPanel({
                         type="button"
                         className="ocs-chip ocs-focus"
                         data-testid={`ocs-finding-layer-${finding.id}`}
-                        onClick={() => onOpenLayer(finding.layer_id, hunkId)}
+                        onClick={() => onOpenLayer(target.layerId, target.hunkId)}
                       >
                         Layer {layer.order}
                       </button>
@@ -83,7 +73,7 @@ export function FindingsPanel({
                       type="button"
                       className="ocs-finding-loc ocs-focus ocs-tnum font-mono text-[12px] text-muted-foreground"
                       data-testid={`ocs-finding-loc-${finding.id}`}
-                      onClick={() => onOpenLayer(finding.layer_id, hunkId)}
+                      onClick={() => onOpenLayer(target.layerId, target.hunkId)}
                     >
                       {finding.location.file}:{finding.location.start_line}
                     </button>

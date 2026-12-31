@@ -4,6 +4,8 @@ import { FindingsPanel } from "./FindingsPanel.tsx";
 import { HunkPanel } from "./HunkPanel.tsx";
 import type { DisplayLayer } from "./model.ts";
 
+type ResolveTarget = (finding: Finding) => { layerId: string; hunkId: string | null };
+
 interface PanelTabsProps {
   activeLayer: DisplayLayer | null;
   layers: DisplayLayer[];
@@ -12,6 +14,7 @@ interface PanelTabsProps {
   selectedFindingId: string | null;
   onQueue: (finding: Finding) => void;
   onOpenLayer: (layerId: string, hunkId: string | null) => void;
+  resolveTarget: ResolveTarget;
 }
 
 type Tab = "findings" | "hunks";
@@ -23,6 +26,7 @@ function LayerTabs({
   selectedFindingId,
   onQueue,
   onOpenLayer,
+  resolveTarget,
 }: {
   layer: DisplayLayer;
   layers: DisplayLayer[];
@@ -30,6 +34,7 @@ function LayerTabs({
   selectedFindingId: string | null;
   onQueue: (finding: Finding) => void;
   onOpenLayer: (layerId: string, hunkId: string | null) => void;
+  resolveTarget: ResolveTarget;
 }): React.JSX.Element {
   const [tab, setTab] = useState<Tab>(layer.findings.length > 0 ? "findings" : "hunks");
   useEffect(() => {
@@ -93,6 +98,7 @@ function LayerTabs({
             selectedFindingId={selectedFindingId}
             onQueue={onQueue}
             onOpenLayer={onOpenLayer}
+            resolveTarget={resolveTarget}
           />
         </div>
       ) : (
@@ -112,6 +118,7 @@ export function PanelTabs({
   selectedFindingId,
   onQueue,
   onOpenLayer,
+  resolveTarget,
 }: PanelTabsProps): React.JSX.Element {
   if (activeLayer === null) {
     return (
@@ -122,6 +129,7 @@ export function PanelTabs({
         selectedFindingId={selectedFindingId}
         onQueue={onQueue}
         onOpenLayer={onOpenLayer}
+        resolveTarget={resolveTarget}
       />
     );
   }
@@ -134,6 +142,7 @@ export function PanelTabs({
       selectedFindingId={selectedFindingId}
       onQueue={onQueue}
       onOpenLayer={onOpenLayer}
+      resolveTarget={resolveTarget}
     />
   );
 }

@@ -1,6 +1,12 @@
 import type { Finding, ParsedHunk, SemanticMove } from "@open-changestack/schema";
 import { describe, expect, it } from "vitest";
-import { buildRefIndex, type RefModel, type RefToken, tokenizeRefs } from "../src/shared/ref-tokens.ts";
+import {
+  buildRefIndex,
+  type RefModel,
+  type RefToken,
+  resolveFindingTarget,
+  tokenizeRefs,
+} from "../src/shared/ref-tokens.ts";
 
 const H_STORE = "h_e3c6f286966c";
 const H_POLICY = "h_5d294a9d3784";
@@ -91,6 +97,44 @@ function refs(tokens: RefToken[]): Extract<RefToken, { kind: "ref" }>[] {
 function textOf(tokens: RefToken[]): string {
   return tokens.map((t) => (t.kind === "ref" ? t.label : t.text)).join("");
 }
+
+describe("resolveFindingTarget", () => {
+  const model = makeModel();
+  const base = {
+    id: "f",
+    severity: "major",
+    category: "correctness",
+    title: "t",
+    explanation: "e",
+  } as unknown as Finding;
+
+  it("resolves to a hunk of the declared layer", () => {
+    const f = {
+      ...base,
+      layer_id: "layer-core",
+      location: { file: "src/limiter/store.ts", start_line: 10, end_line: 10, side: "RIGHT" },
+    } as Finding;
+    expect(resolveFindingTarget(model, f)).toEqual({ layerId: "layer-core", hunkId: H_STORE });
+  });
+
+  it("falls back to the owning layer when the line sits in another layer's hunk", () => {
+    const f = {
+      ...base,
+      layer_id: "layer-policy",
+      location: { file: "src/limiter/store.ts", start_line: 10, end_line: 10, side: "RIGHT" },
+    } as Finding;
+    expect(resolveFindingTarget(model, f)).toEqual({ layerId: "layer-core", hunkId: H_STORE });
+  });
+
+  it("returns a null hunk and the declared layer when no live hunk contains the line", () => {
+    const f = {
+      ...base,
+      layer_id: "layer-core",
+      location: { file: "src/limiter/store.ts", start_line: 999, end_line: 999, side: "RIGHT" },
+    } as Finding;
+    expect(resolveFindingTarget(model, f)).toEqual({ layerId: "layer-core", hunkId: null });
+  });
+});
 
 describe("tokenizeRefs labels", () => {
   it("matches a hunk label and resolves it to its layer and hunk", () => {
