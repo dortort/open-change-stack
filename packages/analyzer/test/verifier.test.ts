@@ -925,6 +925,49 @@ describe("Stage D step 10b: emphasis-hidden quoted lines via verifyArtifact", ()
   });
 });
 
+describe("Stage D step 10b: composed narrative truncation", () => {
+  test("a long model narrative that fits on its own is kept whole before the bullets", () => {
+    const body = Array(396).fill("word").join(" ");
+    expect(body.length).toBeGreaterThan(1500);
+    expect(body.length).toBeLessThan(STRING_LIMITS["overview.narrative"]);
+    const point = Array(40).fill("word").join(" ");
+    const art = mkArtifact({ summary: "", narrative: body, keyPoints: [point, point, point, point, point] });
+    runHumanize(art, { manifest: new Map() });
+    const narrative = art.overview.narrative;
+    expect(narrative.startsWith(body)).toBe(true);
+    expect(narrative.length).toBeLessThanOrEqual(STRING_LIMITS["overview.narrative"]);
+    expect(narrative.endsWith("…")).toBe(true);
+    expect(narrative.replace(/…$/, "").trimEnd().endsWith("word")).toBe(true);
+  });
+
+  test("the final narrative cut does not split a humanized label inside a bullet", () => {
+    const body = Array(396).fill("word").join(" ");
+    const hunkId = "h_abcabcabcabc";
+    const label = "src/some/really/long/path/name.ts lines 10-20";
+    const manifest = new Map([[hunkId, mkHunk(hunkId, "src/some/really/long/path/name.ts", 10, 11)]]);
+    const art = mkArtifact({ summary: "", narrative: body, keyPoints: [hunkId] });
+    runHumanize(art, { manifest });
+    const narrative = art.overview.narrative;
+    expect(narrative.length).toBeLessThanOrEqual(STRING_LIMITS["overview.narrative"]);
+    expect(narrative.includes(label) || !narrative.includes("src/some/really/long/path")).toBe(true);
+  });
+
+  test("appending the quoted-code marker keeps a trailing summary label intact or omitted", () => {
+    const hunkId = "h_defdefdefdef";
+    const label = "src/pay.ts lines 5-9";
+    const manifest = new Map([[hunkId, mkHunk(hunkId, "src/pay.ts", 5, 5)]]);
+    const filler = Array(94).fill("word").join(" ");
+    expect(filler.length).toBeGreaterThan(PROSE_LIMITS.summary - 80);
+    const quoted = ["const q0 = 000", "const q1 = 111", "const q2 = 222", "const q3 = 333"];
+    const art = mkArtifact({ summary: `${filler} ${hunkId}`, keyPoints: quoted });
+    runHumanize(art, { manifest, quoteLines: new Set(quoted) });
+    const summary = art.overview.summary ?? "";
+    expect(summary.length).toBeLessThanOrEqual(PROSE_LIMITS.summary);
+    expect(summary).toContain("[quoted code removed]");
+    expect(summary.includes(label) || !summary.includes("src/pay.ts")).toBe(true);
+  });
+});
+
 describe("Stage D step 10b: humanize performance", () => {
   test("finding 9: humanizing 8000 hunk notes over an 8000-hunk manifest stays well under 10s", () => {
     const manifest = new Map<string, ParsedHunk>();
