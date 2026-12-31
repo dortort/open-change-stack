@@ -2,6 +2,7 @@ import type { Finding, ParsedHunk } from "@open-changestack/schema";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { type RefModel, resolveFindingTarget } from "../src/shared/ref-tokens.ts";
 import { FindingsPanel } from "../src/ui/FindingsPanel.tsx";
 import type { DisplayHunk, DisplayLayer } from "../src/ui/model.ts";
 
@@ -56,6 +57,19 @@ const FINDING: Finding = {
 
 const LAYERS = [layer("layer-core", 2, [liveHunk("h_store", "src/store.ts", 7, 14)])];
 
+const MODEL: RefModel = {
+  layers: LAYERS,
+  cohorts: [],
+  findings: [],
+  layerOfHunk: (id) => {
+    for (const l of [...LAYERS].sort((a, b) => a.order - b.order)) {
+      for (const h of l.hunks) if (h.hunkId === id) return { id: l.id, order: l.order, title: l.title };
+    }
+    return null;
+  },
+};
+const targetFor = (f: Finding): { layerId: string; hunkId: string | null } => resolveFindingTarget(MODEL, f);
+
 function render(node: React.ReactNode): void {
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -85,6 +99,7 @@ describe("FindingsPanel", () => {
         selectedFindingId: null,
         onQueue: vi.fn(),
         onOpenLayer: vi.fn(),
+        resolveTarget: targetFor,
       }),
     );
     expect(q("ocs-no-findings")?.textContent).toBe("No findings for this layer.");
@@ -99,6 +114,7 @@ describe("FindingsPanel", () => {
         selectedFindingId: null,
         onQueue: vi.fn(),
         onOpenLayer: vi.fn(),
+        resolveTarget: targetFor,
       }),
     );
     expect(q("ocs-no-findings")?.textContent).toBe("No findings in this pull request.");
@@ -114,6 +130,7 @@ describe("FindingsPanel", () => {
         selectedFindingId: null,
         onQueue: vi.fn(),
         onOpenLayer,
+        resolveTarget: targetFor,
       }),
     );
     const layerBtn = q<HTMLButtonElement>("ocs-finding-layer-f1");
@@ -132,6 +149,7 @@ describe("FindingsPanel", () => {
         selectedFindingId: null,
         onQueue: vi.fn(),
         onOpenLayer,
+        resolveTarget: targetFor,
       }),
     );
     expect(q("ocs-finding-layer-f1")).toBeNull();
@@ -154,6 +172,7 @@ describe("FindingsPanel", () => {
         selectedFindingId: null,
         onQueue: vi.fn(),
         onOpenLayer,
+        resolveTarget: targetFor,
       }),
     );
     act(() => q<HTMLButtonElement>("ocs-finding-loc-f2")?.click());

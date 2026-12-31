@@ -54,6 +54,28 @@ export interface RefModel {
 const PRECEDENCE: IdKind[] = ["label", "hunk", "move", "layer", "finding", "cohort"];
 const CAP_RE = /^(layer|the|moved)\b/;
 
+export function resolveFindingTarget(
+  model: RefModel,
+  finding: Pick<Finding, "layer_id" | "location">,
+): { layerId: string; hunkId: string | null } {
+  const loc = finding.location;
+  const matches = (dh: RefModelHunk): boolean =>
+    dh.hunk !== null && dh.hunk.path === loc.file && hunkContains(dh.hunk, loc.side, loc.start_line);
+  const declared = model.layers.find((l) => l.id === finding.layer_id);
+  if (declared) {
+    const dh = declared.hunks.find(matches);
+    if (dh) return { layerId: finding.layer_id, hunkId: dh.hunkId };
+  }
+  for (const layer of model.layers) {
+    const dh = layer.hunks.find(matches);
+    if (dh) {
+      const owner = model.layerOfHunk(dh.hunkId);
+      return { layerId: owner ? owner.id : layer.id, hunkId: dh.hunkId };
+    }
+  }
+  return { layerId: finding.layer_id, hunkId: null };
+}
+
 function cut60(s: string): string {
   return s.length > 60 ? s.slice(0, 60) : s;
 }
@@ -107,21 +129,11 @@ export function buildRefIndex(model: RefModel): RefIndex {
 
   const findings = model.findings ?? [];
   for (const finding of findings) {
-    const owner = model.layers.find((l) => l.id === finding.layer_id);
-    let hunkId: string | null = null;
-    if (owner) {
-      const loc = finding.location;
-      for (const dh of owner.hunks) {
-        if (dh.hunk && dh.hunk.path === loc.file && hunkContains(dh.hunk, loc.side, loc.start_line)) {
-          hunkId = dh.hunkId;
-          break;
-        }
-      }
-    }
+    const target = resolveFindingTarget(model, finding);
     add("finding", finding.id, {
       label: `the "${cut60(finding.title)}" finding`,
-      layerId: finding.layer_id,
-      hunkId,
+      layerId: target.layerId,
+      hunkId: target.hunkId,
     });
   }
 

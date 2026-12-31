@@ -5,8 +5,7 @@ import { type LoadOutcome, loadWorkspace } from "../content/loader.ts";
 import { formatRoute, parseRoute } from "../content/router.ts";
 import { rpc } from "../content/rpc-client.ts";
 import { clearDrafts, writeDrafts } from "../shared/drafts.ts";
-import { hunkContains } from "../shared/hydrate.ts";
-import { buildRefIndex } from "../shared/ref-tokens.ts";
+import { buildRefIndex, resolveFindingTarget } from "../shared/ref-tokens.ts";
 import { draftToThread } from "../shared/review-mapping.ts";
 import type { AuthStatus, ReviewThread } from "../shared/rpc.ts";
 import { type Draft, draftsKey, type PrCoords, UI_KEY, viewedKey } from "../shared/storage-keys.ts";
@@ -288,16 +287,8 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     [drafts, persistDrafts],
   );
 
-  const findingHunkId = useCallback(
-    (finding: Finding): string | null => {
-      const layer = model.layers.find((l) => l.id === finding.layer_id);
-      if (!layer) return null;
-      const loc = finding.location;
-      for (const dh of layer.hunks) {
-        if (dh.hunk && dh.hunk.path === loc.file && hunkContains(dh.hunk, loc.side, loc.start_line)) return dh.hunkId;
-      }
-      return null;
-    },
+  const findingTarget = useCallback(
+    (finding: Finding): { layerId: string; hunkId: string | null } => resolveFindingTarget(model, finding),
     [model],
   );
 
@@ -521,14 +512,15 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       if (item.kind === "finding") {
         setSelectedThread(null);
         setSelectedFindingId(item.finding.id);
-        goToLayer(item.finding.layer_id, findingHunkId(item.finding));
+        const t = findingTarget(item.finding);
+        goToLayer(t.layerId, t.hunkId);
       } else {
         setSelectedFindingId(null);
         setSelectedThread(item.thread);
         if (item.layerId) goToLayer(item.layerId);
       }
     },
-    [mergedItems, selectedItemKey, goToLayer, findingHunkId],
+    [mergedItems, selectedItemKey, goToLayer, findingTarget],
   );
 
   const toggleFocus = useCallback((): void => {
@@ -689,6 +681,7 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
                 selectedFindingId={selectedFindingId}
                 onQueue={queueFinding}
                 onOpenLayer={(layerId, hunkId) => goToLayer(layerId, hunkId)}
+                resolveTarget={findingTarget}
               />
               <ThreadList items={panelThreads} selectedId={selectedThread?.id ?? null} onSelect={selectThread} />
               {selectedThread ? (
@@ -734,7 +727,12 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
                     const findingId = doc.id.replace(/^finding:/, "");
                     setSelectedFindingId(findingId);
                     const finding = artifact.findings.find((f) => f.id === findingId);
-                    goToLayer(doc.layerId, finding ? findingHunkId(finding) : null);
+                    if (finding) {
+                      const t = findingTarget(finding);
+                      goToLayer(t.layerId, t.hunkId);
+                    } else {
+                      goToLayer(doc.layerId);
+                    }
                   } else if (doc.hunkId) {
                     goToLayer(doc.layerId, doc.hunkId);
                   } else {
