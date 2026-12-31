@@ -98,7 +98,6 @@ test("switching layers that share a diagram unbinds nodes the new layer does not
 
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-ocs-node="store"]')).toHaveCount(1);
-  // rate_limiter is not linked by layer-core, so it must no longer be bound
   await expect(page.locator('[data-ocs-node="rate_limiter"]')).toHaveCount(0);
   await page.locator('[data-testid="ocs-diagram"] g.node', { hasText: "Rate limiter" }).first().dispatchEvent("click");
   await expect(page.locator('[data-pulse="1"]')).toHaveCount(0);

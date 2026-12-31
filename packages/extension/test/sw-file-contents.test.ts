@@ -139,7 +139,6 @@ describe("getFileContents", () => {
   });
 
   it("refuses a multibyte body over 1 MiB in bytes but under it in UTF-16 length, with no content-length", async () => {
-    // 400_000 three-byte chars = 1_200_000 bytes, but a UTF-16 length of only 400_000
     const bytes = new TextEncoder().encode("\u2603".repeat(400_000));
     expect(bytes.byteLength).toBeGreaterThan(1_048_576);
     expect("\u2603".repeat(400_000).length).toBeLessThan(1_048_576);

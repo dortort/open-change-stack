@@ -527,8 +527,6 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     setComposerTarget(null);
     setAskTarget(null);
   }, []);
-  // Register the open app overlay in the shared escape-layer stack so the most
-  // recently opened overlay (e.g. a search opened above a full-screen diagram) closes first (AA39).
   useEscapeLayer(overlay !== null, closeAppOverlay);
 
   const onEscape = useCallback(
