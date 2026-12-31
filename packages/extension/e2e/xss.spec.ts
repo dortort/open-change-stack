@@ -88,3 +88,58 @@ test("c7: malicious artifact content never executes and benign diagram labels su
   expect(shadowState.injected).toBe(false);
   expect(dialogFired).toBe(false);
 });
+
+const MALICIOUS_SEQUENCE = [
+  "sequenceDiagram",
+  '  participant A as "<img src=x onerror=globalThis.__ocsXss=true>"',
+  "  participant B as Limiter",
+  "  A->>B: ping",
+  "  Note over B: <script>globalThis.__ocsXss=true</script>",
+  "  link A: Dashboard @ javascript:globalThis.__ocsXss=true",
+  '  links B: {"Docs": "javascript:globalThis.__ocsXss=true"}',
+].join("\n");
+
+test("c7: a malicious sequence diagram injects no script, img, handler or javascript: href", async ({ context }) => {
+  const artifact = sampleArtifact();
+  const policy = artifact.layers.find((l) => l.id === "layer-policy");
+  if (!policy) throw new Error("fixture missing layer-policy");
+  policy.diagram = { type: "sequence", title: "seq", mermaid: MALICIOUS_SEQUENCE, node_links: {} };
+
+  await routeGitHub(context, { prPageHtml: await pageWithArtifact(artifact) });
+  const page = await context.newPage();
+  let dialogFired = false;
+  page.on("dialog", async (d) => {
+    dialogFired = true;
+    await d.dismiss();
+  });
+
+  await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
+  await page.locator('[data-testid="ocs-center"]').waitFor();
+  await page.waitForTimeout(1200);
+
+  const state = await page.evaluate(() => {
+    const root = document.querySelector("#ocs-root")?.shadowRoot;
+    const scope = root?.querySelector(".ocs-diagram") ?? root;
+    let handlers = 0;
+    let jsHref = 0;
+    for (const el of scope?.querySelectorAll("*") ?? []) {
+      for (const attr of el.attributes) {
+        if (/^on/i.test(attr.name)) handlers++;
+        if (/^(href|xlink:href)$/i.test(attr.name) && /javascript:/i.test(attr.value)) jsHref++;
+      }
+    }
+    return {
+      imgs: root ? root.querySelectorAll("img").length : -1,
+      scripts: root ? root.querySelectorAll("script").length : -1,
+      handlers,
+      jsHref,
+      injected: (globalThis as { __ocsXss?: boolean }).__ocsXss === true,
+    };
+  });
+  expect(state.imgs).toBe(0);
+  expect(state.scripts).toBe(0);
+  expect(state.handlers).toBe(0);
+  expect(state.jsHref).toBe(0);
+  expect(state.injected).toBe(false);
+  expect(dialogFired).toBe(false);
+});

@@ -32,6 +32,10 @@ export function sampleArtifact(): ChangeStackArtifactV1 {
   return JSON.parse(readFileSync(join(TEST_SUPPORT_FIXTURES, "sample.artifact.json"), "utf8")) as ChangeStackArtifactV1;
 }
 
+export function testSupportArtifact(name: string): ChangeStackArtifactV1 {
+  return JSON.parse(readFileSync(join(TEST_SUPPORT_FIXTURES, name), "utf8")) as ChangeStackArtifactV1;
+}
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -130,6 +134,8 @@ export interface GitHubRouteOptions {
   prPageHtml?: string;
   blobContent?: string;
   blobFailuresBeforeSuccess?: number;
+  contentsStatus?: number;
+  onContents?: (path: string, ref: string) => void;
 }
 
 function json(body: unknown, status = 200) {
@@ -299,6 +305,37 @@ export async function routeGitHub(context: BrowserContext, opts: GitHubRouteOpti
 
     if (path.startsWith(`/repos/${OWNER}/${REPO}/issues/${PR_NUMBER}/comments`)) {
       await route.fulfill(json([]));
+      return;
+    }
+
+    const contentsPrefix = `/repos/${OWNER}/${REPO}/contents/`;
+    if (path.startsWith(contentsPrefix)) {
+      const ref = url.searchParams.get("ref") ?? "";
+      const decoded = path
+        .slice(contentsPrefix.length)
+        .split("/")
+        .map((s) => decodeURIComponent(s))
+        .join("/");
+      opts.onContents?.(decoded, ref);
+      if (opts.contentsStatus && opts.contentsStatus !== 200) {
+        await route.fulfill({ status: opts.contentsStatus, contentType: "application/json", body: "{}" });
+        return;
+      }
+      if (ref !== headShaFor()) {
+        await route.fulfill(json({}, 404));
+        return;
+      }
+      let body: string | null = null;
+      try {
+        body = readFileSync(join(TEST_SUPPORT_FIXTURES, "gateway", "head", decoded), "utf8");
+      } catch {
+        body = null;
+      }
+      if (body === null) {
+        await route.fulfill(json({}, 404));
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "text/plain", body });
       return;
     }
 
