@@ -3,10 +3,11 @@ import { type RefObject, useEffect, useRef } from "react";
 interface OverlayProps {
   testId: string;
   onClose: () => void;
+  className?: string;
   children: React.ReactNode;
 }
 
-export function Overlay({ testId, onClose, children }: OverlayProps): React.JSX.Element {
+export function Overlay({ testId, onClose, className, children }: OverlayProps): React.JSX.Element {
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: modal backdrop dismisses on outside click; Esc also closes via the global shortcut
     <div
@@ -16,7 +17,7 @@ export function Overlay({ testId, onClose, children }: OverlayProps): React.JSX.
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="ocs-overlay-card" data-testid={testId}>
+      <div className={className ? `ocs-overlay-card ${className}` : "ocs-overlay-card"} data-testid={testId}>
         {children}
       </div>
     </div>
