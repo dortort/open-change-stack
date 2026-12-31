@@ -117,7 +117,8 @@ export function CenterPane({
           index={index}
           file={file}
           viewed={viewed}
-          activeHunkId={routedHunkId}
+          activeHunkId={activeHunkId}
+          forcedHunkId={routedHunkId}
           revealHunkId={reveal?.hunkId ?? null}
           revealSeq={reveal?.seq ?? 0}
           moves={layer.moves}
