@@ -143,6 +143,10 @@ const LAYER_MERGE_TRIGGER = 10;
 const LAYER_MERGE_TARGET = 7;
 const RISK_RANK: Record<Risk, number> = { low: 0, medium: 1, high: 2 };
 
+function noteIsBlank(note: string | undefined): boolean {
+  return note === undefined || note.trim() === "";
+}
+
 function pickMergedDiagram(
   a: WDiagram | null,
   b: WDiagram | null,
@@ -166,7 +170,7 @@ function mergeLayerPair(into: WLayer, from: WLayer, diagramValid: ReadonlyMap<WD
       into.hunks.push(ref);
       continue;
     }
-    if (kept.note === undefined && ref.note !== undefined) kept.note = ref.note;
+    if (noteIsBlank(kept.note) && !noteIsBlank(ref.note)) kept.note = ref.note;
     if (kept.complexity === undefined && ref.complexity !== undefined) kept.complexity = ref.complexity;
     if (kept.focus_lines === undefined && ref.focus_lines !== undefined) kept.focus_lines = ref.focus_lines;
   }
