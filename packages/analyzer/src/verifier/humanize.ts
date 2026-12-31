@@ -16,7 +16,7 @@ import {
   splitCodeSpans,
 } from "@open-changestack/schema";
 import { MAX_LIST_ITEM_CHARS, PROSE_LIMITS } from "../constants.ts";
-import { stripQuotedCode, stripQuotedCodeJoint, truncateToLimit } from "./normalize.ts";
+import { type ProtectRange, stripQuotedCode, stripQuotedCodeJoint, truncateToLimit } from "./normalize.ts";
 
 export interface HumanizeContext {
   manifest: ReadonlyMap<string, ParsedHunk>;
@@ -75,18 +75,35 @@ function restore(text: string, verbatims: string[]): string {
   return text.replace(PLACEHOLDER_RE, (_, n) => verbatims[Number(n)] ?? "");
 }
 
+function restoreWithRanges(text: string, verbatims: string[]): { text: string; ranges: ProtectRange[] } {
+  const ranges: ProtectRange[] = [];
+  let out = "";
+  let last = 0;
+  for (const m of text.matchAll(PLACEHOLDER_RE)) {
+    const idx = m.index as number;
+    out += text.slice(last, idx);
+    const v = verbatims[Number(m[1])] ?? "";
+    const start = out.length;
+    out += v;
+    ranges.push([start, out.length]);
+    last = idx + m[0].length;
+  }
+  out += text.slice(last);
+  return { text: out, ranges };
+}
+
 function collapseProse(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
-function truncateKeepingMarker(text: string, limit: number): string {
+export function truncateKeepingMarker(text: string, limit: number, protect: readonly ProtectRange[] = []): string {
   if (text.length <= limit) return text;
   const idx = text.lastIndexOf(MARKER);
-  if (idx === -1) return truncateToLimit(text, limit).value;
+  if (idx === -1) return truncateToLimit(text, limit, protect).value;
   const body = text.slice(0, idx).replace(/\s+$/, "");
   const suffix = ` ${MARKER}`;
   if (suffix.length >= limit) return truncateToLimit(MARKER, limit).value;
-  return `${truncateToLimit(body, limit - suffix.length).value}${suffix}`;
+  return `${truncateToLimit(body, limit - suffix.length, protect).value}${suffix}`;
 }
 
 function appendMarker(text: string, limit: number): string {
@@ -195,7 +212,8 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
   // Guard (line-preserved) -> collapse prose (single line) -> restore verbatim -> truncate (marker-safe).
   const renderGuardable = (g: Guardable, singleLine: boolean, limit: number): string => {
     const collapsed = singleLine ? collapseProse(g.text) : g.text;
-    return truncateKeepingMarker(restore(collapsed, g.verbatims), limit);
+    const restored = restoreWithRanges(collapsed, g.verbatims);
+    return truncateKeepingMarker(restored.text, limit, restored.ranges);
   };
 
   const finalizeField = (
