@@ -93,6 +93,24 @@ describe("useDiffMode", () => {
     expect(h.state().mode).toBe("split");
   });
 
+  it("ignores a late initial read after the user picks a mode", async () => {
+    let resolveGet: (value: Record<string, unknown>) => void = () => {};
+    fake.storage.local.get = () =>
+      new Promise<Record<string, unknown>>((resolve) => {
+        resolveGet = resolve;
+      });
+    const h = await renderHook();
+    expect(h.state().mode).toBe("unified");
+    await act(async () => {
+      h.state().setMode("split");
+    });
+    expect(h.state().mode).toBe("split");
+    await act(async () => {
+      resolveGet({ [DIFF_UI_KEY]: { mode: "unified" } });
+    });
+    expect(h.state().mode).toBe("split");
+  });
+
   it("forces unified below the narrow breakpoint", async () => {
     setMatchMedia(true);
     const h = await renderHook();

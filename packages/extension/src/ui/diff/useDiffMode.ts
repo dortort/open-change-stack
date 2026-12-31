@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DIFF_UI_KEY, type StoredDiffUi } from "../../shared/storage-keys.ts";
 
 export type DiffMode = "unified" | "split";
@@ -24,6 +24,7 @@ function readNarrow(): boolean {
 export function useDiffMode(): DiffModeState {
   const [mode, setStoredMode] = useState<DiffMode>("unified");
   const [narrow, setNarrow] = useState<boolean>(readNarrow);
+  const userSetRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -31,7 +32,7 @@ export function useDiffMode(): DiffModeState {
       try {
         const record = await chrome.storage.local.get(DIFF_UI_KEY);
         const stored = record[DIFF_UI_KEY] as StoredDiffUi | undefined;
-        if (!cancelled && (stored?.mode === "split" || stored?.mode === "unified")) {
+        if (!cancelled && !userSetRef.current && (stored?.mode === "split" || stored?.mode === "unified")) {
           setStoredMode(stored.mode);
         }
       } catch {
@@ -58,6 +59,7 @@ export function useDiffMode(): DiffModeState {
   }, []);
 
   const setMode = useCallback((next: DiffMode): void => {
+    userSetRef.current = true;
     setStoredMode(next);
     try {
       const result = chrome.storage.local.set({ [DIFF_UI_KEY]: { mode: next } satisfies StoredDiffUi });
