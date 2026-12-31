@@ -108,11 +108,58 @@ export function splitCodeSpans(input: string): CodeSpanToken[] {
   return tokens;
 }
 
-interface Prepared {
+interface PrefixKind {
   kind: IdKind;
-  id: string;
-  mode: "bare" | "prefixed";
-  prefixRe: RegExp | null;
+  prefixRe: RegExp;
+  byId: Set<string>;
+  lengths: number[];
+}
+
+interface PreparedSet {
+  bareById: Map<string, IdKind[]>;
+  bareLengths: number[];
+  prefixKinds: PrefixKind[];
+}
+
+const prepCache = new WeakMap<IdCandidate[], PreparedSet>();
+
+function prepareCandidates(candidates: IdCandidate[]): PreparedSet {
+  const cached = prepCache.get(candidates);
+  if (cached !== undefined) return cached;
+  const bareById = new Map<string, IdKind[]>();
+  const bareLen = new Set<number>();
+  const kindMap = new Map<IdKind, { byId: Set<string>; lengths: Set<number> }>();
+  for (const c of candidates) {
+    const mode = idMatchMode(c.id, c.kind);
+    if (mode === null) continue;
+    if (mode === "bare") {
+      const kinds = bareById.get(c.id);
+      if (kinds === undefined) bareById.set(c.id, [c.kind]);
+      else if (!kinds.includes(c.kind)) kinds.push(c.kind);
+      bareLen.add(c.id.length);
+    }
+    if (PREFIX_SOURCE[c.kind] !== undefined) {
+      let k = kindMap.get(c.kind);
+      if (k === undefined) {
+        k = { byId: new Set(), lengths: new Set() };
+        kindMap.set(c.kind, k);
+      }
+      k.byId.add(c.id);
+      k.lengths.add(c.id.length);
+    }
+  }
+  const prefixKinds: PrefixKind[] = [];
+  for (const [kind, v] of kindMap) {
+    prefixKinds.push({
+      kind,
+      prefixRe: new RegExp(PREFIX_SOURCE[kind] as string, "y"),
+      byId: v.byId,
+      lengths: [...v.lengths],
+    });
+  }
+  const set: PreparedSet = { bareById, bareLengths: [...bareLen], prefixKinds };
+  prepCache.set(candidates, set);
+  return set;
 }
 
 interface Match {
@@ -141,35 +188,32 @@ function better(a: Match | null, b: Match): Match {
   return KIND_PRECEDENCE[b.kind] < KIND_PRECEDENCE[a.kind] ? b : a;
 }
 
-function bestMatchAt(text: string, pos: number, prepared: Prepared[]): Match | null {
+function bestMatchAt(text: string, pos: number, prep: PreparedSet): Match | null {
   if (!beforeOk(text, pos)) return null;
   let best: Match | null = null;
-  for (const p of prepared) {
-    if (p.prefixRe !== null) {
-      p.prefixRe.lastIndex = pos;
-      const pm = p.prefixRe.exec(text);
-      if (pm !== null && pm.index === pos) {
-        const idStart = pos + pm[0].length;
-        if (text.startsWith(p.id, idStart) && afterOk(text, idStart + p.id.length)) {
-          best = better(best, { kind: p.kind, id: p.id, raw: pm[0] + p.id, prefixed: true });
-        }
-      }
-    }
-    if (p.mode === "bare" && text.startsWith(p.id, pos) && afterOk(text, pos + p.id.length)) {
-      best = better(best, { kind: p.kind, id: p.id, raw: p.id, prefixed: false });
+  for (const len of prep.bareLengths) {
+    const sub = text.slice(pos, pos + len);
+    if (sub.length !== len) continue;
+    const kinds = prep.bareById.get(sub);
+    if (kinds === undefined || !afterOk(text, pos + len)) continue;
+    for (const kind of kinds) best = better(best, { kind, id: sub, raw: sub, prefixed: false });
+  }
+  for (const pk of prep.prefixKinds) {
+    pk.prefixRe.lastIndex = pos;
+    const pm = pk.prefixRe.exec(text);
+    if (pm === null || pm.index !== pos) continue;
+    const idStart = pos + pm[0].length;
+    for (const len of pk.lengths) {
+      const sub = text.slice(idStart, idStart + len);
+      if (sub.length !== len || !pk.byId.has(sub) || !afterOk(text, idStart + len)) continue;
+      best = better(best, { kind: pk.kind, id: sub, raw: pm[0] + sub, prefixed: true });
     }
   }
   return best;
 }
 
 export function scanIdRefs(text: string, candidates: IdCandidate[]): IdScanToken[] {
-  const prepared: Prepared[] = [];
-  for (const c of candidates) {
-    const mode = idMatchMode(c.id, c.kind);
-    if (mode === null) continue;
-    const src = PREFIX_SOURCE[c.kind];
-    prepared.push({ kind: c.kind, id: c.id, mode, prefixRe: src === undefined ? null : new RegExp(src, "y") });
-  }
+  const prepared = prepareCandidates(candidates);
 
   const hunkStarts = new Map<number, number>();
   for (const m of text.matchAll(hunkIdTokenRe())) {
