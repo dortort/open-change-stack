@@ -50,9 +50,9 @@ describe("tier 2 (map-reduce + git-ref)", () => {
         },
       ],
       findings: [],
-      hunk_summaries: [],
+      hunk_summaries: [{ hunk_id: firstId, summary: "Backfilled bulk note.", complexity: "medium", concern: "bulk" }],
     });
-    const fakeLlm = createFakeLlm({ responses: Array.from({ length: 80 }, () => combined) });
+    const fakeLlm = createFakeLlm({ responses: Array.from({ length: 120 }, () => combined) });
 
     const analysis = await analyze({
       diff,
@@ -73,6 +73,24 @@ describe("tier 2 (map-reduce + git-ref)", () => {
 
     expect(analysis.mode).toBe("map-reduce");
     expect(analysis.llmCalls).toBeGreaterThan(1);
+
+    const userOf = (req: (typeof fakeLlm.requests)[number]): string =>
+      String((req.body as { messages?: Array<{ content?: string }> }).messages?.[1]?.content ?? "");
+    const mapRequests = fakeLlm.requests.filter((r) => !userOf(r).includes("<map_summaries>"));
+    const reduceRequests = fakeLlm.requests.filter((r) => userOf(r).includes("<map_summaries>"));
+    expect(reduceRequests).toHaveLength(1);
+    expect(analysis.llmCalls).toBe(mapRequests.length + 1);
+    for (const req of mapRequests) {
+      const registry = (userOf(req).split("<hunk_registry>\n")[1] ?? "").split("\n</hunk_registry>")[0] ?? "";
+      const rows = registry.split("\n").filter((l) => l.trim() !== "");
+      expect(rows.length).toBeLessThanOrEqual(120);
+    }
+
+    const bulk = analysis.artifact.layers.find((l) => l.id === "llm-bulk");
+    const bulkRef = bulk?.hunks.find((h) => h.hunk_id === firstId);
+    expect(bulkRef?.note).toBe("Backfilled bulk note.");
+    expect(bulkRef?.complexity).toBe("medium");
+    expect(analysis.report.backfilledNoteHunkIds).toContain(firstId);
 
     const enc = await encodeArtifact(analysis.artifact);
     expect(fitsInline(enc.data)).toBe(false);
