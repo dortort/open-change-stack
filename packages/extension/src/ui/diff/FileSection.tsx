@@ -34,19 +34,35 @@ export function FileSection({
   onCommentHunk,
 }: FileSectionProps): React.JSX.Element {
   const { setHunksViewed } = useWorkspaceActions();
-  const { fetchFileLines, filesByPath } = useWorkspaceEnv();
+  const { fetchFileLines, filesByPath, liveHeadSha } = useWorkspaceEnv();
   const [collapsed, setCollapsed] = useState(false);
-  const [fetched, setFetched] = useState<{ lines: string[] | null; failed: boolean }>({ lines: null, failed: false });
+  const [fetched, setFetched] = useState<{ sha: string | null; lines: string[] | null; failed: boolean }>({
+    sha: liveHeadSha,
+    lines: null,
+    failed: false,
+  });
   const fetchingRef = useRef(false);
+  if (fetched.sha !== liveHeadSha) {
+    fetchingRef.current = false;
+    setFetched({ sha: liveHeadSha, lines: null, failed: false });
+  }
 
   const ensureFetch = useCallback((): void => {
     if (fetchingRef.current) return;
     fetchingRef.current = true;
+    const sha = liveHeadSha;
     void fetchFileLines(file.path).then(
-      (res) => setFetched(res.ok ? { lines: res.lines, failed: false } : { lines: null, failed: true }),
-      () => setFetched({ lines: null, failed: true }),
+      (res) =>
+        setFetched((prev) =>
+          prev.sha !== sha
+            ? prev
+            : res.ok
+              ? { sha, lines: res.lines, failed: false }
+              : { sha, lines: null, failed: true },
+        ),
+      () => setFetched((prev) => (prev.sha !== sha ? prev : { sha, lines: null, failed: true })),
     );
-  }, [fetchFileLines, file.path]);
+  }, [fetchFileLines, file.path, liveHeadSha]);
 
   const groupHunkIds = file.hunks.map((h) => h.hunkId);
   const allViewed = groupHunkIds.length > 0 && groupHunkIds.every((id) => viewed.has(id));
@@ -126,6 +142,7 @@ export function FileSection({
               <Fragment key={h.hunkId}>
                 {before ? (
                   <GapRow
+                    key={`gap-${liveHeadSha ?? "none"}`}
                     gap={before}
                     language={language}
                     mode={mode}
@@ -148,6 +165,7 @@ export function FileSection({
           })}
           {gapAfter ? (
             <GapRow
+              key={`gap-${liveHeadSha ?? "none"}`}
               gap={gapAfter}
               language={language}
               mode={mode}

@@ -193,6 +193,51 @@ describe("FileSection", () => {
     expect(nums.map((p) => p[1])).not.toContain("7");
   });
 
+  it("resets and refetches context on a head-sha change and ignores a late old result", async () => {
+    let resolveOld: (r: FileLinesResult) => void = () => {};
+    const fetchOld = vi.fn(() => new Promise<FileLinesResult>((r) => (resolveOld = r)));
+    render({ env: { liveHeadSha: "sha1", fetchFileLines: fetchOld } });
+
+    const gapSel = '[data-testid="ocs-gap-before-h1"]';
+    const expandIn = (): HTMLButtonElement =>
+      Array.from(container?.querySelectorAll(`${gapSel} button`) ?? []).find(
+        (b) => b.textContent === "Expand 4 unchanged lines",
+      ) as HTMLButtonElement;
+    act(() => {
+      expandIn().click();
+    });
+    expect(fetchOld).toHaveBeenCalledTimes(1);
+
+    const fetchNew = vi.fn(async (): Promise<FileLinesResult> => ({ ok: true, lines: ["N1", "N2", "N3", "N4"] }));
+    act(() => {
+      root?.render(
+        <WorkspaceTestProvider env={{ liveHeadSha: "sha2", fetchFileLines: fetchNew }}>
+          <FileSection
+            index={0}
+            file={fileGroup()}
+            viewed={new Set<string>()}
+            activeHunkId={null}
+            moves={[]}
+            mode="unified"
+            onToggleHunkViewed={() => {}}
+            onCommentHunk={() => {}}
+          />
+        </WorkspaceTestProvider>,
+      );
+    });
+    expect(container?.querySelectorAll(`${gapSel} .ocs-urow`)).toHaveLength(0);
+
+    await act(async () => {
+      expandIn().click();
+    });
+    expect(fetchNew).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      resolveOld({ ok: true, lines: ["OLD1", "OLD2", "OLD3", "OLD4"] });
+    });
+    expect(container?.textContent).toContain("N1");
+    expect(container?.textContent).not.toContain("OLD1");
+  });
+
   it("disables the toggle on a forced-open section and keeps it open after the active hunk moves away", () => {
     render({ activeHunkId: "h1" });
     const toggle = container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement;
@@ -221,6 +266,7 @@ describe("FileSection", () => {
       );
     });
     expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
-    expect((container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement).disabled).toBe(false);
+    const toggleAfter = container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement;
+    expect(toggleAfter.disabled).toBe(false);
   });
 });
