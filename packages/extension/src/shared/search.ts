@@ -1,5 +1,5 @@
 import type { ChangeStackArtifactV1 } from "@open-changestack/schema";
-import { CLIENT_REMAINING_LAYER_ID } from "@open-changestack/schema";
+import { CLIENT_REMAINING_LAYER_ID, hunkLabel } from "@open-changestack/schema";
 import MiniSearch from "minisearch";
 import type { HydrationResult } from "./hydrate.ts";
 
@@ -32,14 +32,14 @@ export function buildSearchDocs(artifact: ChangeStackArtifactV1, hydration: Hydr
       text: layer.rationale,
       layerId: layer.id,
     });
-    for (const { ref } of refs) {
+    for (const { ref, live } of refs) {
       addFile(ref.file, layer.id, ref.hunk_id);
       if (ref.note) {
         docs.push({
           id: `note:${ref.hunk_id}`,
           kind: "file",
-          title: ref.file,
-          text: `${ref.file} ${ref.note}`,
+          title: live ? hunkLabel(live.path, live.coords) : ref.file,
+          text: ref.note,
           layerId: layer.id,
           hunkId: ref.hunk_id,
         });
