@@ -11,33 +11,42 @@ let container: HTMLElement | null = null;
 
 const HEAD_LINES = Array.from({ length: 20 }, (_, i) => `l${i + 1}`);
 
-function render(
-  gap: FileGap,
-  opts: {
-    env?: Partial<WorkspaceEnv>;
-    actions?: { openLayer?: (layerId: string, hunkId?: string | null) => void };
-    mode?: DiffMode;
-    lines?: string[] | null;
-    failed?: boolean;
-    onExpand?: () => void;
-  } = {},
-): void {
+interface Opts {
+  env?: Partial<WorkspaceEnv>;
+  actions?: { openLayer?: (layerId: string, hunkId?: string | null) => void };
+  mode?: DiffMode;
+  lines?: string[] | null;
+  failed?: boolean;
+  onExpand?: () => void;
+}
+
+function tree(gap: FileGap, opts: Opts): React.JSX.Element {
+  return (
+    <WorkspaceTestProvider env={opts.env ?? { liveHeadSha: "sha" }} actions={opts.actions ?? {}}>
+      <GapRow
+        gap={gap}
+        language={null}
+        mode={opts.mode ?? "unified"}
+        lines={opts.lines ?? null}
+        failed={opts.failed ?? false}
+        onExpand={opts.onExpand ?? (() => {})}
+      />
+    </WorkspaceTestProvider>
+  );
+}
+
+function render(gap: FileGap, opts: Opts = {}): void {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => {
-    root?.render(
-      <WorkspaceTestProvider env={opts.env ?? { liveHeadSha: "sha" }} actions={opts.actions ?? {}}>
-        <GapRow
-          gap={gap}
-          language={null}
-          mode={opts.mode ?? "unified"}
-          lines={opts.lines ?? null}
-          failed={opts.failed ?? false}
-          onExpand={opts.onExpand ?? (() => {})}
-        />
-      </WorkspaceTestProvider>,
-    );
+    root?.render(tree(gap, opts));
+  });
+}
+
+function rerender(gap: FileGap, opts: Opts = {}): void {
+  act(() => {
+    root?.render(tree(gap, opts));
   });
 }
 
@@ -173,6 +182,24 @@ describe("GapRow", () => {
     root = null;
     render(eof, { lines: HEAD_LINES });
     expect(container?.querySelector('[data-testid="ocs-gap-after-h1"]')).toBeNull();
+  });
+
+  it("shows a loading state until the fetched lines arrive", () => {
+    const gap: FileGap = {
+      position: "before",
+      anchorHunkId: "h1",
+      segments: [{ kind: "unchanged", newStart: 1, newEnd: 6, oldStart: 1 }],
+    };
+    const onExpand = vi.fn();
+    render(gap, { lines: null, onExpand });
+    click("button");
+    expect(onExpand).toHaveBeenCalled();
+    expect(container?.querySelector('[data-testid="ocs-gap-loading"]')).not.toBeNull();
+    expect(container?.querySelectorAll(".ocs-urow")).toHaveLength(0);
+
+    rerender(gap, { lines: HEAD_LINES, onExpand });
+    expect(container?.querySelector('[data-testid="ocs-gap-loading"]')).toBeNull();
+    expect(container?.querySelectorAll(".ocs-urow")).toHaveLength(6);
   });
 
   it("shows Context unavailable with no head sha and after a failed fetch", () => {

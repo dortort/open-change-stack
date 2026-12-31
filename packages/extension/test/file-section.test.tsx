@@ -131,7 +131,7 @@ describe("FileSection", () => {
     expect(box?.getAttribute("data-state")).toBe("checked");
   });
 
-  it("builds gaps from the whole live file, not just the layer's hunks", () => {
+  it("builds gaps from the whole live file, not just the layer's hunks", async () => {
     const h2 = coordHunk("h2", { newStart: 20, newLines: 2, oldStart: 18, oldLines: 2 });
     const h1 = coordHunk("h1", { newStart: 5, newLines: 3, oldStart: 5, oldLines: 1 });
     const displayFile: DisplayFileGroup = {
@@ -177,7 +177,7 @@ describe("FileSection", () => {
     for (const label of ["Expand 4 unchanged lines", "Expand 12 unchanged lines"]) {
       const btn = Array.from(gap.querySelectorAll("button")).find((b) => b.textContent === label) as HTMLButtonElement;
       expect(btn).toBeDefined();
-      act(() => {
+      await act(async () => {
         btn.click();
       });
     }
