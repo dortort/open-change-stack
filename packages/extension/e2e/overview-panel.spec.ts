@@ -27,3 +27,27 @@ test("an artifact with no findings shows the pull-request empty text on the over
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-no-findings"]')).toHaveText("No findings in this pull request.");
 });
+
+test("a long finding path stays inside the panel at wide and narrow widths (AA32)", async ({ context }) => {
+  const artifact = sampleArtifact();
+  const longPath = `src/${"a".repeat(120)}.ts`;
+  const first = artifact.findings[0];
+  if (first) first.location.file = longPath;
+  await routeGitHub(context, { prPageHtml: await pageWithArtifact(artifact) });
+  const page = await context.newPage();
+
+  for (const width of [1280, 600]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
+    const loc = page.locator('[data-testid="ocs-finding-loc-finding-burst"]');
+    await expect(loc).toBeVisible();
+    const locBox = await loc.boundingBox();
+    const panelBox = await page.locator('[data-testid="ocs-panel"]').boundingBox();
+    expect(locBox).not.toBeNull();
+    expect(panelBox).not.toBeNull();
+    if (locBox && panelBox) {
+      expect(locBox.x + locBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});

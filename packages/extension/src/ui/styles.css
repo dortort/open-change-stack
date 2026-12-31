@@ -753,6 +753,10 @@
   border: none;
   padding: 0;
   cursor: pointer;
+  min-width: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .ocs-finding-loc:hover {
