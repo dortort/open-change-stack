@@ -11,7 +11,7 @@ import { type Draft, draftsKey, type PrCoords, UI_KEY, viewedKey } from "../shar
 import { writeViewed } from "../shared/viewed.ts";
 import { AskAiPanel, type AskAiTarget } from "./AskAiPanel.tsx";
 import { CenterPane } from "./CenterPane.tsx";
-import { useCloseTopEscapeLayer } from "./components/escape-layer.tsx";
+import { useCloseTopEscapeLayer, useEscapeLayer } from "./components/escape-layer.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { type ComposerTarget, DraftComposer } from "./DraftComposer.tsx";
 import { ErrorPanel } from "./ErrorPanel.tsx";
@@ -522,20 +522,23 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     });
   }, []);
 
+  const closeAppOverlay = useCallback((): void => {
+    setOverlay(null);
+    setComposerTarget(null);
+    setAskTarget(null);
+  }, []);
+  // Register the open app overlay in the shared escape-layer stack so the most
+  // recently opened overlay (e.g. a search opened above a full-screen diagram) closes first (AA39).
+  useEscapeLayer(overlay !== null, closeAppOverlay);
+
   const onEscape = useCallback(
     (fromEditable: boolean): boolean => {
       if (closeTopEscapeLayer()) return true;
-      if (overlay !== null) {
-        setOverlay(null);
-        setComposerTarget(null);
-        setAskTarget(null);
-        return true;
-      }
       if (fromEditable) return false;
       onExit();
       return true;
     },
-    [closeTopEscapeLayer, overlay, onExit],
+    [closeTopEscapeLayer, onExit],
   );
 
   useShortcuts(

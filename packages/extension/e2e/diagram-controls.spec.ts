@@ -99,3 +99,20 @@ test("switching layers that share a diagram unbinds nodes the new layer does not
   await page.locator('[data-testid="ocs-diagram"] g.node', { hasText: "Rate limiter" }).first().dispatchEvent("click");
   await expect(page.locator('[data-pulse="1"]')).toHaveCount(0);
 });
+
+test("Esc closes the focused search before the full-screen diagram (AA39)", async ({ context }) => {
+  const page = await openPolicyLayer(context);
+  await page.locator('[data-testid="ocs-diagram-fullscreen"]').click();
+  await expect(page.locator('[data-testid="ocs-diagram-overlay"]')).toBeVisible();
+
+  await page.keyboard.press("Control+k");
+  await expect(page.locator('[data-testid="ocs-search"]')).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-testid="ocs-search"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="ocs-diagram-overlay"]')).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-testid="ocs-diagram-overlay"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="ocs-center"]')).toBeVisible();
+});
