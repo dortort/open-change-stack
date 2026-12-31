@@ -146,11 +146,17 @@ const RISK_RANK: Record<Risk, number> = { low: 0, medium: 1, high: 2 };
 function mergeLayerPair(into: WLayer, from: WLayer): void {
   if (RISK_RANK[from.risk] > RISK_RANK[into.risk]) into.risk = from.risk;
   if (into.diagram === null) into.diagram = from.diagram;
-  const seen = new Set(into.hunks.map((h) => h.hunk_id));
+  const byId = new Map(into.hunks.map((h) => [h.hunk_id, h]));
   for (const ref of from.hunks) {
-    if (seen.has(ref.hunk_id)) continue;
-    seen.add(ref.hunk_id);
-    into.hunks.push(ref);
+    const kept = byId.get(ref.hunk_id);
+    if (kept === undefined) {
+      byId.set(ref.hunk_id, ref);
+      into.hunks.push(ref);
+      continue;
+    }
+    if (kept.note === undefined && ref.note !== undefined) kept.note = ref.note;
+    if (kept.complexity === undefined && ref.complexity !== undefined) kept.complexity = ref.complexity;
+    if (kept.focus_lines === undefined && ref.focus_lines !== undefined) kept.focus_lines = ref.focus_lines;
   }
   for (const d of from.rawDependsOn) if (!into.rawDependsOn.includes(d)) into.rawDependsOn.push(d);
 }
