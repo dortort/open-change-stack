@@ -26,7 +26,15 @@ function coveredIds(artifact: ChangeStackArtifactV1): Set<string> {
 }
 
 async function verify(llm: LlmOutput) {
-  const candidate = mergeArtifact({ llm, diff, snapshot: GATEWAY_META, model: "m", moves: [], upstreamCallers: [] });
+  const candidate = mergeArtifact({
+    llm,
+    diff,
+    snapshot: GATEWAY_META,
+    model: "m",
+    moves: [],
+    upstreamCallers: [],
+    hunkSummaries: [],
+  });
   return verifyArtifact(candidate, { diff, mermaid: keepAll });
 }
 
