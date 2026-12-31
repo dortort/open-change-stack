@@ -120,12 +120,17 @@ export function stripQuotedCodeJoint(
   return { values: out, removed };
 }
 
-export function capList(items: string[], maxItems: number, maxItemChars: number): { value: string[]; capped: boolean } {
+export function capList(
+  items: string[],
+  maxItems: number,
+  maxItemChars: number,
+  wordAware = false,
+): { value: string[]; capped: boolean } {
   let capped = items.length > maxItems;
   const sliced = items.slice(0, maxItems).map((item) => {
     if (item.length > maxItemChars) {
       capped = true;
-      return item.slice(0, maxItemChars);
+      return wordAware ? truncateToLimit(item, maxItemChars).value : item.slice(0, maxItemChars);
     }
     return item;
   });

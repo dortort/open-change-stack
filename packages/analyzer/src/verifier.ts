@@ -259,7 +259,7 @@ export async function verifyArtifact(
   };
 
   // ---- Step 1: sanitize ----
-  const cappedPoints = capList(llm.overview.key_points ?? [], PROSE_LIMITS.keyPointsMax, PROSE_LIMITS.keyPoint);
+  const cappedPoints = capList(llm.overview.key_points ?? [], PROSE_LIMITS.keyPointsMax, PROSE_LIMITS.keyPoint, true);
   if (cappedPoints.capped) report.truncatedFields.push("overview.key_points");
   const jointQuote = stripQuotedCodeJoint([llm.overview.summary ?? "", ...cappedPoints.value], quoteLines);
   let summaryVal = jointQuote.values[0] as string;
@@ -285,7 +285,7 @@ export async function verifyArtifact(
       return r.value;
     })(),
     breaking_risks: (() => {
-      const r = capList(llm.overview.breaking_risks, MAX_LIST_ITEMS, MAX_LIST_ITEM_CHARS);
+      const r = capList(llm.overview.breaking_risks, MAX_LIST_ITEMS, MAX_LIST_ITEM_CHARS, true);
       if (r.capped) report.truncatedFields.push("overview.breaking_risks");
       return r.value;
     })(),
