@@ -173,8 +173,9 @@ describe("GapRow", () => {
       segments: [{ kind: "unchanged", newStart: 21, newEnd: null, oldStart: 21 }],
     };
     render(eof, { lines: null });
-    expect(container?.querySelector('[data-testid="ocs-gap-up"]')).toBeNull();
+    expect(container?.querySelector('[data-testid="ocs-gap-up"]')).not.toBeNull();
     expect(container?.querySelector('[data-testid="ocs-gap-down"]')).not.toBeNull();
+    expect(container?.querySelector('[data-testid="ocs-gap-all"]')).not.toBeNull();
 
     act(() => {
       root?.unmount();
@@ -182,6 +183,75 @@ describe("GapRow", () => {
     root = null;
     render(eof, { lines: HEAD_LINES });
     expect(container?.querySelector('[data-testid="ocs-gap-after-h1"]')).toBeNull();
+  });
+
+  it("orders revealed context as top rows, controls, then bottom rows", () => {
+    const gap: FileGap = {
+      position: "before",
+      anchorHunkId: "h1",
+      segments: [{ kind: "unchanged", newStart: 1, newEnd: 200, oldStart: 1 }],
+    };
+    render(gap, { lines: Array.from({ length: 200 }, (_, i) => `l${i + 1}`) });
+    click('[data-testid="ocs-gap-down"]');
+    click('[data-testid="ocs-gap-up"]');
+    const seq = Array.from(container?.querySelectorAll(".ocs-urow, .ocs-gap-controls") ?? []).map((el) =>
+      el.classList.contains("ocs-gap-controls") ? "controls" : (el.querySelectorAll(".ocs-unum")[1]?.textContent ?? ""),
+    );
+    expect(seq).toHaveLength(41);
+    expect(seq[0]).toBe("1");
+    expect(seq[19]).toBe("20");
+    expect(seq[20]).toBe("controls");
+    expect(seq[21]).toBe("181");
+    expect(seq[40]).toBe("200");
+  });
+
+  it("puts the controls before the revealed bottom rows on an EOF gap", () => {
+    const eof: FileGap = {
+      position: "after",
+      anchorHunkId: "h1",
+      segments: [{ kind: "unchanged", newStart: 1, newEnd: null, oldStart: 1 }],
+    };
+    render(eof, { lines: Array.from({ length: 200 }, (_, i) => `l${i + 1}`) });
+    click('[data-testid="ocs-gap-up"]');
+    const seq = Array.from(container?.querySelectorAll(".ocs-urow, .ocs-gap-controls") ?? []).map((el) =>
+      el.classList.contains("ocs-gap-controls") ? "controls" : (el.querySelectorAll(".ocs-unum")[1]?.textContent ?? ""),
+    );
+    expect(seq[0]).toBe("controls");
+    expect(seq[1]).toBe("181");
+    expect(seq[20]).toBe("200");
+    expect(seq).toHaveLength(21);
+  });
+
+  it("Expand up on a 200-line EOF gap reveals exactly the last 20 lines", () => {
+    const eof: FileGap = {
+      position: "after",
+      anchorHunkId: "h1",
+      segments: [{ kind: "unchanged", newStart: 1, newEnd: null, oldStart: 1 }],
+    };
+    render(eof, { lines: Array.from({ length: 200 }, (_, i) => `l${i + 1}`) });
+    click('[data-testid="ocs-gap-up"]');
+    const nums = Array.from(container?.querySelectorAll(".ocs-urow") ?? []).map(
+      (r) => r.querySelectorAll(".ocs-unum")[1]?.textContent,
+    );
+    expect(nums).toHaveLength(20);
+    expect(nums[0]).toBe("181");
+    expect(nums[19]).toBe("200");
+  });
+
+  it("Expand down on a large leading gap reveals the first 20 lines", () => {
+    const gap: FileGap = {
+      position: "before",
+      anchorHunkId: "h1",
+      segments: [{ kind: "unchanged", newStart: 1, newEnd: 200, oldStart: 1 }],
+    };
+    render(gap, { lines: Array.from({ length: 250 }, (_, i) => `l${i + 1}`) });
+    click('[data-testid="ocs-gap-down"]');
+    const nums = Array.from(container?.querySelectorAll(".ocs-urow") ?? []).map(
+      (r) => r.querySelectorAll(".ocs-unum")[1]?.textContent,
+    );
+    expect(nums).toHaveLength(20);
+    expect(nums[0]).toBe("1");
+    expect(nums[19]).toBe("20");
   });
 
   it("shows a loading state until the fetched lines arrive", () => {

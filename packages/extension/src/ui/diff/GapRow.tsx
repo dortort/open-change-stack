@@ -13,6 +13,7 @@ interface SegReveal {
 
 const STEP = 20;
 const SMALL_MAX = 40;
+const EMPTY: SegReveal = { top: 0, bottom: 0, all: false };
 
 interface GapRowProps {
   gap: FileGap;
@@ -30,18 +31,14 @@ export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowP
 
   const unavailable = liveHeadSha === null;
   const rowsClass = mode === "split" ? "ocs-srows" : "ocs-urows";
-  const segReveal = (idx: number): SegReveal => reveal[idx] ?? { top: 0, bottom: 0, all: false };
-  const bump = (idx: number, key: "top" | "bottom"): void => {
-    setReveal((prev) => {
-      const cur = prev[idx] ?? { top: 0, bottom: 0, all: false };
-      return { ...prev, [idx]: { ...cur, [key]: cur[key] + STEP } };
-    });
-    onExpand();
+  const segReveal = (idx: number): SegReveal => reveal[idx] ?? EMPTY;
+  const patch = (idx: number, next: Partial<SegReveal>, fetch: boolean): void => {
+    setReveal((prev) => ({ ...prev, [idx]: { ...(prev[idx] ?? EMPTY), ...next } }));
+    if (fetch) onExpand();
   };
-  const setAll = (idx: number): void => {
-    setReveal((prev) => ({ ...prev, [idx]: { top: 0, bottom: 0, all: true } }));
-    onExpand();
-  };
+  const bumpTop = (idx: number): void => patch(idx, { top: segReveal(idx).top + STEP }, true);
+  const bumpBottom = (idx: number): void => patch(idx, { bottom: segReveal(idx).bottom + STEP }, true);
+  const setAll = (idx: number): void => patch(idx, { all: true }, true);
 
   const testid = `ocs-gap-${gap.position}-${gap.anchorHunkId}`;
   const hasUnchanged = gap.segments.some((s) => s.kind === "unchanged");
@@ -90,67 +87,53 @@ export function GapRow({ gap, language, mode, lines, failed, onExpand }: GapRowP
         </div>
       );
     }
-    const isEof = seg.newEnd === null;
-    const totalLen =
-      seg.newEnd === null
-        ? lines
-          ? Math.max(0, lines.length - seg.newStart + 1)
-          : null
-        : seg.newEnd - seg.newStart + 1;
-    if (isEof && totalLen === 0) return null;
 
-    const small = !isEof && (totalLen as number) <= SMALL_MAX;
-    const isTop = seg.newStart === 1;
+    const isEof = seg.newEnd === null;
+    const fetchedLen = lines ? lines.length : null;
+    if (isEof && fetchedLen !== null && fetchedLen < seg.newStart) return null;
+    const end = seg.newEnd ?? fetchedLen;
+    const totalLen = end === null ? null : end - seg.newStart + 1;
+    const small = !isEof && totalLen !== null && totalLen <= SMALL_MAX;
 
     let revealAll = r.all;
     if (totalLen !== null && r.top + r.bottom >= totalLen) revealAll = true;
 
     const topNums: number[] = [];
     const botNums: number[] = [];
-    if (revealAll && totalLen !== null) {
-      for (let n = seg.newStart; n < seg.newStart + totalLen; n++) topNums.push(n);
-    } else if (!small) {
-      const topShown = totalLen === null ? r.top : Math.min(r.top, totalLen);
-      for (let i = 0; i < topShown; i++) topNums.push(seg.newStart + i);
-      if (!isEof) {
-        const end = seg.newEnd as number;
-        const botShown = Math.min(r.bottom, (totalLen as number) - topShown);
-        for (let i = botShown - 1; i >= 0; i--) botNums.push(end - i);
+    if (lines !== null && end !== null) {
+      const maxLine = Math.min(end, lines.length);
+      const available = Math.max(0, maxLine - seg.newStart + 1);
+      if (revealAll) {
+        for (let i = 0; i < available; i++) topNums.push(seg.newStart + i);
+      } else {
+        const topShown = Math.min(r.top, available);
+        for (let i = 0; i < topShown; i++) topNums.push(seg.newStart + i);
+        const botShown = Math.min(r.bottom, available - topShown);
+        for (let i = botShown - 1; i >= 0; i--) botNums.push(maxLine - i);
       }
     }
 
-    const revealedCount = topNums.length + botNums.length;
-    const hasMore = !revealAll && (totalLen === null ? true : revealedCount < totalLen);
-
     let controls: React.JSX.Element | null = null;
-    if (hasMore) {
-      if (small) {
-        controls = (
-          <div className="ocs-gap-controls" key={`ctl-${idx}`}>
-            <button type="button" className="ocs-reveal" onClick={() => setAll(idx)}>
-              Expand {totalLen} unchanged lines
-            </button>
-          </div>
-        );
-      } else {
-        controls = (
-          <div className="ocs-gap-controls" key={`ctl-${idx}`}>
-            {!isEof ? (
-              <button type="button" className="ocs-reveal" data-testid="ocs-gap-up" onClick={() => bump(idx, "bottom")}>
-                Expand up
-              </button>
-            ) : null}
-            {!isTop ? (
-              <button type="button" className="ocs-reveal" data-testid="ocs-gap-down" onClick={() => bump(idx, "top")}>
-                Expand down
-              </button>
-            ) : null}
-            <button type="button" className="ocs-reveal" data-testid="ocs-gap-all" onClick={() => setAll(idx)}>
-              Expand all
-            </button>
-          </div>
-        );
-      }
+    if (!revealAll) {
+      controls = small ? (
+        <div className="ocs-gap-controls" key={`ctl-${idx}`}>
+          <button type="button" className="ocs-reveal" onClick={() => setAll(idx)}>
+            Expand {totalLen} unchanged lines
+          </button>
+        </div>
+      ) : (
+        <div className="ocs-gap-controls" key={`ctl-${idx}`}>
+          <button type="button" className="ocs-reveal" data-testid="ocs-gap-up" onClick={() => bumpBottom(idx)}>
+            Expand up
+          </button>
+          <button type="button" className="ocs-reveal" data-testid="ocs-gap-down" onClick={() => bumpTop(idx)}>
+            Expand down
+          </button>
+          <button type="button" className="ocs-reveal" data-testid="ocs-gap-all" onClick={() => setAll(idx)}>
+            Expand all
+          </button>
+        </div>
+      );
     }
 
     if (topNums.length === 0 && botNums.length === 0 && controls === null) return null;
