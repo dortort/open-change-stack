@@ -528,8 +528,13 @@
   font-size: 13px;
 }
 
+.ocs-diagram-overlay-card {
+  width: min(92vw, 1240px);
+  padding: 12px;
+}
+
 .ocs-diagram-viewport-full {
-  width: min(86vw, 1200px);
+  width: 100%;
   height: min(78vh, 900px);
   max-height: none;
 }

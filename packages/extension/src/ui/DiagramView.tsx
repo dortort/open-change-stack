@@ -255,7 +255,7 @@ export function DiagramView({ diagram, onNodeHunk }: DiagramViewProps): React.JS
         {fullscreen ? <div className="ocs-diagram-placeholder">Shown in full screen</div> : null}
       </div>
       {fullscreen ? (
-        <Overlay testId="ocs-diagram-overlay" onClose={close}>
+        <Overlay testId="ocs-diagram-overlay" onClose={close} className="ocs-diagram-overlay-card">
           <div className="ocs-diagram-overlay-head">
             <span className="ocs-diagram-title">
               <InlineText text={diagram.title} />

@@ -1,9 +1,13 @@
 import { expect, HEAD_SHA, PR_URL, pageWithArtifact, routeGitHub, sampleArtifact, test } from "./support.ts";
 
-async function openPolicyLayer(context: import("@playwright/test").BrowserContext) {
+async function openPolicyLayer(
+  context: import("@playwright/test").BrowserContext,
+  size?: { width: number; height: number },
+) {
   const artifact = sampleArtifact();
   await routeGitHub(context, { prPageHtml: await pageWithArtifact(artifact) });
   const page = await context.newPage();
+  if (size) await page.setViewportSize(size);
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
   await expect(page.locator(".ocs-diagram-canvas svg")).toBeVisible();
@@ -115,4 +119,34 @@ test("Esc closes the focused search before the full-screen diagram (AA39)", asyn
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-testid="ocs-diagram-overlay"]')).toHaveCount(0);
   await expect(page.locator('[data-testid="ocs-center"]')).toBeVisible();
+});
+
+test("full-screen Fit keeps the diagram inside the card on a wide window", async ({ context }) => {
+  const page = await openPolicyLayer(context, { width: 1440, height: 900 });
+  await page.locator('[data-testid="ocs-diagram-fullscreen"]').click();
+  await expect(page.locator('[data-testid="ocs-diagram-overlay"]')).toBeVisible();
+  await page.locator('[data-testid="ocs-diagram-overlay"] [data-testid="ocs-diagram-fit"]').click();
+  await page.waitForTimeout(150);
+
+  const box = await page.evaluate(() => {
+    const root = document.querySelector("#ocs-root")?.shadowRoot;
+    const card = root?.querySelector('[data-testid="ocs-diagram-overlay"]') as HTMLElement | null;
+    const vp = card?.querySelector(".ocs-diagram-viewport-full") as HTMLElement | null;
+    const svg = vp?.querySelector("svg") as SVGSVGElement | null;
+    if (!card || !vp || !svg) return null;
+    const c = card.getBoundingClientRect();
+    const v = vp.getBoundingClientRect();
+    return {
+      card: { left: c.left, right: c.right },
+      vp: { left: v.left, right: v.right, clientWidth: vp.clientWidth },
+      svgWidth: svg.getBoundingClientRect().width,
+      windowWidth: window.innerWidth,
+    };
+  });
+  expect(box).not.toBeNull();
+  if (!box) return;
+  expect(box.vp.left).toBeGreaterThanOrEqual(box.card.left - 1);
+  expect(box.vp.right).toBeLessThanOrEqual(box.card.right + 1);
+  expect(box.svgWidth).toBeLessThanOrEqual(box.vp.clientWidth + 1);
+  expect(box.vp.right).toBeLessThanOrEqual(box.windowWidth + 1);
 });
