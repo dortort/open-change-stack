@@ -173,7 +173,6 @@ describe("FileSection", () => {
     const changed = Array.from(gap.querySelectorAll("button")).find((b) => b.textContent === "Changed in layer 1");
     expect(changed).toBeDefined();
 
-    // expand both unchanged segments; the insertion (new lines 5-7) is never offered as unchanged
     for (const label of ["Expand 4 unchanged lines", "Expand 12 unchanged lines"]) {
       const btn = Array.from(gap.querySelectorAll("button")).find((b) => b.textContent === label) as HTMLButtonElement;
       expect(btn).toBeDefined();
@@ -186,7 +185,6 @@ describe("FileSection", () => {
       const n = r.querySelectorAll(".ocs-unum");
       return [n[0]?.textContent, n[1]?.textContent];
     });
-    // old numbers after the insertion are offset by +2; lines 5-7 never appear
     expect(nums).toContainEqual(["6", "8"]);
     expect(nums.map((p) => p[1])).not.toContain("5");
     expect(nums.map((p) => p[1])).not.toContain("6");
@@ -248,7 +246,6 @@ describe("FileSection", () => {
     });
     expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
 
-    // move the active hunk off this file: it must stay expanded, not collapse from the rejected click
     act(() => {
       root?.render(
         <WorkspaceTestProvider env={{ liveHeadSha: null }}>

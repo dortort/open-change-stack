@@ -174,7 +174,6 @@ describe("CenterPane", () => {
     });
     expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
 
-    // collapse again and click the same node: the repeat must re-expand it
     act(() => {
       clickTestId("ocs-file-toggle-1");
     });
