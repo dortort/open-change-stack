@@ -1,15 +1,10 @@
 import { useContext } from "react";
 import { InlineText } from "./InlineText.tsx";
-import type { DisplayLayer } from "./model.ts";
+import { type DisplayLayer, statsLine } from "./model.ts";
 import { WorkspaceActionsContext } from "./workspace-context.tsx";
 
 interface LayerHeaderProps {
   layer: DisplayLayer;
-}
-
-function statsLine(stats: DisplayLayer["stats"]): string {
-  const files = `${stats.files} ${stats.files === 1 ? "file" : "files"}`;
-  return `${files} · +${stats.additions} −${stats.deletions}`;
 }
 
 export function LayerHeader({ layer }: LayerHeaderProps): React.JSX.Element {

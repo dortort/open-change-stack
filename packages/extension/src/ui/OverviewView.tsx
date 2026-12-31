@@ -2,7 +2,7 @@ import type { ChangeStackArtifactV1 } from "@open-changestack/schema";
 import { Fragment, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip.tsx";
 import { InlineText } from "./InlineText.tsx";
-import type { DisplayLayer } from "./model.ts";
+import { type DisplayLayer, statsLine } from "./model.ts";
 
 interface OverviewViewProps {
   artifact: ChangeStackArtifactV1;
@@ -20,11 +20,6 @@ function RiskTag({ layer }: { layer: DisplayLayer }): React.JSX.Element | null {
       {word}
     </span>
   );
-}
-
-function statsLine(stats: DisplayLayer["stats"]): string {
-  const files = `${stats.files} ${stats.files === 1 ? "file" : "files"}`;
-  return `${files} · +${stats.additions} −${stats.deletions}`;
 }
 
 function BlastList({ items, separator }: { items: string[]; separator: string }): React.JSX.Element {

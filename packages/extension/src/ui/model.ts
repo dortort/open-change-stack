@@ -106,6 +106,11 @@ export interface DisplayModel {
   findings?: Finding[];
 }
 
+export function statsLine(stats: { files: number; additions: number; deletions: number }): string {
+  const files = `${stats.files} ${stats.files === 1 ? "file" : "files"}`;
+  return `${files} · +${stats.additions} −${stats.deletions}`;
+}
+
 export interface AskSelection {
   side: "LEFT" | "RIGHT";
   startLine: number;
