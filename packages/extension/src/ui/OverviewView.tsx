@@ -81,7 +81,7 @@ function renderNarrative(text: string): React.JSX.Element[] {
         if (para.length > 0) {
           out.push(
             <p key={`n${seq++}`} className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">
-              <InlineText text={para.join(" ")} />
+              <InlineText text={para.join("\n")} />
             </p>,
           );
         }
