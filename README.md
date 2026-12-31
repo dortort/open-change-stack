@@ -71,7 +71,7 @@ jobs:
 
 Store your model key as the `LLM_API_KEY` secret. The job-level `if` keeps the analysis on same-repo pull requests and still lets the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again. Fork pull requests use a separate workflow; see the [documentation](https://open-change-stack.dortort.dev/guide/fork-prs).
 
-`dortort/open-change-stack@v1` is a moving tag that the release workflow repoints at each new v1 build when it tags that build, so it is the recommended reference. It moves when the tag is pushed, which is before the release is published and listed, so `@v1` can be ahead of the Marketplace. For a fixed version, pin a release tag such as `v1.0.1` in place of `v1`; building from source is only needed to pin a specific commit or to work on the Action itself. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action) for the full inputs, the lower-bound gate and the from-source path.
+`dortort/open-change-stack@v1` is a moving tag that the release workflow repoints at each new v1 build when it tags that build, so it is the recommended reference. It moves when the tag is pushed, which is before the release is published and listed, so `@v1` can be ahead of the Marketplace. For a fixed version, pin a release tag such as `v1.1.0` in place of `v1`; building from source is only needed to pin a specific commit or to work on the Action itself. See [Installing the Action](https://open-change-stack.dortort.dev/guide/install-action) for the full inputs, the lower-bound gate and the from-source path.
 
 ## Quick start: the extension
 
@@ -81,7 +81,7 @@ Open a pull request that has a Change Stack comment and click the **Change Stack
 
 ## Status
 
-- Releases `v1.0.0` and `v1.0.1` are published on GitHub, and the `v1` tag points at the latest.
+- Releases `v1.0.0`, `v1.0.1` and `v1.1.0` are published on GitHub, and the `v1` tag points at the latest.
 - The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack). `uses: dortort/open-change-stack@v1` works now.
 - The extension is published on the [Chrome Web Store](https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd) (version 1.0.1). Install it there with **Add to Chrome**, or from its [GitHub release](https://github.com/dortort/open-change-stack/releases) with **Load unpacked**, as shown above.
 - Privacy policy: <https://open-change-stack.dortort.dev/privacy>.
