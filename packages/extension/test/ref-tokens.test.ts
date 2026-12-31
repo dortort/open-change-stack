@@ -258,6 +258,23 @@ describe("tokenizeRefs code spans and emphasis", () => {
     );
   });
 
+  it("keeps a code span that is a non-matching id as code (core)", () => {
+    expect(tokenizeRefs("`core`", index)).toEqual([{ kind: "code", text: "core" }]);
+  });
+
+  it("keeps a code span that is a bare prefixed id as code (auth-mw)", () => {
+    expect(tokenizeRefs("`auth-mw`", index)).toEqual([{ kind: "code", text: "auth-mw" }]);
+  });
+
+  it("resolves a prefixed id inside a code span (layer auth-mw)", () => {
+    expect(refs(tokenizeRefs("`layer auth-mw`", index))[0]).toMatchObject({ layerId: "auth-mw" });
+  });
+
+  it("resolves a code span that is only a live hunk id to its label ref", () => {
+    const r = refs(tokenizeRefs(`\`${H_STORE}\``, index));
+    expect(r[0]).toMatchObject({ label: "src/limiter/store.ts lines 7-20", hunkId: H_STORE });
+  });
+
   it("with a null index only handles code spans and emphasis", () => {
     const toks = tokenizeRefs(`**x** ${H_STORE} \`code\``, null);
     expect(refs(toks)).toHaveLength(0);

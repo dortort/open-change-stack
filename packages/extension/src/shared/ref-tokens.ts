@@ -51,7 +51,6 @@ export interface RefModel {
   layerOfHunk(hunkId: string): { id: string; order: number; title: string } | null;
 }
 
-const PRECEDENCE: IdKind[] = ["label", "hunk", "move", "layer", "finding", "cohort"];
 const CAP_RE = /^(layer|the|moved)\b/;
 
 export function resolveFindingTarget(
@@ -165,14 +164,6 @@ function capitalize(label: string, sentenceStart: boolean): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
-function fullCandidate(index: RefIndex, value: string): Resolution | null {
-  for (const kind of PRECEDENCE) {
-    const res = index.resolve(kind, value);
-    if (res !== null) return res;
-  }
-  return null;
-}
-
 export function tokenizeRefs(text: string, index: RefIndex | null): RefToken[] {
   const tokens: RefToken[] = [];
   const pushText = (value: string): void => {
@@ -188,10 +179,18 @@ export function tokenizeRefs(text: string, index: RefIndex | null): RefToken[] {
         tokens.push({ kind: "code", text: span.value });
         continue;
       }
-      const full = fullCandidate(index, span.value);
-      if (full !== null) {
-        if (full.layerId === null) pushText(capitalize(full.label, false));
-        else tokens.push({ kind: "ref", label: full.label, layerId: full.layerId, hunkId: full.hunkId });
+      const scanned = scanIdRefs(span.value, index.candidates);
+      const only = scanned.length === 1 ? scanned[0] : undefined;
+      if (only?.type === "id" && only.raw === span.value) {
+        const res = index.resolve(only.kind, only.id);
+        if (res !== null) {
+          if (res.layerId === null) pushText(res.label);
+          else tokens.push({ kind: "ref", label: res.label, layerId: res.layerId, hunkId: res.hunkId });
+          continue;
+        }
+      }
+      if (only?.type === "unknown-hunk" && only.raw === span.value) {
+        pushText("another change");
         continue;
       }
       const replaced = span.value.replace(hunkIdTokenRe(), (m) => {
