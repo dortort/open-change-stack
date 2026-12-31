@@ -62,6 +62,26 @@ export async function getPullDiff(deps: RestDeps, owner: string, repo: string, n
   return requestText(deps, `/repos/${seg(owner)}/${seg(repo)}/pulls/${seg(number)}`, "application/vnd.github.v3.diff");
 }
 
+const MAX_FILE_BYTES = 1_048_576;
+
+export async function getFileContents(
+  deps: RestDeps,
+  owner: string,
+  repo: string,
+  path: string,
+  ref: string,
+): Promise<string> {
+  const segments = path.split("/").map(encodeURIComponent).join("/");
+  const url = `${base(deps)}/repos/${seg(owner)}/${seg(repo)}/contents/${segments}?ref=${encodeURIComponent(ref)}`;
+  const res = await deps.fetchImpl(url, { headers: headers(deps, "application/vnd.github.raw") });
+  if (!res.ok) throw new GhHttpError(res.status, `GitHub request failed (${res.status}) for ${path}`);
+  const length = res.headers.get("content-length");
+  if (length !== null && Number(length) > MAX_FILE_BYTES) throw new GhHttpError(422, "file too large");
+  const text = await res.text();
+  if (text.length > MAX_FILE_BYTES) throw new GhHttpError(422, "file too large");
+  return text;
+}
+
 export async function getBlob(deps: RestDeps, owner: string, repo: string, sha: string): Promise<string> {
   const blob = await requestJson<{ content: string; encoding: string }>(
     deps,

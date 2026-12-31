@@ -59,6 +59,7 @@ export type RpcRequest =
   | { type: "gh.stickyEnvelope"; owner: string; repo: string; number: number }
   | { type: "gh.prState"; owner: string; repo: string; number: number }
   | { type: "gh.blob"; owner: string; repo: string; sha: string }
+  | { type: "gh.fileContents"; owner: string; repo: string; path: string; ref: string }
   | {
       type: "gh.submitReview";
       pullRequestId: string;
@@ -120,6 +121,7 @@ export interface RpcResponseMap {
   "gh.pull": { headSha: string; baseSha: string; nodeId: string };
   "gh.diff": { text: string };
   "gh.blob": { base64: string };
+  "gh.fileContents": { text: string };
   "gh.stickyEnvelope": { envelope: TransportEnvelope | null };
   "gh.prState": { pullRequestId: string; headSha: string; threads: ReviewThread[] };
   "gh.submitReview": { id: string; state: string; url: string; submittedAt: string | null };
