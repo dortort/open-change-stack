@@ -1,0 +1,213 @@
+import {
+  type Finding,
+  hunkIdTokenRe,
+  hunkLabel,
+  type IdCandidate,
+  type IdKind,
+  layerLabel,
+  type ParsedHunk,
+  type SemanticMove,
+  scanIdRefs,
+  splitCodeSpans,
+} from "@open-changestack/schema";
+import { hunkContains } from "./hydrate.ts";
+
+export type RefToken =
+  | { kind: "text"; text: string }
+  | { kind: "code"; text: string }
+  | { kind: "ref"; label: string; layerId: string; hunkId: string | null };
+
+export interface Resolution {
+  label: string;
+  layerId: string | null;
+  hunkId: string | null;
+}
+
+export interface RefIndex {
+  candidates: IdCandidate[];
+  resolve(kind: IdKind, id: string): Resolution | null;
+}
+
+export interface RefModelHunk {
+  hunkId: string;
+  file: string;
+  hunk: ParsedHunk | null;
+}
+
+export interface RefModelLayer {
+  id: string;
+  order: number;
+  title: string;
+  isVirtual: boolean;
+  hunks: ReadonlyArray<RefModelHunk>;
+  moves: ReadonlyArray<SemanticMove>;
+  findings: ReadonlyArray<Finding>;
+}
+
+export interface RefModel {
+  layers: ReadonlyArray<RefModelLayer>;
+  cohorts: ReadonlyArray<{ id?: string; title: string }>;
+  findings?: ReadonlyArray<Finding>;
+  layerOfHunk(hunkId: string): { id: string; order: number; title: string } | null;
+}
+
+const PRECEDENCE: IdKind[] = ["label", "hunk", "move", "layer", "finding", "cohort"];
+const CAP_RE = /^(layer|the|moved)/;
+
+function cut60(s: string): string {
+  return s.length > 60 ? s.slice(0, 60) : s;
+}
+
+function resolveKey(kind: IdKind, id: string): string {
+  return `${kind}\u0000${id}`;
+}
+
+export function buildRefIndex(model: RefModel): RefIndex {
+  const candidates: IdCandidate[] = [];
+  const map = new Map<string, Resolution>();
+  const seen = new Set<string>();
+
+  const add = (kind: IdKind, id: string, res: Resolution): void => {
+    const key = resolveKey(kind, id);
+    if (seen.has(key)) return;
+    seen.add(key);
+    candidates.push({ kind, id });
+    map.set(key, res);
+  };
+
+  const orderSeen = new Set<number>();
+  for (const layer of model.layers) {
+    for (const dh of layer.hunks) {
+      const live = dh.hunk;
+      if (live === null) continue;
+      const owner = model.layerOfHunk(dh.hunkId);
+      const layerId = owner ? owner.id : layer.id;
+      const label = hunkLabel(live.path, live.coords);
+      add("label", label, { label, layerId, hunkId: dh.hunkId });
+      add("hunk", dh.hunkId, { label, layerId, hunkId: dh.hunkId });
+    }
+    if (!orderSeen.has(layer.order)) {
+      orderSeen.add(layer.order);
+      const lower = `layer ${layer.order}`;
+      const upper = `Layer ${layer.order}`;
+      add("label", lower, { label: lower, layerId: layer.id, hunkId: null });
+      add("label", upper, { label: upper, layerId: layer.id, hunkId: null });
+    }
+    if (!layer.isVirtual) {
+      add("layer", layer.id, { label: layerLabel(layer.order), layerId: layer.id, hunkId: null });
+    }
+    for (const move of layer.moves) {
+      const a = move.from.start_line;
+      const b = move.from.end_line;
+      const label =
+        a === b ? `moved block ${move.from.file} line ${a}` : `moved block ${move.from.file} lines ${a}-${b}`;
+      add("move", move.id, { label, layerId: layer.id, hunkId: null });
+    }
+  }
+
+  const findings = model.findings ?? [];
+  for (const finding of findings) {
+    const owner = model.layers.find((l) => l.id === finding.layer_id);
+    let hunkId: string | null = null;
+    if (owner) {
+      const loc = finding.location;
+      for (const dh of owner.hunks) {
+        if (dh.hunk && dh.hunk.path === loc.file && hunkContains(dh.hunk, loc.side, loc.start_line)) {
+          hunkId = dh.hunkId;
+          break;
+        }
+      }
+    }
+    add("finding", finding.id, {
+      label: `the "${cut60(finding.title)}" finding`,
+      layerId: finding.layer_id,
+      hunkId,
+    });
+  }
+
+  for (const cohort of model.cohorts) {
+    if (cohort.id === undefined) continue;
+    add("cohort", cohort.id, { label: `the "${cut60(cohort.title)}" group`, layerId: null, hunkId: null });
+  }
+
+  return {
+    candidates,
+    resolve: (kind, id) => map.get(resolveKey(kind, id)) ?? null,
+  };
+}
+
+function stripEmphasis(text: string): string {
+  const noBold = text.replace(/\*\*([^*]+)\*\*/g, "$1");
+  return noBold.replace(/__([^_]+)__/g, (whole, inner: string) => (/\s/.test(inner) ? inner : whole));
+}
+
+function capitalize(label: string, sentenceStart: boolean): string {
+  if (!sentenceStart || !CAP_RE.test(label)) return label;
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function fullCandidate(index: RefIndex, value: string): Resolution | null {
+  for (const kind of PRECEDENCE) {
+    const res = index.resolve(kind, value);
+    if (res !== null) return res;
+  }
+  return null;
+}
+
+export function tokenizeRefs(text: string, index: RefIndex | null): RefToken[] {
+  const tokens: RefToken[] = [];
+  const pushText = (value: string): void => {
+    if (value.length === 0) return;
+    const last = tokens[tokens.length - 1];
+    if (last && last.kind === "text") last.text += value;
+    else tokens.push({ kind: "text", text: value });
+  };
+
+  for (const span of splitCodeSpans(text)) {
+    if (span.type === "code") {
+      if (index === null) {
+        tokens.push({ kind: "code", text: span.value });
+        continue;
+      }
+      const full = fullCandidate(index, span.value);
+      if (full !== null) {
+        if (full.layerId === null) pushText(capitalize(full.label, false));
+        else tokens.push({ kind: "ref", label: full.label, layerId: full.layerId, hunkId: full.hunkId });
+        continue;
+      }
+      const replaced = span.value.replace(hunkIdTokenRe(), (m) => {
+        const res = index.resolve("hunk", m);
+        return res ? res.label : "another change";
+      });
+      tokens.push({ kind: "code", text: replaced });
+      continue;
+    }
+
+    const cleaned = stripEmphasis(span.value);
+    if (index === null) {
+      pushText(cleaned);
+      continue;
+    }
+    for (const tok of scanIdRefs(cleaned, index.candidates)) {
+      if (tok.type === "text") {
+        pushText(tok.value);
+      } else if (tok.type === "unknown-hunk") {
+        pushText("another change");
+      } else {
+        const res = index.resolve(tok.kind, tok.id);
+        if (res === null || res.layerId === null) {
+          pushText(capitalize(res ? res.label : tok.raw, tok.sentenceStart));
+        } else {
+          tokens.push({
+            kind: "ref",
+            label: capitalize(res.label, tok.sentenceStart),
+            layerId: res.layerId,
+            hunkId: res.hunkId,
+          });
+        }
+      }
+    }
+  }
+
+  return tokens;
+}
