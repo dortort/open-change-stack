@@ -34,7 +34,7 @@ export function FileSection({
   onCommentHunk,
 }: FileSectionProps): React.JSX.Element {
   const { setHunksViewed } = useWorkspaceActions();
-  const { fetchFileLines } = useWorkspaceEnv();
+  const { fetchFileLines, filesByPath } = useWorkspaceEnv();
   const [collapsed, setCollapsed] = useState(false);
   const [fetched, setFetched] = useState<{ lines: string[] | null; failed: boolean }>({ lines: null, failed: false });
   const fetchingRef = useRef(false);
@@ -60,10 +60,16 @@ export function FileSection({
   const staleHunks = file.hunks.filter((h) => h.hunk === null);
   const liveParsed = liveHunks.map((h) => h.hunk).filter((h): h is ParsedHunk => h !== null);
 
+  const envFile = filesByPath.get(file.path);
+  const gapFile = envFile
+    ? { status: envFile.status, isBinary: envFile.isBinary, hunks: envFile.hunks }
+    : file.status !== null
+      ? { status: file.status, isBinary: file.isBinary, hunks: liveParsed }
+      : null;
   const gaps =
-    file.status !== null && liveParsed.length > 0
+    gapFile && liveParsed.length > 0
       ? fileGaps(
-          { status: file.status, isBinary: file.isBinary, hunks: liveParsed },
+          gapFile,
           liveParsed.map((h) => h.id),
         )
       : [];
