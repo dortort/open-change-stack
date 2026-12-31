@@ -1161,6 +1161,44 @@ describe("Stage D step 3a: layer-count guard", () => {
     expect(zero?.note).toContain("Shared hunk zero note");
   });
 
+  test("a merged layer keeps a later valid diagram over an earlier invalid one", async () => {
+    const n = 11;
+    const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
+    const ids = [...bigDiff.manifest.keys()];
+    const invalidSrc = "flowchart TD\n BADBADBAD";
+    const validSrc = "flowchart TD\n A-->B";
+    const diagram = (src: string) => ({ type: "flowchart" as const, title: "Flow", mermaid: src, node_links: [] });
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "Cohort", intent: "intent" }];
+    llm.layers = ids.map((id, i) => ({
+      id: `L${i}`,
+      cohort_id: "c1",
+      order: i + 1,
+      title: `Layer ${i}`,
+      rationale: "rationale",
+      risk: "low",
+      diagram: i === 0 ? diagram(invalidSrc) : i === 1 ? diagram(validSrc) : null,
+      hunks: [{ hunk_id: id, note: null, focus_lines: null }],
+    })) as unknown as LlmOutput["layers"];
+    const selective: MermaidEvaluator = {
+      async evaluate(d) {
+        return d.mermaid !== invalidSrc;
+      },
+    };
+    const candidate = mergeArtifact({
+      llm,
+      diff: bigDiff,
+      snapshot: GATEWAY_META,
+      model: "m",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
+    const { artifact } = await verifyArtifact(candidate, { diff: bigDiff, mermaid: selective });
+    const l0 = artifact.layers.find((l) => l.id === "L0");
+    expect(l0?.diagram?.mermaid).toBe(validSrc);
+  });
+
   test("ten or fewer layers are left untouched", async () => {
     const n = 9;
     const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
