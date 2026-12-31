@@ -1047,6 +1047,77 @@ describe("Stage D step 3a: layer-count guard", () => {
     }
   });
 
+  test("layers are only merged within a shared cohort", async () => {
+    const n = 12;
+    const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
+    const ids = [...bigDiff.manifest.keys()];
+    const llm = baseLlm();
+    llm.cohorts = [
+      { id: "cA", order: 1, title: "A", intent: "intent" },
+      { id: "cB", order: 2, title: "B", intent: "intent" },
+    ];
+    llm.layers = ids.map((id, i) => ({
+      id: `L${i}`,
+      cohort_id: i < 6 ? "cA" : "cB",
+      order: i + 1,
+      title: `Layer ${i}`,
+      rationale: "rationale",
+      risk: "low",
+      diagram: null,
+      hunks: [{ hunk_id: id, note: null, focus_lines: null }],
+    })) as unknown as LlmOutput["layers"];
+    const candidate = mergeArtifact({
+      llm,
+      diff: bigDiff,
+      snapshot: GATEWAY_META,
+      model: "m",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
+    const { artifact } = await verifyArtifact(candidate, { diff: bigDiff, mermaid: keepAll });
+    expect(artifact.layers.length).toBeLessThanOrEqual(7);
+    expect(artifact.layers.flatMap((l) => l.hunks.map((h) => h.hunk_id))).toEqual(ids);
+    const cohortsUsed = new Set(artifact.layers.filter((l) => !l.is_fallback).map((l) => l.cohort_id));
+    expect(cohortsUsed).toEqual(new Set(["cA", "cB"]));
+  });
+
+  test("a note on a merged duplicate hunk reference is folded into the survivor", async () => {
+    const n = 11;
+    const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
+    const ids = [...bigDiff.manifest.keys()];
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "Cohort", intent: "intent" }];
+    llm.layers = ids.map((id, i) => ({
+      id: `L${i}`,
+      cohort_id: "c1",
+      order: i + 1,
+      title: `Layer ${i}`,
+      rationale: "rationale",
+      risk: "low",
+      diagram: null,
+      hunks:
+        i === 1
+          ? [
+              { hunk_id: ids[1] as string, note: null, focus_lines: null },
+              { hunk_id: ids[0] as string, note: "Shared hunk zero note.", focus_lines: null },
+            ]
+          : [{ hunk_id: id, note: null, focus_lines: null }],
+    })) as unknown as LlmOutput["layers"];
+    const candidate = mergeArtifact({
+      llm,
+      diff: bigDiff,
+      snapshot: GATEWAY_META,
+      model: "m",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
+    const { artifact } = await verifyArtifact(candidate, { diff: bigDiff, mermaid: keepAll });
+    const zero = artifact.layers.flatMap((l) => l.hunks).find((h) => h.hunk_id === ids[0]);
+    expect(zero?.note).toContain("Shared hunk zero note");
+  });
+
   test("ten or fewer layers are left untouched", async () => {
     const n = 9;
     const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
