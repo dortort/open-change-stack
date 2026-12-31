@@ -33,7 +33,7 @@ const STALE_SCOPE_FILE =
 const STALE_SCOPE_TEXT = /\buses:|\b[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+|\bnpm\b/i;
 
 const STALE_CLAIM_PATTERNS: RegExp[] = [
-  /\b(?:version|release|tag|v\d+(?:\.\d+){0,2})\b[^.;]{0,80}?\b(?:does\s+not|doesn't|did\s+not|do\s+not|don't|has\s+not\s+been|hasn't\s+been|have\s+not\s+been|is\s+not|isn't|was\s+never)\s+(?:yet\s+)?(?:exist|released|published)\b/i,
+  /\b(?:version|release|tag|action|package|v\d+(?:\.\d+){0,2})\b[^.;]{0,80}?\b(?:does\s+not|doesn't|did\s+not|do\s+not|don't|has\s+not\s+been|hasn't\s+been|have\s+not\s+been|is\s+not|isn't|was\s+never)\s+(?:yet\s+)?(?:exist|released|published)\b/i,
   /\b(?:non-?existent|unreleased|unpublished|fictional)\s+(?:version|release|tag|action|package)\b/i,
   /\b(?:latest|newest|current)\s+(?:stable\s+)?(?:version|release)\s+(?:is|was)\s+v?\d/i,
 ];
