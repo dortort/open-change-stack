@@ -398,23 +398,28 @@ describe("publishArtifact lean fallback (AA67 g)", () => {
     expect(stored.layers[0]?.hunks[0]?.complexity).toBe("high");
   });
 
-  it("auto: a 403 on the ref write falls back to lean inline with the 403 warning", async () => {
+  it.each([403, 404])("auto: a %i on the ref write falls back to lean inline with that status", async (status) => {
     const artifact = overByNotes();
     const { deps, fake } = makeDeps({
       comments: { [PR]: [] },
-      failures: [{ method: "POST", path: /\/git\/blobs/, status: 403 }],
+      failures: [{ method: "POST", path: /\/git\/blobs/, status }],
     });
     const outcome = await publishArtifact(deps, { prNumber: PR, artifact, storageMode: "auto" });
     expect(outcome.tier).toBe("inline");
     expect(outcome.warnings).toContain(
-      "The payload ref could not be written (HTTP 403), so the walkthrough was embedded without hunk notes.",
+      `The payload ref could not be written (HTTP ${status}), so the walkthrough was embedded without hunk notes.`,
     );
     expect(fake.state.refs.size).toBe(0);
     const body = fake.state.comments.get(PR)?.at(-1)?.body ?? "";
     const envelope = extractEnvelopeFromMarkdown(body);
     if (envelope?.mode !== "inline") throw new Error("expected an inline envelope");
     const decoded = await decodeArtifact(envelope.data);
-    expect(decoded.layers[0]?.hunks[0]?.note).toBeUndefined();
+    for (const layer of decoded.layers) {
+      for (const h of layer.hunks) {
+        expect(h.note).toBeUndefined();
+        expect(h.complexity).toBeUndefined();
+      }
+    }
   });
 
   it("auto: a 500 on the ref write propagates", async () => {
