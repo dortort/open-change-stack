@@ -77,3 +77,25 @@ test("full screen opens an in-shadow overlay with unique ids and Esc closes it (
   await expect(overlay).toHaveCount(0);
   await expect(page.locator('[data-testid="ocs-center"]')).toBeVisible();
 });
+
+test("switching layers that share a diagram unbinds nodes the new layer does not link (I4)", async ({ context }) => {
+  const artifact = sampleArtifact();
+  const policy = artifact.layers.find((l) => l.id === "layer-policy");
+  const core = artifact.layers.find((l) => l.id === "layer-core");
+  if (!policy || !core) throw new Error("fixture missing layers");
+  const mermaid = "flowchart TD\n  rate_limiter[Rate limiter] --> store[Store]";
+  policy.diagram = { type: "flowchart", title: "flow", mermaid, node_links: { rate_limiter: ["h_5d294a9d3784"] } };
+  core.diagram = { type: "flowchart", title: "flow", mermaid, node_links: { store: ["h_e3c6f286966c"] } };
+
+  await routeGitHub(context, { prPageHtml: await pageWithArtifact(artifact) });
+  const page = await context.newPage();
+  await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
+  await expect(page.locator('[data-ocs-node="rate_limiter"]')).toHaveCount(1);
+
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+  await expect(page.locator('[data-ocs-node="store"]')).toHaveCount(1);
+  // rate_limiter is not linked by layer-core, so it must no longer be bound
+  await expect(page.locator('[data-ocs-node="rate_limiter"]')).toHaveCount(0);
+  await page.locator('[data-testid="ocs-diagram"] g.node', { hasText: "Rate limiter" }).first().dispatchEvent("click");
+  await expect(page.locator('[data-pulse="1"]')).toHaveCount(0);
+});

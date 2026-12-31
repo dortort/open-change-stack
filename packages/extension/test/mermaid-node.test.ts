@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { bindSequenceNodes, extractMermaidNodeId, mermaidNodePrefix } from "../src/ui/mermaid-node.ts";
+import { bindGraphNodes, bindSequenceNodes, extractMermaidNodeId, mermaidNodePrefix } from "../src/ui/mermaid-node.ts";
 
 describe("mermaidNodePrefix", () => {
   it("builds the per-type prefix anchored on the render id", () => {
@@ -67,13 +67,15 @@ describe("bindSequenceNodes", () => {
     return root;
   }
 
+  const bubblingClick = (): Event => new Event("click", { bubbles: true });
+
   it("binds a plain participant by its name and text", () => {
     const root = actorRoot([{ text: "Client", name: "Client" }]);
     const onNode = vi.fn();
     bindSequenceNodes(root, { Client: ["h1"] }, "sequenceDiagram\n  participant Client", onNode);
     const el = root.querySelector("text.actor");
     expect(el?.getAttribute("data-ocs-node")).toBe("Client");
-    el?.dispatchEvent(new Event("click"));
+    el?.dispatchEvent(bubblingClick());
     expect(onNode).toHaveBeenCalledWith("h1");
   });
 
@@ -90,7 +92,7 @@ describe("bindSequenceNodes", () => {
     bindSequenceNodes(root, { L: ["h2"] }, "sequenceDiagram\n  participant L as Limiter", onNode);
     const el = root.querySelector("text.actor");
     expect(el?.getAttribute("data-ocs-node")).toBe("L");
-    el?.dispatchEvent(new Event("click"));
+    el?.dispatchEvent(bubblingClick());
     expect(onNode).toHaveBeenCalledWith("h2");
   });
 
@@ -99,5 +101,54 @@ describe("bindSequenceNodes", () => {
     bindSequenceNodes(root, { Client: ["h1"] }, "sequenceDiagram\n  participant Client", vi.fn());
     const text = root.querySelector("text.actor");
     expect(text?.parentElement?.getAttribute("data-ocs-node")).toBe("Client");
+  });
+
+  it("fires onNode exactly once per actor click even when two actors share a display alias", () => {
+    const root = actorRoot([
+      { text: "Shared", name: "A" },
+      { text: "Shared", name: "B" },
+    ]);
+    const onNode = vi.fn();
+    bindSequenceNodes(
+      root,
+      { A: ["hA"], B: ["hB"] },
+      "sequenceDiagram\n  participant A as Shared\n  participant B as Shared",
+      onNode,
+    );
+    const texts = root.querySelectorAll("text.actor");
+    expect(texts[0]?.getAttribute("data-ocs-node")).toBe("A");
+    expect(texts[1]?.getAttribute("data-ocs-node")).toBe("B");
+    texts[0]?.dispatchEvent(bubblingClick());
+    expect(onNode).toHaveBeenCalledTimes(1);
+    expect(onNode).toHaveBeenCalledWith("hA");
+  });
+
+  it("removes listeners and attributes when the returned cleanup runs", () => {
+    const root = actorRoot([{ text: "Client", name: "Client" }]);
+    const onNode = vi.fn();
+    const cleanup = bindSequenceNodes(root, { Client: ["h1"] }, "sequenceDiagram\n  participant Client", onNode);
+    cleanup();
+    const el = root.querySelector("text.actor");
+    expect(el?.getAttribute("data-ocs-node")).toBeNull();
+    expect(el?.parentElement?.getAttribute("data-ocs-node")).toBeNull();
+    el?.dispatchEvent(bubblingClick());
+    expect(onNode).not.toHaveBeenCalled();
+  });
+});
+
+describe("bindGraphNodes cleanup", () => {
+  it("removes the handler and attributes when the cleanup runs", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<g class="node">X</g>';
+    const onNode = vi.fn();
+    const node = root.querySelector("g.node");
+    const cleanup = bindGraphNodes(root, { type: "flowchart", node_links: { X: ["hX"] } }, "render-0", onNode);
+    expect(node?.getAttribute("data-ocs-node")).toBe("X");
+    node?.dispatchEvent(new Event("click", { bubbles: true }));
+    expect(onNode).toHaveBeenCalledTimes(1);
+    cleanup();
+    expect(node?.getAttribute("data-ocs-node")).toBeNull();
+    node?.dispatchEvent(new Event("click", { bubbles: true }));
+    expect(onNode).toHaveBeenCalledTimes(1);
   });
 });
