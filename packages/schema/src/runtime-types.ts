@@ -44,4 +44,9 @@ export interface VerifierReport {
   truncatedFields: string[];
   droppedSuggestionIds: string[];
   quotedCodeRemovedFields: string[];
+  refutedFindingIds: string[];
+  staleClaimFindingIds: string[];
+  humanizedFields: string[];
+  droppedDependsOn: string[];
+  backfilledNoteHunkIds: string[];
 }
