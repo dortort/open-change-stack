@@ -7,7 +7,14 @@ import type {
   SemanticMove,
   VerifierReport,
 } from "@open-changestack/schema";
-import { hunkIdTokenRe, hunkLabel, layerLabel, scanIdRefs, splitCodeSpans, STRING_LIMITS } from "@open-changestack/schema";
+import {
+  hunkIdTokenRe,
+  hunkLabel,
+  layerLabel,
+  STRING_LIMITS,
+  scanIdRefs,
+  splitCodeSpans,
+} from "@open-changestack/schema";
 import { MAX_LIST_ITEM_CHARS, PROSE_LIMITS } from "../constants.ts";
 import { stripQuotedCode, stripQuotedCodeJoint, truncateToLimit } from "./normalize.ts";
 
@@ -47,7 +54,10 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
 
   const layerLabelMap = new Map<string, string>();
   for (const [orig, final] of layerIdRemap) {
-    layerLabelMap.set(orig, finalLayerOrderById.has(final) ? layerLabel(finalLayerOrderById.get(final) as number) : "another layer");
+    layerLabelMap.set(
+      orig,
+      finalLayerOrderById.has(final) ? layerLabel(finalLayerOrderById.get(final) as number) : "another layer",
+    );
   }
   for (const [id, order] of finalLayerOrderById) {
     if (!layerLabelMap.has(id)) layerLabelMap.set(id, layerLabel(order));
@@ -137,7 +147,13 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
     return out;
   };
 
-  const finalizeField = (original: string, singleLine: boolean, limit: number, key: string, phase: "A" | "B"): string => {
+  const finalizeField = (
+    original: string,
+    singleLine: boolean,
+    limit: number,
+    key: string,
+    phase: "A" | "B",
+  ): string => {
     let out = humanizeField(original, singleLine, phase);
     out = truncateToLimit(out, limit).value;
     out = stripQuotedCode(out, quoteLines).value;
@@ -188,7 +204,13 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
   });
   artifact.layers.forEach((layer, i) => {
     layer.title = finalizeField(layer.title, true, PROSE_LIMITS.layerTitle, `layers[${i}].title`, "B");
-    layer.rationale = finalizeField(layer.rationale, false, STRING_LIMITS["layers[].rationale"], `layers[${i}].rationale`, "B");
+    layer.rationale = finalizeField(
+      layer.rationale,
+      false,
+      STRING_LIMITS["layers[].rationale"],
+      `layers[${i}].rationale`,
+      "B",
+    );
     if (layer.diagram !== null) {
       layer.diagram.title = finalizeField(
         layer.diagram.title,

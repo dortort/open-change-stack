@@ -11,8 +11,8 @@ import { hunkLabel, parseUnifiedDiff } from "@open-changestack/schema";
 import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
 import { MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES, PROSE_LIMITS } from "../src/constants.ts";
-import { mergeArtifact } from "../src/merge.ts";
 import type { HunkSummary } from "../src/llm/synthesizer.ts";
+import { mergeArtifact } from "../src/merge.ts";
 import { type HumanizeContext, humanizeArtifact } from "../src/verifier/humanize.ts";
 import { createMermaidEvaluator, type MermaidEvaluator, verifyArtifact } from "../src/verifier.ts";
 
@@ -401,9 +401,7 @@ describe("Stage D step 10a: depends_on", () => {
     const { artifact, report } = await verify(llm);
     const b = artifact.layers.find((l) => l.id === "L2");
     expect(b?.depends_on).toEqual(["layer-llm-1"]);
-    expect(report.droppedDependsOn).toEqual(
-      expect.arrayContaining(["L2->L2", "L2->L3-forward", "L2->ghost"]),
-    );
+    expect(report.droppedDependsOn).toEqual(expect.arrayContaining(["L2->L2", "L2->L3-forward", "L2->ghost"]));
     expect(report.droppedDependsOn).not.toContain("L2->layer-generated");
   });
 });
@@ -627,7 +625,12 @@ function mkArtifact(p: ArtifactParts): ChangeStackArtifactV1 {
       risk_level: "low",
       blast_radius: { affected_modules: [], upstream_callers: [], breaking_risks: p.breakingRisks ?? [] },
     },
-    cohorts: (p.cohorts ?? []).map((c, i) => ({ id: c.id, order: i + 1, title: c.title, intent: c.intent ?? "intent" })),
+    cohorts: (p.cohorts ?? []).map((c, i) => ({
+      id: c.id,
+      order: i + 1,
+      title: c.title,
+      intent: c.intent ?? "intent",
+    })),
     layers: layers as unknown as ChangeStackArtifactV1["layers"],
     findings: (p.findings ?? []).map((f) => ({
       id: f.id,
@@ -642,7 +645,10 @@ function mkArtifact(p: ArtifactParts): ChangeStackArtifactV1 {
   };
 }
 
-function runHumanize(artifact: ChangeStackArtifactV1, ctx: Partial<HumanizeContext> & { manifest: Map<string, ParsedHunk> }) {
+function runHumanize(
+  artifact: ChangeStackArtifactV1,
+  ctx: Partial<HumanizeContext> & { manifest: Map<string, ParsedHunk> },
+) {
   const report = emptyReport();
   humanizeArtifact(artifact, {
     manifest: ctx.manifest,

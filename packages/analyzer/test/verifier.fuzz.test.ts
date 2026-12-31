@@ -9,8 +9,8 @@ import {
 } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
 import { PROSE_LIMITS } from "../src/constants.ts";
-import { mergeArtifact } from "../src/merge.ts";
 import type { HunkSummary } from "../src/llm/synthesizer.ts";
+import { mergeArtifact } from "../src/merge.ts";
 import { createMermaidEvaluator, type MermaidEvaluator, verifyArtifact } from "../src/verifier.ts";
 
 let diff: ParsedDiff;
@@ -148,8 +148,7 @@ function randomLlm(rng: () => number): LlmOutput {
       title: rng() < 0.2 ? "x".repeat(300) : `Layer ${i} ${noise(rng)}`,
       rationale: `rationale ${noise(rng)} ${"word ".repeat(Math.floor(rng() * 20))}`,
       risk: pick(rng, RISKS),
-      depends_on:
-        rng() < 0.5 ? null : Array.from({ length: Math.floor(rng() * 5) }, () => pick(rng, DEPENDS_POOL)),
+      depends_on: rng() < 0.5 ? null : Array.from({ length: Math.floor(rng() * 5) }, () => pick(rng, DEPENDS_POOL)),
       diagram:
         rng() < 0.25
           ? {
