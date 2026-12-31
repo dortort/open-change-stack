@@ -6,6 +6,8 @@ The artifact stores structure, coordinates, ids and prose. It never stores file 
 
 A machine-readable JSON Schema is generated from the same definitions by the schema package's build and published with this site, at [`changestack-artifact-v1.schema.json`](https://open-change-stack.dortort.dev/changestack-artifact-v1.schema.json). The tables below describe the same shape in prose.
 
+The 1.1.0 Action adds four optional keys and nothing else: `overview.summary`, `overview.key_points`, `layers[].depends_on` and `layers[].hunks[].complexity`. Each is optional, so `schema_version` stays `"1.0"` and an older reader simply ignores the keys it does not know, while a 1.1.0 reader falls back to the narrative and shows a hunk as "Unrated" when the keys are absent. The published JSON Schema sets `additionalProperties: false`, so an external validator that pins the generated file rejects a 1.1.0 artifact until it refreshes the schema; the extension and the Action do not use that file to validate and are unaffected.
+
 ## Top level
 
 ```json
@@ -50,7 +52,9 @@ The head SHA in the snapshot must equal the SHA in the transport envelope; a mis
 | Field | Type | Notes |
 |---|---|---|
 | `headline` | string, ≤ 140 | One-line summary. |
-| `narrative` | string, ≤ 2000 | The prose walkthrough. |
+| `narrative` | string, ≤ 2000 | The prose walkthrough. Always present; the Action composes it from the summary and key points when it has them. |
+| `summary` | string, ≤ 1000, optional | A plain-language summary of the change. Absent on an older artifact; a 1.1.0 reader then falls back to the narrative. |
+| `key_points` | string array (≤ 10 of ≤ 300), optional | Short points a reviewer must know. Absent on an older artifact. |
 | `risk_level` | `low` / `medium` / `high` | Overall risk. |
 | `blast_radius.affected_modules` | string array | Modules the change touches. |
 | `blast_radius.upstream_callers` | string array | Callers outside the diff (checkout mode only). |
@@ -78,6 +82,7 @@ A synthetic `cohort-other` ("Other changes") is added only when a deterministic 
 | `rationale` | string, ≤ 600 | Why these hunks belong together. |
 | `risk` | `low` / `medium` / `high` | Layer risk. |
 | `is_fallback` | boolean | True for the "Remaining Changes" fallback layer. |
+| `depends_on` | string array (≤ 20 layer ids), optional | Earlier layers whose changes this layer builds on. Only lower-order layers are kept; set on LLM layers only. |
 | `diagram` | object or `null` | A Mermaid diagram, or null. |
 | `hunks` | array, at least 1 | References to the hunks in this layer. |
 
@@ -87,7 +92,8 @@ A synthetic `cohort-other` ("Other changes") is added only when a deterministic 
 |---|---|---|
 | `hunk_id` | string matching `h_` + 12 hex | The stable hunk id. |
 | `file` | string | The post-image path. |
-| `note` | string, ≤ 280, optional | A per-hunk note. |
+| `note` | string, ≤ 280, optional | A per-hunk note, summarising what the hunk changes. |
+| `complexity` | `low` / `medium` / `high`, optional | The hunk's review complexity. The enum is closed: a 1.1.0 reader rejects any other value, so a new rating would need a new key. |
 | `focus_lines` | integer array, ≤ 10, optional | Lines to draw attention to; values outside the hunk are dropped. |
 
 ### `layers[].diagram`
