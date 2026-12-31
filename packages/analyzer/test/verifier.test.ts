@@ -10,7 +10,7 @@ import type {
 import { parseUnifiedDiff, STRING_LIMITS } from "@open-changestack/schema";
 import { fixturePath, GATEWAY_META, gatewayIsLinguistGenerated } from "@open-changestack/test-support";
 import { beforeAll, describe, expect, test } from "vitest";
-import { MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES, PROSE_LIMITS } from "../src/constants.ts";
+import { MAX_LIST_ITEM_CHARS, MAX_SUGGESTION_CHARS, MAX_SUGGESTION_LINES, PROSE_LIMITS } from "../src/constants.ts";
 import type { HunkSummary } from "../src/llm/synthesizer.ts";
 import { mergeArtifact } from "../src/merge.ts";
 import { type HumanizeContext, humanizeArtifact } from "../src/verifier/humanize.ts";
@@ -99,6 +99,31 @@ describe("Stage D step 1: sanitize", () => {
     expect(artifact.overview.headline).toHaveLength(140);
     expect(artifact.overview.headline.endsWith("…")).toBe(true);
     expect(report.truncatedFields).toContain("overview.headline");
+  });
+
+  test("over-limit key points and breaking risks are truncated word-aware, not mid-word", async () => {
+    const llm = baseLlm();
+    llm.layers = [layer({})];
+    const keyPoint = `${"word ".repeat(39)}\`src/alpha.ts\` and more words padding well beyond the two hundred character key point limit now`;
+    expect(keyPoint.length).toBeGreaterThanOrEqual(260);
+    const risk = "word ".repeat(60).trim();
+    expect(risk.length).toBeGreaterThan(MAX_LIST_ITEM_CHARS);
+    llm.overview.key_points = [keyPoint];
+    llm.overview.breaking_risks = [risk];
+    const { artifact, report } = await verify(llm);
+
+    const kp = (artifact.overview.key_points ?? [])[0] ?? "";
+    expect(kp.length).toBeLessThanOrEqual(PROSE_LIMITS.keyPoint);
+    expect(kp.endsWith("…")).toBe(true);
+    expect(kp.replace(/…$/, "").trimEnd()).toMatch(/\w$/);
+    expect(kp.includes("`src/alpha.ts`") || !kp.includes("src/alpha")).toBe(true);
+    expect(report.truncatedFields).toContain("overview.key_points");
+
+    const br = (artifact.overview.blast_radius.breaking_risks ?? [])[0] ?? "";
+    expect(br.length).toBeLessThanOrEqual(MAX_LIST_ITEM_CHARS);
+    expect(br.endsWith("…")).toBe(true);
+    expect(br.replace(/…$/, "").trimEnd()).toMatch(/\w$/);
+    expect(report.truncatedFields).toContain("overview.breaking_risks");
   });
 
   test("I2: oversize suggestion_code is removed, not truncated", async () => {
