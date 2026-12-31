@@ -1,6 +1,6 @@
 import type { ParsedHunk, SemanticMove } from "@open-changestack/schema";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useRef, useState } from "react";
 import { fileGaps } from "../../shared/context-gaps.ts";
 import { Badge } from "../components/ui/badge.tsx";
 import { Button } from "../components/ui/button.tsx";
@@ -8,7 +8,7 @@ import { Checkbox } from "../components/ui/checkbox.tsx";
 import { HunkView } from "../HunkView.tsx";
 import { languageForPath } from "../highlight.ts";
 import type { DisplayFileGroup } from "../model.ts";
-import { useWorkspaceActions } from "../workspace-context.tsx";
+import { useWorkspaceActions, useWorkspaceEnv } from "../workspace-context.tsx";
 import { GapRow } from "./GapRow.tsx";
 import type { DiffMode } from "./useDiffMode.ts";
 
@@ -34,7 +34,19 @@ export function FileSection({
   onCommentHunk,
 }: FileSectionProps): React.JSX.Element {
   const { setHunksViewed } = useWorkspaceActions();
+  const { fetchFileLines } = useWorkspaceEnv();
   const [collapsed, setCollapsed] = useState(false);
+  const [fetched, setFetched] = useState<{ lines: string[] | null; failed: boolean }>({ lines: null, failed: false });
+  const fetchingRef = useRef(false);
+
+  const ensureFetch = useCallback((): void => {
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
+    void fetchFileLines(file.path).then(
+      (res) => setFetched(res.ok ? { lines: res.lines, failed: false } : { lines: null, failed: true }),
+      () => setFetched({ lines: null, failed: true }),
+    );
+  }, [fetchFileLines, file.path]);
 
   const groupHunkIds = file.hunks.map((h) => h.hunkId);
   const allViewed = groupHunkIds.length > 0 && groupHunkIds.every((id) => viewed.has(id));
@@ -78,7 +90,7 @@ export function FileSection({
             checked={allViewed}
             onCheckedChange={() => setHunksViewed(groupHunkIds, !allViewed)}
             data-testid={`ocs-file-viewed-${index}`}
-            aria-label={`Mark ${file.path} viewed`}
+            aria-label={`Mark all changes in ${file.path} viewed`}
           />
           Viewed
         </span>
@@ -99,7 +111,16 @@ export function FileSection({
             const before = gapsBefore.get(h.hunkId);
             return (
               <Fragment key={h.hunkId}>
-                {before ? <GapRow gap={before} path={file.path} language={language} /> : null}
+                {before ? (
+                  <GapRow
+                    gap={before}
+                    language={language}
+                    mode={mode}
+                    lines={fetched.lines}
+                    failed={fetched.failed}
+                    onExpand={ensureFetch}
+                  />
+                ) : null}
                 <HunkView
                   hunk={h}
                   viewed={viewed.has(h.hunkId)}
@@ -112,7 +133,16 @@ export function FileSection({
               </Fragment>
             );
           })}
-          {gapAfter ? <GapRow gap={gapAfter} path={file.path} language={language} /> : null}
+          {gapAfter ? (
+            <GapRow
+              gap={gapAfter}
+              language={language}
+              mode={mode}
+              lines={fetched.lines}
+              failed={fetched.failed}
+              onExpand={ensureFetch}
+            />
+          ) : null}
           {staleHunks.map((h) => (
             <HunkView
               key={h.hunkId}

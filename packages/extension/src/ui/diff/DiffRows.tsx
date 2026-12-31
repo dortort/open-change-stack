@@ -1,5 +1,5 @@
 import type { ParsedLine } from "@open-changestack/schema";
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 import { highlightToHtml } from "../highlight.ts";
 import { isFocusLine } from "../model.ts";
 
@@ -14,19 +14,27 @@ export interface UnifiedRowProps {
   focus?: boolean;
 }
 
-export function UnifiedRow({ kind, oldNo, newNo, content, language, focus }: UnifiedRowProps): React.JSX.Element {
+export const UnifiedRow = memo(function UnifiedRow({
+  kind,
+  oldNo,
+  newNo,
+  content,
+  language,
+  focus,
+}: UnifiedRowProps): React.JSX.Element {
   const marker = kind === "add" ? "+" : kind === "del" ? "-" : "";
   const kindClass = kind === "add" ? "ocs-row-add" : kind === "del" ? "ocs-row-del" : "";
+  const html = useMemo(() => highlightToHtml(content, language), [content, language]);
   return (
     <div className={`ocs-urow ${kindClass} ${focus ? "ocs-row-focus" : ""}`.trim()}>
       <span className="ocs-unum ocs-tnum">{kind === "add" ? "" : (oldNo ?? "")}</span>
       <span className="ocs-unum ocs-tnum">{kind === "del" ? "" : (newNo ?? "")}</span>
       <span className="ocs-umark">{marker}</span>
       {/* biome-ignore lint/security/noDangerouslySetInnerHtml: highlight.js escapes source before adding spans */}
-      <span className="ocs-ucode" dangerouslySetInnerHTML={{ __html: highlightToHtml(content, language) }} />
+      <span className="ocs-ucode" dangerouslySetInnerHTML={{ __html: html }} />
     </div>
   );
-}
+});
 
 interface DiffRowsProps {
   hunkId: string;

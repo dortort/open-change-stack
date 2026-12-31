@@ -1,4 +1,5 @@
 import type { SemanticMove } from "@open-changestack/schema";
+import { useMemo } from "react";
 import { Badge } from "./components/ui/badge.tsx";
 import { Button } from "./components/ui/button.tsx";
 import { Checkbox } from "./components/ui/checkbox.tsx";
@@ -29,14 +30,13 @@ export function HunkView({
   onComment,
 }: HunkViewProps): React.JSX.Element {
   const live = hunk.hunk;
-  const oldSidePath = live ? (live.oldPath ?? live.path) : hunk.file;
-  const headPath = live ? live.path : hunk.file;
-  const lines =
-    live && moves.length > 0
-      ? live.lines.filter((l) => !isMovedLine(l, moves, oldSidePath, headPath))
-      : (live?.lines ?? []);
+  const lines = useMemo(() => {
+    if (!live) return [];
+    const oldSidePath = live.oldPath ?? live.path;
+    return moves.length > 0 ? live.lines.filter((l) => !isMovedLine(l, moves, oldSidePath, live.path)) : live.lines;
+  }, [live, moves]);
   const language = languageForPath(hunk.file);
-  const focus = new Set(hunk.focusLines ?? []);
+  const focus = useMemo(() => new Set(hunk.focusLines ?? []), [hunk.focusLines]);
   const focusNewLines = live ? live.coords.newLines : 0;
 
   return (
