@@ -3,11 +3,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { LegacyArtifactV1_0Schema } from "../../test-support/src/legacy-v1_0-schema.ts";
-import { ChangeStackArtifactV1Schema, hunkLabel, parseUnifiedDiff } from "../src/index.ts";
+import { type ChangeStackArtifactV1, ChangeStackArtifactV1Schema, hunkLabel, parseUnifiedDiff } from "../src/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturesDir = join(here, "..", "..", "test-support", "fixtures");
-const fixture = (name: string) => JSON.parse(readFileSync(join(fixturesDir, name), "utf8"));
+const fixture = (name: string): ChangeStackArtifactV1 =>
+  JSON.parse(readFileSync(join(fixturesDir, name), "utf8")) as ChangeStackArtifactV1;
 
 const sample = fixture("sample.artifact.json");
 const sampleV1_1 = fixture("sample-v1_1.artifact.json");
@@ -36,8 +37,11 @@ describe("v1.0 / v1.1.0 compatibility", () => {
   });
 
   it("rejects an unknown complexity value", () => {
-    const broken = structuredClone(sampleV1_1);
-    broken.layers[0].hunks[0].complexity = "extreme";
+    const broken = structuredClone(sampleV1_1) as unknown as {
+      layers: Array<{ hunks: Array<{ complexity?: string }> }>;
+    };
+    const hunk = broken.layers[0]?.hunks[0];
+    if (hunk) hunk.complexity = "extreme";
     expect(ChangeStackArtifactV1Schema.safeParse(broken).success).toBe(false);
   });
 
@@ -49,11 +53,11 @@ describe("v1.0 / v1.1.0 compatibility", () => {
     for (const hunk of diff.manifest.values()) valid.add(hunkLabel(hunk.path, hunk.coords));
 
     const prose: string[] = [
-      sampleV1_1.overview.summary,
+      sampleV1_1.overview.summary ?? "",
       sampleV1_1.overview.narrative,
-      ...sampleV1_1.overview.key_points,
-      ...sampleV1_1.layers.flatMap((l: any) => [l.title, l.rationale, ...l.hunks.map((h: any) => h.note ?? "")]),
-      ...sampleV1_1.findings.map((f: any) => f.explanation),
+      ...(sampleV1_1.overview.key_points ?? []),
+      ...sampleV1_1.layers.flatMap((l) => [l.title, l.rationale, ...l.hunks.map((h) => h.note ?? "")]),
+      ...sampleV1_1.findings.map((f) => f.explanation),
     ];
     const labelRe = /[\w./-]+ (?:old )?lines? \d+(?:-\d+)?/g;
     const found = prose.flatMap((text) => text.match(labelRe) ?? []);

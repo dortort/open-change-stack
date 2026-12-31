@@ -85,13 +85,18 @@ describe("artifactJsonSchema", () => {
   });
 
   it("never lists the new optional keys as required", () => {
-    const schema = artifactJsonSchema() as Record<string, any>;
-    const overview = schema.properties.overview;
-    expect(overview.required).not.toContain("summary");
-    expect(overview.required).not.toContain("key_points");
-    const layer = schema.properties.layers.items;
-    expect(layer.required).not.toContain("depends_on");
-    const hunkRef = layer.properties.hunks.items;
-    expect(hunkRef.required).not.toContain("complexity");
+    interface SchemaNode {
+      properties?: Record<string, SchemaNode>;
+      items?: SchemaNode;
+      required?: string[];
+    }
+    const schema = artifactJsonSchema() as SchemaNode;
+    const overview = schema.properties?.overview;
+    expect(overview?.required).not.toContain("summary");
+    expect(overview?.required).not.toContain("key_points");
+    const layer = schema.properties?.layers?.items;
+    expect(layer?.required).not.toContain("depends_on");
+    const hunkRef = layer?.properties?.hunks?.items;
+    expect(hunkRef?.required).not.toContain("complexity");
   });
 });
