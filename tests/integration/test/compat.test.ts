@@ -36,6 +36,8 @@ describe("1.1.0 output stays backward compatible", () => {
 
     const { narrative, key_points } = analysis.artifact.overview;
     expect(narrative.length).toBeGreaterThan(0);
+    expect(key_points).toBeDefined();
+    expect((key_points ?? []).length).toBeGreaterThan(0);
     for (const point of key_points ?? []) expect(narrative).toContain(point);
   });
 });
