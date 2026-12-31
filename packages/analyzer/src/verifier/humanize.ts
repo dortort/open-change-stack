@@ -96,6 +96,13 @@ function collapseProse(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+function commonPrefixLen(a: string, b: string): number {
+  const n = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < n && a[i] === b[i]) i++;
+  return i;
+}
+
 export function truncateKeepingMarker(text: string, limit: number, protect: readonly ProtectRange[] = []): string {
   if (text.length <= limit) return text;
   const idx = text.lastIndexOf(MARKER);
@@ -210,11 +217,22 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
   };
 
   // Guard (line-preserved) -> collapse prose (single line) -> restore verbatim -> truncate (marker-safe).
-  const renderGuardable = (g: Guardable, singleLine: boolean, limit: number): string => {
+  const renderWithRanges = (
+    g: Guardable,
+    singleLine: boolean,
+    limit: number,
+    withMarker = false,
+  ): { value: string; ranges: ProtectRange[] } => {
     const collapsed = singleLine ? collapseProse(g.text) : g.text;
     const restored = restoreWithRanges(collapsed, g.verbatims);
-    return truncateKeepingMarker(restored.text, limit, restored.ranges);
+    const text = withMarker ? (restored.text === "" ? MARKER : `${restored.text} ${MARKER}`) : restored.text;
+    const value = truncateKeepingMarker(text, limit, restored.ranges);
+    const keep = commonPrefixLen(value, text);
+    return { value, ranges: restored.ranges.filter(([, e]) => e <= keep) };
   };
+
+  const renderGuardable = (g: Guardable, singleLine: boolean, limit: number): string =>
+    renderWithRanges(g, singleLine, limit).value;
 
   const finalizeField = (
     original: string,
@@ -312,18 +330,28 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
   });
   const summaryIsEmpty = collapseProse(restore(summaryG.text, summaryG.verbatims)) === "";
 
-  const finalizePoints = (gs: Guardable[]): string[] => {
+  type Rendered = { value: string; ranges: ProtectRange[] };
+  const finalizePoints = (gs: Guardable[]): Rendered[] => {
     const seenPoints = new Set<string>();
-    const out: string[] = [];
+    const out: Rendered[] = [];
     for (const g of gs) {
-      const p = renderGuardable(g, true, PROSE_LIMITS.keyPoint);
-      if (p === "" || seenPoints.has(p)) continue;
-      seenPoints.add(p);
-      out.push(p);
+      const r = renderWithRanges(g, true, PROSE_LIMITS.keyPoint);
+      if (r.value === "" || seenPoints.has(r.value)) continue;
+      seenPoints.add(r.value);
+      out.push(r);
     }
     return out;
   };
-  const bullets = (points: string[]): string => points.map((p) => `\n• ${p}`).join("");
+  const composeNarrative = (base: Rendered, pts: Rendered[]): { text: string; ranges: ProtectRange[] } => {
+    let text = base.value;
+    const ranges: ProtectRange[] = [...base.ranges];
+    for (const p of pts) {
+      const off = text.length + 3;
+      text += `\n• ${p.value}`;
+      for (const [s, e] of p.ranges) ranges.push([s + off, e + off]);
+    }
+    return { text, ranges };
+  };
 
   let summaryH: string;
   let pointsH: string[];
@@ -335,10 +363,12 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
     pointGs.forEach((g, i) => {
       g.text = joint.values[i + 1] as string;
     });
-    summaryH = renderGuardable(summaryG, true, PROSE_LIMITS.summary);
-    if (joint.removed) summaryH = appendMarker(summaryH, PROSE_LIMITS.summary);
-    pointsH = finalizePoints(pointGs);
-    narrative = summaryH + bullets(pointsH);
+    const sum = renderWithRanges(summaryG, true, PROSE_LIMITS.summary, joint.removed);
+    summaryH = sum.value;
+    const pts = finalizePoints(pointGs);
+    pointsH = pts.map((p) => p.value);
+    const composed = composeNarrative(sum, pts);
+    narrative = truncateKeepingMarker(composed.text, STRING_LIMITS["overview.narrative"], composed.ranges);
   } else {
     let baseG = partsToGuardable(humanizeParts(originalNarrative, "B"));
     if (collapseProse(restore(baseG.text, baseG.verbatims)) === "") {
@@ -349,14 +379,13 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
     pointGs.forEach((g, i) => {
       g.text = joint.values[i + 1] as string;
     });
-    pointsH = finalizePoints(pointGs);
-    const bulletsStr = bullets(pointsH);
-    const baseLimit = Math.max(0, STRING_LIMITS["overview.narrative"] - bulletsStr.length);
-    const baseH = renderGuardable(baseG, false, baseLimit);
+    const base = renderWithRanges(baseG, false, STRING_LIMITS["overview.narrative"]);
+    const pts = finalizePoints(pointGs);
+    pointsH = pts.map((p) => p.value);
     summaryH = joint.removed ? appendMarker("", PROSE_LIMITS.summary) : "";
-    narrative = baseH + bulletsStr;
+    const composed = composeNarrative(base, pts);
+    narrative = truncateKeepingMarker(composed.text, STRING_LIMITS["overview.narrative"], composed.ranges);
   }
-  narrative = truncateKeepingMarker(narrative, STRING_LIMITS["overview.narrative"]);
 
   if (summaryH !== originalSummary) report.humanizedFields.push("overview.summary");
   if (JSON.stringify(pointsH) !== JSON.stringify(originalKeyPoints)) report.humanizedFields.push("overview.key_points");
