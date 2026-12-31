@@ -100,6 +100,28 @@ describe("OverviewView narrative fallback", () => {
     act(() => toggle?.click());
     expect(q("ocs-overview-narrative-toggle")?.textContent).toBe("Show less");
   });
+
+  it("renders all key points and drops the truncated trailing bullets from the narrative", () => {
+    const base = fixture("sample.artifact.json");
+    const keyPoints = [
+      "The token store admits bursts.",
+      "Session validation moved to middleware.",
+      "Clients may see more requests admitted now.",
+    ];
+    const narrative = `Body paragraph stays.\n• ${keyPoints[0]}\n• ${keyPoints[1]}\n• ${(keyPoints[2] as string).slice(0, 18)}`;
+    const artifact = {
+      ...base,
+      overview: { ...base.overview, summary: undefined, narrative, key_points: keyPoints },
+    } as ChangeStackArtifactV1;
+    render(artifact, []);
+    const items = q("ocs-overview-key-points")?.querySelectorAll("li") ?? [];
+    expect(Array.from(items).map((li) => li.textContent)).toEqual(keyPoints);
+    for (const point of keyPoints) {
+      const occurrences = (container?.textContent ?? "").split(point).length - 1;
+      expect(occurrences).toBe(1);
+    }
+    expect(container?.textContent).toContain("Body paragraph stays.");
+  });
 });
 
 describe("OverviewView rows", () => {

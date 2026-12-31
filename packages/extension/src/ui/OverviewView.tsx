@@ -91,6 +91,28 @@ function renderNarrative(text: string): React.JSX.Element[] {
   return out;
 }
 
+function stripTruncatedBullets(narrative: string, keyPoints: string[]): string {
+  const covered = (text: string): boolean => keyPoints.some((p) => p === text || p.startsWith(text));
+  const lines = narrative.split("\n");
+  let end = lines.length;
+  while (end > 0) {
+    const trimmed = (lines[end - 1] ?? "").trimStart();
+    if (trimmed === "") {
+      end--;
+      continue;
+    }
+    if (trimmed.startsWith("• ")) {
+      const text = trimmed.slice(2).trim();
+      if (text.length > 0 && covered(text)) {
+        end--;
+        continue;
+      }
+    }
+    break;
+  }
+  return lines.slice(0, end).join("\n");
+}
+
 function NarrativeFallback({ narrative }: { narrative: string }): React.JSX.Element {
   const [expanded, setExpanded] = useState(false);
   const clamp = narrative.length > 600;
@@ -213,24 +235,24 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
           ))}
         </div>
         {overview.summary ? (
-          <>
-            <p data-testid="ocs-overview-summary" className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">
-              <InlineText text={overview.summary} />
-            </p>
-            {keyPoints.length > 0 ? (
-              <ul data-testid="ocs-overview-key-points" className="ocs-overview-bullets">
-                {keyPoints.map((point, i) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: key point order is stable
-                  <li key={i}>
-                    <InlineText text={point} />
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </>
+          <p data-testid="ocs-overview-summary" className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">
+            <InlineText text={overview.summary} />
+          </p>
         ) : (
-          <NarrativeFallback narrative={overview.narrative} />
+          <NarrativeFallback
+            narrative={keyPoints.length > 0 ? stripTruncatedBullets(overview.narrative, keyPoints) : overview.narrative}
+          />
         )}
+        {keyPoints.length > 0 ? (
+          <ul data-testid="ocs-overview-key-points" className="ocs-overview-bullets">
+            {keyPoints.map((point, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: key point order is stable
+              <li key={i}>
+                <InlineText text={point} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {firstLayer ? (
           <div>
             <button
