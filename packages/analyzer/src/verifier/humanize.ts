@@ -33,8 +33,21 @@ export interface HumanizeContext {
 
 const EMPHASIS_STAR = /\*\*(?=\S)([^*\n]+?)(?<=\S)\*\*/g;
 const EMPHASIS_UNDERSCORE = /__(?=\S)([^_\n]*\s[^_\n]*?)(?<=\S)__/g;
-const LIST_MARKER = /^(?:[-*•+]|\d+[.)])\s+/;
+const LIST_MARKER = /^\s*(?:[-*•+]|\d+[.)])\s+/;
 const CAP_PREFIX = /^(?:layer|the|another|moved)\b/;
+const MARKER = "[quoted code removed]";
+const PH = "\uE000";
+const PLACEHOLDER_RE = /\uE000(\d+)\uE000/g;
+
+interface Part {
+  verbatim: boolean;
+  text: string;
+}
+
+interface Guardable {
+  text: string;
+  verbatims: string[];
+}
 
 function stripEmphasis(text: string): string {
   return text.replace(EMPHASIS_STAR, "$1").replace(EMPHASIS_UNDERSCORE, "$1");
@@ -42,6 +55,44 @@ function stripEmphasis(text: string): string {
 
 function capitalise(label: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+function partsToGuardable(parts: Part[]): Guardable {
+  const verbatims: string[] = [];
+  let text = "";
+  for (const p of parts) {
+    if (p.verbatim) {
+      text += `${PH}${verbatims.length}${PH}`;
+      verbatims.push(p.text);
+    } else {
+      text += p.text;
+    }
+  }
+  return { text, verbatims };
+}
+
+function restore(text: string, verbatims: string[]): string {
+  return text.replace(PLACEHOLDER_RE, (_, n) => verbatims[Number(n)] ?? "");
+}
+
+// Collapse whitespace in prose only; placeholders (code spans and inserted labels) carry no
+// whitespace, so their content is preserved across the collapse.
+function collapseProse(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function truncateKeepingMarker(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const idx = text.lastIndexOf(MARKER);
+  if (idx === -1) return truncateToLimit(text, limit).value;
+  const body = text.slice(0, idx).replace(/\s+$/, "");
+  const suffix = ` ${MARKER}`;
+  if (suffix.length >= limit) return truncateToLimit(MARKER, limit).value;
+  return `${truncateToLimit(body, limit - suffix.length).value}${suffix}`;
+}
+
+function appendMarker(text: string, limit: number): string {
+  return truncateKeepingMarker(text === "" ? MARKER : `${text} ${MARKER}`, limit);
 }
 
 export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeContext): void {
@@ -121,30 +172,34 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
     return `\`${replaced}\``;
   };
 
-  const humanizeSegment = (text: string, phase: "A" | "B"): string => {
-    const tokens = scanIdRefs(stripEmphasis(text), candidates);
-    let out = "";
-    for (const t of tokens) {
-      if (t.type === "text") {
-        out += t.value;
+  // Humanize a field into prose/verbatim parts: prose is collapsible, verbatim (code spans and
+  // inserted labels) is kept exactly.
+  const humanizeParts = (text: string, phase: "A" | "B"): Part[] => {
+    const parts: Part[] = [];
+    for (const seg of splitCodeSpans(text)) {
+      if (seg.type !== "text") {
+        parts.push({ verbatim: true, text: humanizeCodeSpan(seg.value, phase) });
         continue;
       }
-      let label = baseLabel(t, phase);
-      const isPathLabel = t.type === "id" && t.kind === "hunk";
-      const sentenceStart = t.type === "id" && t.sentenceStart;
-      if (sentenceStart && !isPathLabel && CAP_PREFIX.test(label)) label = capitalise(label);
-      out += label;
+      for (const t of scanIdRefs(stripEmphasis(seg.value), candidates)) {
+        if (t.type === "text") {
+          parts.push({ verbatim: false, text: t.value });
+          continue;
+        }
+        let label = baseLabel(t, phase);
+        const isPathLabel = t.type === "id" && t.kind === "hunk";
+        const sentenceStart = t.type === "id" && t.sentenceStart;
+        if (sentenceStart && !isPathLabel && CAP_PREFIX.test(label)) label = capitalise(label);
+        parts.push({ verbatim: true, text: label });
+      }
     }
-    return out;
+    return parts;
   };
 
-  const humanizeField = (text: string, singleLine: boolean, phase: "A" | "B"): string => {
-    let out = "";
-    for (const seg of splitCodeSpans(text)) {
-      out += seg.type === "text" ? humanizeSegment(seg.value, phase) : humanizeCodeSpan(seg.value, phase);
-    }
-    if (singleLine) out = out.replace(/\s+/g, " ").trim();
-    return out;
+  // Guard (line-preserved) -> collapse prose (single line) -> restore verbatim -> truncate (marker-safe).
+  const renderGuardable = (g: Guardable, singleLine: boolean, limit: number): string => {
+    const collapsed = singleLine ? collapseProse(g.text) : g.text;
+    return truncateKeepingMarker(restore(collapsed, g.verbatims), limit);
   };
 
   const finalizeField = (
@@ -154,9 +209,9 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
     key: string,
     phase: "A" | "B",
   ): string => {
-    let out = humanizeField(original, singleLine, phase);
-    out = truncateToLimit(out, limit).value;
-    out = stripQuotedCode(out, quoteLines).value;
+    const g = partsToGuardable(humanizeParts(original, phase));
+    g.text = stripQuotedCode(g.text, quoteLines).value;
+    const out = renderGuardable(g, singleLine, limit);
     if (out !== original) report.humanizedFields.push(key);
     return out;
   };
@@ -235,40 +290,63 @@ export function humanizeArtifact(artifact: ChangeStackArtifactV1, ctx: HumanizeC
   const originalKeyPoints = artifact.overview.key_points ?? [];
   const originalNarrative = artifact.overview.narrative;
 
-  let summaryH = truncateToLimit(humanizeField(originalSummary, true, "B"), PROSE_LIMITS.summary).value;
-  const seenPoints = new Set<string>();
-  let pointsH: string[] = [];
-  for (const point of originalKeyPoints) {
-    let p = humanizeField(point, true, "B").replace(LIST_MARKER, "");
-    p = truncateToLimit(p, PROSE_LIMITS.keyPoint).value;
-    if (p === "" || seenPoints.has(p)) continue;
-    seenPoints.add(p);
-    pointsH.push(p);
+  const summaryG = partsToGuardable(humanizeParts(originalSummary, "B"));
+  const pointGs = originalKeyPoints.map((point) => {
+    const g = partsToGuardable(humanizeParts(point, "B"));
+    g.text = g.text.replace(LIST_MARKER, "");
+    return g;
+  });
+  const summaryIsEmpty = collapseProse(restore(summaryG.text, summaryG.verbatims)) === "";
+
+  const finalizePoints = (gs: Guardable[]): string[] => {
+    const seenPoints = new Set<string>();
+    const out: string[] = [];
+    for (const g of gs) {
+      const p = renderGuardable(g, true, PROSE_LIMITS.keyPoint);
+      if (p === "" || seenPoints.has(p)) continue;
+      seenPoints.add(p);
+      out.push(p);
+    }
+    return out;
+  };
+  const bullets = (points: string[]): string => points.map((p) => `\n• ${p}`).join("");
+
+  let summaryH: string;
+  let pointsH: string[];
+  let narrative: string;
+
+  if (!summaryIsEmpty) {
+    const joint = stripQuotedCodeJoint([summaryG.text, ...pointGs.map((g) => g.text)], quoteLines);
+    summaryG.text = joint.values[0] as string;
+    pointGs.forEach((g, i) => {
+      g.text = joint.values[i + 1] as string;
+    });
+    summaryH = renderGuardable(summaryG, true, PROSE_LIMITS.summary);
+    if (joint.removed) summaryH = appendMarker(summaryH, PROSE_LIMITS.summary);
+    pointsH = finalizePoints(pointGs);
+    narrative = summaryH + bullets(pointsH);
+  } else {
+    let baseG = partsToGuardable(humanizeParts(originalNarrative, "B"));
+    if (collapseProse(restore(baseG.text, baseG.verbatims)) === "") {
+      baseG = partsToGuardable([{ verbatim: false, text: artifact.overview.headline }]);
+    }
+    const joint = stripQuotedCodeJoint([baseG.text, ...pointGs.map((g) => g.text)], quoteLines);
+    baseG.text = joint.values[0] as string;
+    pointGs.forEach((g, i) => {
+      g.text = joint.values[i + 1] as string;
+    });
+    const baseH = renderGuardable(baseG, false, STRING_LIMITS["overview.narrative"]);
+    pointsH = finalizePoints(pointGs);
+    summaryH = joint.removed ? appendMarker("", PROSE_LIMITS.summary) : "";
+    narrative = baseH + bullets(pointsH);
   }
-  const guard = stripQuotedCodeJoint([summaryH, ...pointsH], quoteLines);
-  summaryH = guard.values[0] as string;
-  pointsH = guard.values.slice(1).filter((p) => p !== "");
+  narrative = truncateKeepingMarker(narrative, STRING_LIMITS["overview.narrative"]);
 
   if (summaryH !== originalSummary) report.humanizedFields.push("overview.summary");
   if (JSON.stringify(pointsH) !== JSON.stringify(originalKeyPoints)) report.humanizedFields.push("overview.key_points");
-
-  const bullets = (points: string[]): string => points.map((p) => `\n• ${p}`).join("");
-
-  let narrative: string;
-  if (summaryH !== "") {
-    narrative = summaryH + bullets(pointsH);
-  } else {
-    let base = humanizeField(originalNarrative, false, "B");
-    if (base === "") base = artifact.overview.headline;
-    const g2 = stripQuotedCodeJoint([base, ...pointsH], quoteLines);
-    base = g2.values[0] as string;
-    const pts2 = g2.values.slice(1).filter((p) => p !== "");
-    narrative = base + bullets(pts2);
-  }
-  narrative = truncateToLimit(narrative, STRING_LIMITS["overview.narrative"]).value;
-  artifact.overview.narrative = narrative;
   if (narrative !== originalNarrative) report.humanizedFields.push("overview.narrative");
 
+  artifact.overview.narrative = narrative;
   if (summaryH !== "") artifact.overview.summary = summaryH;
   else delete artifact.overview.summary;
   if (pointsH.length > 0) artifact.overview.key_points = pointsH;
