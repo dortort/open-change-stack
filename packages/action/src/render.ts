@@ -104,6 +104,27 @@ function tableHeader(): string {
   return ["| Order | Layer | Risk | Hunks |", "|---|---|---|---|"].join("\n");
 }
 
+function summaryText(artifact: ChangeStackArtifactV1): string | undefined {
+  const s = artifact.overview.summary;
+  return typeof s === "string" && s.length > 0 ? s : undefined;
+}
+
+function keyPointLines(artifact: ChangeStackArtifactV1): string[] {
+  return (artifact.overview.key_points ?? []).map((point) => `- ${escapeInline(point)}`);
+}
+
+function overviewSlot(artifact: ChangeStackArtifactV1, trimmed: boolean): string {
+  const summary = summaryText(artifact);
+  if (trimmed) {
+    const source = summary ?? artifact.overview.narrative;
+    return escapeBlock(source.slice(0, TRIMMED_NARRATIVE_MAX));
+  }
+  if (summary === undefined) return escapeBlock(artifact.overview.narrative);
+  const block = escapeBlock(summary);
+  const points = keyPointLines(artifact);
+  return points.length > 0 ? `${block}\n\n${points.join("\n")}` : block;
+}
+
 function assemble(
   artifact: ChangeStackArtifactV1,
   input: StickyRenderInput,
@@ -150,7 +171,7 @@ export function renderStickyComment(input: StickyRenderInput): string {
   const fullBlast = artifact.overview.blast_radius;
 
   if (form === "trimmed") {
-    const narrative = escapeBlock(artifact.overview.narrative.slice(0, TRIMMED_NARRATIVE_MAX));
+    const narrative = overviewSlot(artifact, true);
     const rows = artifact.layers.map((l) => layerRow(artifact, l));
     const rowsBody = (kept: number): string => {
       const removed = rows.length - kept;
@@ -174,7 +195,7 @@ export function renderStickyComment(input: StickyRenderInput): string {
     return assemble(artifact, input, narrative, summaryRows, false, reduceBlast(fullBlast, total));
   }
 
-  const narrative = escapeBlock(artifact.overview.narrative);
+  const narrative = overviewSlot(artifact, false);
   const tableBody = artifact.layers.map((l) => layerRow(artifact, l)).join("\n");
   return assemble(artifact, input, narrative, tableBody, form === "full", fullBlast);
 }
