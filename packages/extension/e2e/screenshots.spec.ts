@@ -71,8 +71,11 @@ test("@screenshot workspace, hunks tab, split diff, move banner and search palet
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
   await expect(page.locator('[data-testid="ocs-overview-summary"]')).toBeVisible();
+  await expect(page.locator('[data-testid="ocs-overview-key-points"]')).toBeVisible();
+  await expect(page.locator('[data-testid="ocs-overview-key-points"] li').first()).toBeVisible();
   await shot(page, "#ocs-root", "workspace-overview");
   await setMode("dark");
+  await expect(page.locator('[data-testid="ocs-overview-key-points"] li').first()).toBeVisible();
   await shot(page, "#ocs-root", "workspace-overview-dark");
   await setMode("light");
 
@@ -143,6 +146,8 @@ test("@store listing screenshots at 1280x800", async ({ context }) => {
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
   await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
   await expect(page.locator('[data-testid="ocs-overview-summary"]')).toBeVisible();
+  await expect(page.locator('[data-testid="ocs-overview-key-points"]')).toBeVisible();
+  await expect(page.locator('[data-testid="ocs-overview-key-points"] li').first()).toBeVisible();
   await storeShot(page, "02-overview");
 
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
