@@ -80,14 +80,16 @@ export function HunkPanel({ layer, activeHunkId }: HunkPanelProps): React.JSX.El
                 <InlineText text={hunk.note} />
               </div>
             ) : null}
-            <button
-              type="button"
-              className="ocs-hunk-card-comment ocs-focus"
-              data-testid={`ocs-hunk-card-comment-${hunk.hunkId}`}
-              onClick={() => actions.commentOnHunk(hunk.hunkId)}
-            >
-              Comment
-            </button>
+            {hunk.stale ? null : (
+              <button
+                type="button"
+                className="ocs-hunk-card-comment ocs-focus"
+                data-testid={`ocs-hunk-card-comment-${hunk.hunkId}`}
+                onClick={() => actions.commentOnHunk(hunk.hunkId)}
+              >
+                Comment
+              </button>
+            )}
           </div>
         );
       })}
