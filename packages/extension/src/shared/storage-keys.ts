@@ -3,6 +3,11 @@ export const CONFIG_KEY = "config";
 export const AI_KEY = "ai";
 export const DEVICE_FLOW_KEY = "deviceFlow";
 export const UI_KEY = "ui";
+export const DIFF_UI_KEY = "ui:diff";
+
+export interface StoredDiffUi {
+  mode: "unified" | "split";
+}
 
 export interface PrCoords {
   owner: string;
