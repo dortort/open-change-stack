@@ -220,15 +220,34 @@ describe("App provides the workspace contexts", () => {
   it("openLayer on the current hunk re-scrolls without pushing a duplicate history entry", async () => {
     await mount();
     await act(async () => {
-      mockCaptured.actions?.openLayer("L1", "h_x");
+      mockCaptured.actions?.openLayer("L1", "h_000000000000");
       await flush();
     });
     const push = vi.spyOn(history, "pushState");
     await act(async () => {
-      mockCaptured.actions?.openLayer("L1", "h_x");
+      mockCaptured.actions?.openLayer("L1", "h_000000000000");
       await flush();
     });
     expect(push).not.toHaveBeenCalled();
+    push.mockRestore();
+  });
+
+  it("does not push for a noncanonical hash of the same layer, sha and hunk, and still re-scrolls", async () => {
+    await mount();
+    const center = mockCaptured.center;
+    if (!center) throw new Error("center not captured");
+    const el = document.createElement("div");
+    el.setAttribute("data-ocs-hunk", "h_000000000000");
+    center.appendChild(el);
+    window.location.hash = "#changestack/layer/L1?hunk=h_000000000000&sha=ABCDEF1234567&extra=1";
+    const push = vi.spyOn(history, "pushState");
+    await act(async () => {
+      mockCaptured.actions?.openLayer("L1", "h_000000000000");
+      await raf();
+      await raf();
+    });
+    expect(push).not.toHaveBeenCalled();
+    expect(center.querySelector('[data-ocs-hunk="h_000000000000"]')?.getAttribute("data-pulse")).toBe("1");
     push.mockRestore();
   });
 

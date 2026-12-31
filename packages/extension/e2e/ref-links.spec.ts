@@ -71,7 +71,8 @@ test("re-clicking a reference to the current hunk re-scrolls it without a duplic
   core.rationale = "The middleware change h_7e49996fa0d9 is the focus of this layer.";
   await routeGitHub(context, { prPageHtml: await pageWithArtifact(artifact) });
   const page = await context.newPage();
-  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}&hunk=h_7e49996fa0d9`);
+  // a noncanonical deep link (hunk before sha) must still count as the current route
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?hunk=h_7e49996fa0d9&sha=${HEAD_SHA}`);
 
   const hunk = page.locator('[data-testid="ocs-hunk-h_7e49996fa0d9"]');
   await expect(hunk).toBeVisible();
