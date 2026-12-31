@@ -14,6 +14,11 @@ const STEP = 1.25;
 
 const clampZoom = (z: number): number => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
 
+export function fitZoomFor(viewportWidth: number, naturalWidth: number): number {
+  if (naturalWidth === 0 || viewportWidth === 0) return 1;
+  return clampZoom(Math.min(1, viewportWidth / naturalWidth));
+}
+
 let mermaidReady: Promise<typeof import("mermaid").default> | null = null;
 
 async function getMermaid(): Promise<typeof import("mermaid").default> {
@@ -122,8 +127,8 @@ export function DiagramView({ diagram, onNodeHunk }: DiagramViewProps): React.JS
   const fitZoom = useCallback((): number => {
     const vp = fullscreen ? overlayViewportRef.current : inlineViewportRef.current;
     const w = vp?.clientWidth ?? 0;
-    if (!natural || natural.width === 0 || w === 0) return 1;
-    return Math.min(1, w / natural.width);
+    if (!natural) return 1;
+    return fitZoomFor(w, natural.width);
   }, [fullscreen, natural]);
 
   useLayoutEffect(() => {

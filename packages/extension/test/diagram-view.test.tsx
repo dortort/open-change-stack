@@ -12,7 +12,7 @@ vi.mock("mermaid", () => ({
 }));
 
 import { EscapeLayerProvider, useCloseTopEscapeLayer } from "../src/ui/components/escape-layer.tsx";
-import { DiagramView } from "../src/ui/DiagramView.tsx";
+import { DiagramView, fitZoomFor } from "../src/ui/DiagramView.tsx";
 
 const DIAGRAM: Diagram = {
   type: "flowchart",
@@ -68,6 +68,18 @@ afterEach(() => {
   container?.remove();
   root = null;
   container = null;
+});
+
+describe("fitZoomFor", () => {
+  it("clamps a tiny fit value up to the 0.25x minimum", () => {
+    expect(fitZoomFor(320, 2000)).toBe(0.25);
+  });
+  it("caps the fit value at 1x for a small diagram", () => {
+    expect(fitZoomFor(1000, 200)).toBe(1);
+  });
+  it("returns 1 when the viewport width is unknown", () => {
+    expect(fitZoomFor(0, 2000)).toBe(1);
+  });
 });
 
 describe("DiagramView", () => {
