@@ -1,4 +1,4 @@
-import type { FileStatus, ParsedHunk } from "@open-changestack/schema";
+import { type FileStatus, type ParsedHunk, parseUnifiedDiff } from "@open-changestack/schema";
 import { describe, expect, it } from "vitest";
 import { fileGaps, type GapSegment } from "../src/shared/context-gaps.ts";
 
@@ -63,5 +63,62 @@ describe("fileGaps", () => {
     const h1 = hunk("a", 1, 5, 1, 5);
     const gaps = fileGaps(file("modified", false, [h1]), ["a"]);
     expect(gaps.some((g) => g.position === "before")).toBe(false);
+  });
+});
+
+describe("fileGaps with real-parser zero-length new ranges", () => {
+  async function parseFile(
+    diff: string,
+  ): Promise<{ status: FileStatus; isBinary: boolean; hunks: readonly ParsedHunk[] }> {
+    const parsed = await parseUnifiedDiff(diff);
+    const file = parsed.files[0];
+    if (!file) throw new Error("no file parsed");
+    return { status: file.status, isBinary: file.isBinary, hunks: file.hunks };
+  }
+
+  it("maps a top-of-file deletion (@@ -1 +0,0 @@): after-gap starts at new 1 / old 2", async () => {
+    const diff = [
+      "diff --git a/top.ts b/top.ts",
+      "index 1111111..2222222 100644",
+      "--- a/top.ts",
+      "+++ b/top.ts",
+      "@@ -1 +0,0 @@",
+      "-removed first line",
+      "",
+    ].join("\n");
+    const f = await parseFile(diff);
+    const h = f.hunks[0];
+    if (!h) throw new Error("no hunk");
+    expect(h.coords.newLines).toBe(0);
+    const gaps = fileGaps(f, [h.id]);
+    expect(gaps.some((g) => g.position === "before")).toBe(false);
+    expect(gaps.find((g) => g.position === "after")?.segments).toEqual([
+      { kind: "unchanged", newStart: 1, newEnd: null, oldStart: 2 },
+    ]);
+  });
+
+  it("maps a middle deletion (@@ -5,2 +4,0 @@): before 1-4/old 1, after new 5/old 7", async () => {
+    const diff = [
+      "diff --git a/mid.ts b/mid.ts",
+      "index 1111111..2222222 100644",
+      "--- a/mid.ts",
+      "+++ b/mid.ts",
+      "@@ -5,2 +4,0 @@ context",
+      "-removed line five",
+      "-removed line six",
+      "",
+    ].join("\n");
+    const f = await parseFile(diff);
+    const h = f.hunks[0];
+    if (!h) throw new Error("no hunk");
+    expect(h.coords.newStart).toBe(4);
+    expect(h.coords.newLines).toBe(0);
+    const gaps = fileGaps(f, [h.id]);
+    expect(gaps.find((g) => g.position === "before")?.segments).toEqual([
+      { kind: "unchanged", newStart: 1, newEnd: 4, oldStart: 1 },
+    ]);
+    expect(gaps.find((g) => g.position === "after")?.segments).toEqual([
+      { kind: "unchanged", newStart: 5, newEnd: null, oldStart: 7 },
+    ]);
   });
 });
