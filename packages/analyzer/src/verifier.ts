@@ -588,11 +588,9 @@ export async function verifyArtifact(
     for (const ref of w.rawDependsOn) {
       const resolved = layerIdRemap.has(ref) ? (layerIdRemap.get(ref) as string) : ref;
       const targetOrder = llmFinalIds.has(resolved) ? layerOrderById.get(resolved) : undefined;
-      if (targetOrder !== undefined && targetOrder < thisOrder) {
-        if (!seenTargets.has(resolved)) {
-          seenTargets.add(resolved);
-          kept.push({ ref, target: resolved, order: targetOrder });
-        }
+      if (targetOrder !== undefined && targetOrder < thisOrder && !seenTargets.has(resolved)) {
+        seenTargets.add(resolved);
+        kept.push({ ref, target: resolved, order: targetOrder });
       } else {
         report.droppedDependsOn.push(`${w.id}->${ref}`);
       }

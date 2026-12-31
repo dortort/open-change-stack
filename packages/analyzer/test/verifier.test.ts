@@ -404,6 +404,23 @@ describe("Stage D step 10a: depends_on", () => {
     expect(report.droppedDependsOn).toEqual(expect.arrayContaining(["L2->L2", "L2->L3-forward", "L2->ghost"]));
     expect(report.droppedDependsOn).not.toContain("L2->layer-generated");
   });
+
+  test("finding 11: a duplicate depends_on reference is deduplicated and recorded", async () => {
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "C", intent: "i" }];
+    llm.layers = [
+      layer({ id: "L1", order: 1, hunks: [{ hunk_id: POLICY, note: null, focus_lines: null }] }),
+      layer({
+        id: "L2",
+        order: 2,
+        hunks: [{ hunk_id: STORE, note: null, focus_lines: null }],
+        depends_on: ["L1", "L1"],
+      }),
+    ];
+    const { artifact, report } = await verify(llm);
+    expect(artifact.layers.find((l) => l.id === "L2")?.depends_on).toEqual(["L1"]);
+    expect(report.droppedDependsOn).toContain("L2->L1");
+  });
 });
 
 describe("Stage D step 1: joint quote guard", () => {
