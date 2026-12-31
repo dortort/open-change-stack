@@ -54,15 +54,18 @@ export function FindingsPanel({
                 data-severity={finding.severity}
                 data-selected={selectedFindingId === finding.id ? "1" : undefined}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[12px] font-medium" style={{ color: SEVERITY_COLOR[finding.severity] }}>
+                <div className="flex items-start justify-between gap-2">
+                  <span
+                    className="shrink-0 text-[12px] font-medium"
+                    style={{ color: SEVERITY_COLOR[finding.severity] }}
+                  >
                     {SEVERITY_WORD[finding.severity]}
                   </span>
-                  <span className="flex items-center gap-2">
+                  <span className="flex min-w-0 flex-1 items-start justify-end gap-2">
                     {scope === "pr" && layer ? (
                       <button
                         type="button"
-                        className="ocs-chip ocs-focus"
+                        className="ocs-chip ocs-focus shrink-0"
                         data-testid={`ocs-finding-layer-${finding.id}`}
                         onClick={() => onOpenLayer(target.layerId, target.hunkId)}
                       >
@@ -71,7 +74,7 @@ export function FindingsPanel({
                     ) : null}
                     <button
                       type="button"
-                      className="ocs-finding-loc ocs-focus ocs-tnum font-mono text-[12px] text-muted-foreground"
+                      className="ocs-finding-loc ocs-focus ocs-tnum min-w-0 font-mono text-[12px] text-muted-foreground"
                       data-testid={`ocs-finding-loc-${finding.id}`}
                       onClick={() => onOpenLayer(target.layerId, target.hunkId)}
                     >
