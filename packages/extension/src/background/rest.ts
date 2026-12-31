@@ -77,9 +77,35 @@ export async function getFileContents(
   if (!res.ok) throw new GhHttpError(res.status, `GitHub request failed (${res.status}) for ${path}`);
   const length = res.headers.get("content-length");
   if (length !== null && Number(length) > MAX_FILE_BYTES) throw new GhHttpError(422, "file too large");
-  const text = await res.text();
-  if (text.length > MAX_FILE_BYTES) throw new GhHttpError(422, "file too large");
-  return text;
+
+  const body = res.body;
+  if (!body) {
+    const buffer = await res.arrayBuffer();
+    if (buffer.byteLength > MAX_FILE_BYTES) throw new GhHttpError(422, "file too large");
+    return new TextDecoder().decode(buffer);
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > MAX_FILE_BYTES) {
+      await reader.cancel();
+      throw new GhHttpError(422, "file too large");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
 }
 
 export async function getBlob(deps: RestDeps, owner: string, repo: string, sha: string): Promise<string> {

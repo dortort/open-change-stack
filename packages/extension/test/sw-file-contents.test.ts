@@ -45,21 +45,48 @@ interface Call {
   headers: Record<string, string>;
 }
 
-function fakeFetch(response: { ok: boolean; status: number; body: string; headers?: Record<string, string> }): {
+function fakeFetch(response: {
+  ok: boolean;
+  status: number;
+  body?: string;
+  bytes?: Uint8Array;
+  chunkSize?: number;
+  noBody?: boolean;
+  headers?: Record<string, string>;
+}): {
   impl: RestDeps["fetchImpl"];
   calls: Call[];
+  cancelled: () => boolean;
 } {
   const calls: Call[] = [];
+  let cancelled = false;
+  const encoded = response.bytes ?? new TextEncoder().encode(response.body ?? "");
+  const chunkSize = response.chunkSize ?? (encoded.byteLength || 1);
   const impl = (async (url: string | URL, init?: RequestInit) => {
     calls.push({ url: String(url), headers: (init?.headers ?? {}) as Record<string, string> });
+    const stream = response.noBody
+      ? null
+      : new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (let i = 0; i < encoded.byteLength; i += chunkSize) {
+              controller.enqueue(encoded.subarray(i, Math.min(i + chunkSize, encoded.byteLength)));
+            }
+            controller.close();
+          },
+          cancel() {
+            cancelled = true;
+          },
+        });
     return {
       ok: response.ok,
       status: response.status,
       headers: new Headers(response.headers ?? {}),
-      text: async () => response.body,
+      body: stream,
+      arrayBuffer: async () => encoded.slice().buffer,
+      text: async () => new TextDecoder().decode(encoded),
     };
   }) as unknown as RestDeps["fetchImpl"];
-  return { impl, calls };
+  return { impl, calls, cancelled: () => cancelled };
 }
 
 describe("getFileContents", () => {
@@ -111,8 +138,30 @@ describe("getFileContents", () => {
     );
   });
 
-  it("refuses a body over 1 MiB of text even without Content-Length", async () => {
-    const big = fakeFetch({ ok: true, status: 200, body: "x".repeat(1_048_577) });
+  it("refuses a multibyte body over 1 MiB in bytes but under it in UTF-16 length, with no content-length", async () => {
+    // 400_000 three-byte chars = 1_200_000 bytes, but a UTF-16 length of only 400_000
+    const bytes = new TextEncoder().encode("\u2603".repeat(400_000));
+    expect(bytes.byteLength).toBeGreaterThan(1_048_576);
+    expect("\u2603".repeat(400_000).length).toBeLessThan(1_048_576);
+    const big = fakeFetch({ ok: true, status: 200, bytes, chunkSize: 64 * 1024 });
+    expect((await caught(getFileContents({ fetchImpl: big.impl, token: null }, "a", "b", "f.ts", REF))).message).toBe(
+      "file too large",
+    );
+    expect(big.cancelled()).toBe(true);
+  });
+
+  it("accepts a body exactly at the 1 MiB cap", async () => {
+    const bytes = new Uint8Array(1_048_576).fill(120); // 'x'
+    const atCap = fakeFetch({ ok: true, status: 200, bytes, chunkSize: 64 * 1024 });
+    const text = await getFileContents({ fetchImpl: atCap.impl, token: null }, "a", "b", "f.ts", REF);
+    expect(text.length).toBe(1_048_576);
+    expect(atCap.cancelled()).toBe(false);
+  });
+
+  it("falls back to arrayBuffer and enforces the cap when the response has no body", async () => {
+    const small = fakeFetch({ ok: true, status: 200, body: "hello", noBody: true });
+    expect(await getFileContents({ fetchImpl: small.impl, token: null }, "a", "b", "f.ts", REF)).toBe("hello");
+    const big = fakeFetch({ ok: true, status: 200, bytes: new Uint8Array(1_048_577), noBody: true });
     expect((await caught(getFileContents({ fetchImpl: big.impl, token: null }, "a", "b", "f.ts", REF))).message).toBe(
       "file too large",
     );
