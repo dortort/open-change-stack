@@ -54,18 +54,22 @@ Stage B is fail-soft: a file it cannot parse is skipped with no symbols or moves
 
 ## Stage C: synthesis
 
-Stage C is the one model call. It builds a prompt from the reading order, a hunk registry, the moves and the diff bodies, all wrapped so that nothing in the untrusted diff can be read as an instruction. The model returns only the narrative parts: the overview, cohorts, ordered layers, per-layer diagrams and findings. It never returns the statistics, snapshot, moves or upstream callers; those are computed deterministically.
+Stage C is the one model call. It builds a prompt from the reading order, a hunk registry, the moves and the diff bodies, all wrapped so that nothing in the untrusted diff can be read as an instruction. The model returns only the narrative parts: a plain-language summary and key points, the overview, cohorts, ordered layers with their dependencies, per-layer diagrams, per-hunk notes and complexity ratings, and findings. It never returns the statistics, snapshot, moves or upstream callers; those are computed deterministically. The prompt asks for at most seven layers, grouped by concern rather than by file.
 
-Small diffs go in a single pass. A diff over the token budget is split into directory batches that are mapped and then reduced into one result. An unusable response (cut off, refused, or not valid against the shape-only schema) is retried once for a single pass or the reduce call; a second failure fails the step. Map calls are never retried.
+A pull request of at most 100 hunks that fits the token budget goes in a single pass. A larger one is split into directory batches that are each summarized (a short note and a complexity rating per hunk) and then reduced into one result, so a very large pull request now makes many map calls where 1.0 made one. An unusable response (cut off, refused, or not valid against the shape-only schema) is retried once for a single pass or the reduce call; a second failure fails the step. Map calls are never retried.
 
 ## Merge and Stage D: verify
 
 Merge combines the model's narrative with the deterministic layers, the snapshot and the computed statistics. Stage D then verifies and repairs the merged whole so the final artifact is always valid:
 
-- out-of-range line numbers, over-long strings and invented ids are repaired, not rejected;
+- out-of-range line numbers, over-long strings and invented ids are repaired, not rejected; truncation is word-aware, cutting at a sentence or word boundary rather than mid-word;
 - every hunk is placed in at least one layer, so anything the model left out lands in a fallback "Remaining Changes" layer;
+- a note and complexity the model omitted are backfilled from the map summaries, and the generated layer never gets either;
+- when more than ten layers survive, adjacent layers in the same cohort are merged, lowest risk first, down to seven, and `depends_on` is resolved to the earlier layers that remain;
+- findings are calibrated: one that refutes itself ("the code is correct") or wrongly claims a version, tag or package does not exist is dropped, while ordinary defects are kept;
 - findings are anchored to a real hunk on the stated side, or dropped;
-- each diagram is parsed and sanitized, and a diagram that fails or contains unsafe markup is dropped.
+- each diagram is parsed and sanitized, and a diagram that fails or contains unsafe markup is dropped;
+- a humanize pass rewrites any raw hunk, layer or finding id in prose into a file-and-line label or a layer number, strips stray Markdown, and composes the narrative from the summary and key points.
 
 Stage D never asks the model to try again. It is total: every shape-valid model output becomes a valid artifact. Because it is deterministic, the artifact is reproducible from the same inputs, except for the `generated_at` timestamp, which is the current time. The exact repairs are enforced by the [invariants](/architecture/invariants).
 
