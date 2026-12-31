@@ -27,6 +27,11 @@ function RiskRow({ layer }: { layer: DisplayLayer }): React.JSX.Element | null {
   );
 }
 
+function statsLine(stats: DisplayLayer["stats"]): string {
+  const files = `${stats.files} ${stats.files === 1 ? "file" : "files"}`;
+  return `${files} · +${stats.additions} −${stats.deletions}`;
+}
+
 export function LayerRail({
   cohorts,
   layers,
@@ -50,7 +55,7 @@ export function LayerRail({
         {cohorts.map((cohort) => (
           <div key={`${cohort.order}-${cohort.title}`}>
             <div className="ocs-cohort-head">
-              <InlineText text={cohort.title} />
+              <InlineText text={cohort.title} links={false} />
             </div>
             <div className="ocs-cohort-layers">
               {cohort.layers.map((layer) => {
@@ -59,6 +64,7 @@ export function LayerRail({
                   viewed,
                 );
                 const active = activeLayerId === layer.id;
+                const deps = layer.dependsOn ?? [];
                 return (
                   <div key={layer.id} className="ocs-layer-row" data-active={active ? "1" : undefined}>
                     <CheckboxPrimitive.Root
@@ -76,17 +82,41 @@ export function LayerRail({
                         <Check className="size-3" strokeWidth={3} />
                       </CheckboxPrimitive.Indicator>
                     </CheckboxPrimitive.Root>
-                    <button
-                      type="button"
-                      className="ocs-layer-select ocs-focus flex flex-col gap-1"
-                      data-testid={`ocs-layer-${layer.id}`}
-                      onClick={() => onSelectLayer(layer.id)}
-                    >
-                      <span className="text-[14px] font-medium leading-tight text-foreground">
-                        <InlineText text={layer.title} />
+                    <div className="ocs-layer-body">
+                      <button
+                        type="button"
+                        className="ocs-layer-select ocs-focus flex flex-col gap-1"
+                        data-testid={`ocs-layer-${layer.id}`}
+                        onClick={() => onSelectLayer(layer.id)}
+                      >
+                        <span
+                          className="ocs-layer-name text-[14px] font-medium leading-tight text-foreground"
+                          title={`${layer.order}. ${layer.title}`}
+                        >
+                          {layer.order}. <InlineText text={layer.title} links={false} />
+                        </span>
+                        <RiskRow layer={layer} />
+                      </button>
+                      <span className="ocs-layer-stats ocs-tnum" data-testid={`ocs-layer-stats-${layer.id}`}>
+                        {statsLine(layer.stats)}
                       </span>
-                      <RiskRow layer={layer} />
-                    </button>
+                      {deps.length > 0 ? (
+                        <div className="ocs-layer-deps">
+                          {deps.map((dep) => (
+                            <button
+                              key={dep.id}
+                              type="button"
+                              className="ocs-chip ocs-focus"
+                              title={dep.title}
+                              data-testid={`ocs-layer-dep-${layer.id}-${dep.id}`}
+                              onClick={() => onSelectLayer(dep.id)}
+                            >
+                              Layer {dep.order}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
                   </div>
                 );
               })}
