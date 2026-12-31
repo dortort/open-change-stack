@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { DiagramView } from "./DiagramView.tsx";
 import { HunkView } from "./HunkView.tsx";
-import { InlineText } from "./InlineText.tsx";
+import { LayerHeader } from "./LayerHeader.tsx";
 import { MoveBanner } from "./MoveBanner.tsx";
 import { type DisplayLayer, editLinesFor } from "./model.ts";
 
@@ -30,12 +30,7 @@ export function CenterPane({
 }: CenterPaneProps): React.JSX.Element {
   return (
     <div className="ocs-center" data-testid="ocs-center" ref={containerRef}>
-      <h2 className="ocs-layer-title" data-testid="ocs-layer-title">
-        <InlineText text={layer.title} />
-      </h2>
-      <p className="ocs-rationale">
-        <InlineText text={layer.rationale} />
-      </p>
+      <LayerHeader layer={layer} />
       {layer.diagram ? <DiagramView diagram={layer.diagram} onNodeHunk={onNodeHunk} /> : null}
       {layer.moves.map((move) => (
         <MoveBanner

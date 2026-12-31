@@ -1,5 +1,6 @@
 import type { ChangeStackArtifactV1, Finding, TransportEnvelope } from "@open-changestack/schema";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type FileLinesResult, fetchFileLines } from "../content/file-contents.ts";
 import { type LoadOutcome, loadWorkspace } from "../content/loader.ts";
 import { formatRoute, parseRoute } from "../content/router.ts";
 import { rpc } from "../content/rpc-client.ts";
@@ -25,6 +26,12 @@ import { ThreadList } from "./ThreadList.tsx";
 import { type ThreadComment, ThreadPanel } from "./ThreadPanel.tsx";
 import { useShortcuts } from "./useShortcuts.ts";
 import { WorkspaceHeader } from "./WorkspaceHeader.tsx";
+import {
+  type WorkspaceActions,
+  WorkspaceActionsContext,
+  type WorkspaceEnv,
+  WorkspaceEnvContext,
+} from "./workspace-context.tsx";
 
 type MergedItem = { kind: "finding"; finding: Finding } | { kind: "thread"; thread: ReviewThread; layerId: string };
 
@@ -155,13 +162,19 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     [navigate, sha],
   );
   const scrollToHunk = useCallback((hunkId: string): void => {
-    const root = centerRef.current;
-    if (!root) return;
-    const el = root.querySelector<HTMLElement>(`[data-ocs-hunk="${CSS.escape(hunkId)}"]`);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    el.setAttribute("data-pulse", "1");
-    setTimeout(() => el.removeAttribute("data-pulse"), 1200);
+    let attempts = 0;
+    const tryScroll = (): void => {
+      const root = centerRef.current;
+      const el = root?.querySelector<HTMLElement>(`[data-ocs-hunk="${CSS.escape(hunkId)}"]`) ?? null;
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        el.setAttribute("data-pulse", "1");
+        setTimeout(() => el.removeAttribute("data-pulse"), 1200);
+        return;
+      }
+      if (attempts++ < 2) requestAnimationFrame(tryScroll);
+    };
+    tryScroll();
   }, []);
 
   useEffect(() => {
@@ -215,6 +228,17 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     },
     [model],
   );
+
+  const setHunksViewed = useCallback((hunkIds: readonly string[], viewed: boolean): void => {
+    setViewed((prev) => {
+      const next = new Set(prev);
+      for (const id of hunkIds) {
+        if (viewed) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }, []);
 
   const addDraftFromComposer = useCallback(
     (target: ComposerTarget, body: string, suggestion: string | null): void => {
@@ -289,6 +313,24 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
       setOverlay("composer");
     },
     [activeLayer, composerTargetForHunk],
+  );
+
+  const focusHunk = useCallback(
+    (hunkId: string): void => {
+      if (!activeLayer) return;
+      navigate({ view: "layer", layerId: activeLayer.id, sha, hunk: hunkId }, true);
+      setActiveHunkId(hunkId);
+      scrollToHunk(hunkId);
+    },
+    [activeLayer, navigate, sha, scrollToHunk],
+  );
+
+  const fetchFileLinesBound = useCallback(
+    (path: string): Promise<FileLinesResult> =>
+      data.liveHeadSha === null
+        ? Promise.resolve({ ok: false, reason: "unavailable" })
+        : fetchFileLines(data.coords, data.liveHeadSha, path),
+    [data.coords, data.liveHeadSha],
   );
 
   const openAskAi = useCallback((): void => {
@@ -552,108 +594,140 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
   const submitDisabled = drafts.length === 0 || data.stale || !auth.signedIn || !data.pullRequestId;
   const panelFindings = activeLayer ? activeLayer.findings : [];
 
+  const workspaceEnv = useMemo<WorkspaceEnv>(
+    () => ({
+      coords: data.coords,
+      liveHeadSha: data.liveHeadSha,
+      filesByPath: model.filesByPath,
+      layerOfHunk: model.layerOfHunk,
+      fetchFileLines: fetchFileLinesBound,
+    }),
+    [data.coords, data.liveHeadSha, model, fetchFileLinesBound],
+  );
+
+  const workspaceActions = useMemo<WorkspaceActions>(
+    () => ({
+      openLayer: (layerId, hunkId = null) => goToLayer(layerId, hunkId),
+      focusHunk,
+      scrollToHunk,
+      commentOnHunk,
+      setHunksViewed,
+    }),
+    [goToLayer, focusHunk, scrollToHunk, commentOnHunk, setHunksViewed],
+  );
+
   return (
-    <div className="ocs-workspace" data-focus={focusMode ? "1" : undefined}>
-      <WorkspaceHeader
-        auth={auth}
-        focusMode={focusMode}
-        onSignedIn={onSignedIn}
-        onToggleFocus={toggleFocus}
-        onOpenSearch={() => setOverlay("search")}
-        onExit={onExit}
-      />
-      <LayerRail
-        cohorts={model.cohorts}
-        layers={model.layers}
-        activeLayerId={activeLayer?.id ?? null}
-        viewed={viewed}
-        onSelectLayer={goToLayer}
-        onToggleLayerViewed={toggleLayerViewed}
-      />
-      {activeLayer ? (
-        <CenterPane
-          containerRef={centerRef}
-          layer={activeLayer}
-          viewed={viewed}
-          activeHunkId={activeHunkId}
-          expandedMoves={expandedMoves}
-          onToggleHunkViewed={toggleHunkViewed}
-          onCommentHunk={commentOnHunk}
-          onToggleMove={(id) =>
-            setExpandedMoves((prev) => {
-              const next = new Set(prev);
-              if (next.has(id)) next.delete(id);
-              else next.add(id);
-              return next;
-            })
-          }
-          onNodeHunk={scrollToHunk}
-        />
-      ) : (
-        <div className="ocs-center" data-testid="ocs-center" ref={centerRef}>
-          {staleMessage ? <StaleBanner message={staleMessage} /> : null}
-          <OverviewView artifact={artifact} layers={model.layers} onOpenLayer={goToLayer} />
-        </div>
-      )}
-      <div className="ocs-panel" data-testid="ocs-panel">
-        {staleMessage && activeLayer ? <StaleBanner message={staleMessage} /> : null}
-        <FindingsPanel findings={panelFindings} selectedFindingId={selectedFindingId} onQueue={queueFinding} />
-        <ThreadList items={panelThreads} selectedId={selectedThread?.id ?? null} onSelect={selectThread} />
-        {selectedThread ? (
-          <ThreadPanel
-            key={selectedThread.id}
-            thread={{
-              ...selectedThread,
-              comments: [...selectedThread.comments, ...(postedReplies[selectedThread.id] ?? [])],
-            }}
-            resolved={resolvedOverrides[selectedThread.id] ?? selectedThread.isResolved}
-            viewerLogin={auth.login}
-            onResolvedChange={onResolvedChange}
-            onReplyPosted={onReplyPosted}
+    <WorkspaceEnvContext.Provider value={workspaceEnv}>
+      <WorkspaceActionsContext.Provider value={workspaceActions}>
+        <div className="ocs-workspace" data-focus={focusMode ? "1" : undefined}>
+          <WorkspaceHeader
+            auth={auth}
+            focusMode={focusMode}
+            onSignedIn={onSignedIn}
+            onToggleFocus={toggleFocus}
+            onOpenSearch={() => setOverlay("search")}
+            onExit={onExit}
           />
-        ) : null}
-        <Button variant="secondary" size="sm" onClick={openAskAi} disabled={!activeLayer} data-testid="ocs-askai-open">
-          Ask AI about this hunk
-        </Button>
-        <SubmitBar
-          draftCount={drafts.length}
-          event={event}
-          onEventChange={setEvent}
-          disabled={submitDisabled}
-          submitting={submitting}
-          resultMessage={drafts.length === 0 ? submitResult : null}
-          onSubmit={submit}
-        />
-        {submitError ? <div className="ocs-banner ocs-banner-error">{submitError}</div> : null}
-      </div>
-      {overlay === "search" ? (
-        <SearchPalette
-          docs={data.searchDocs}
-          onClose={() => setOverlay(null)}
-          onSelect={(doc) => {
-            setOverlay(null);
-            if (doc.kind === "finding") {
-              setSelectedFindingId(doc.id.replace(/^finding:/, ""));
-              goToLayer(doc.layerId);
-            } else if (doc.hunkId) {
-              goToLayer(doc.layerId, doc.hunkId);
-            } else {
-              goToLayer(doc.layerId);
-            }
-          }}
-        />
-      ) : null}
-      {overlay === "composer" && composerTarget ? (
-        <DraftComposer
-          target={composerTarget}
-          onClose={() => {
-            setOverlay(null);
-            setComposerTarget(null);
-          }}
-          onAdd={(body, suggestion) => addDraftFromComposer(composerTarget, body, suggestion)}
-        />
-      ) : null}
-      {overlay === "askai" && askTarget ? <AskAiPanel target={askTarget} onClose={() => setOverlay(null)} /> : null}
-    </div>
+          <LayerRail
+            cohorts={model.cohorts}
+            layers={model.layers}
+            activeLayerId={activeLayer?.id ?? null}
+            viewed={viewed}
+            onSelectLayer={goToLayer}
+            onToggleLayerViewed={toggleLayerViewed}
+          />
+          {activeLayer ? (
+            <CenterPane
+              containerRef={centerRef}
+              layer={activeLayer}
+              viewed={viewed}
+              activeHunkId={activeHunkId}
+              expandedMoves={expandedMoves}
+              onToggleHunkViewed={toggleHunkViewed}
+              onCommentHunk={commentOnHunk}
+              onToggleMove={(id) =>
+                setExpandedMoves((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id);
+                  else next.add(id);
+                  return next;
+                })
+              }
+              onNodeHunk={scrollToHunk}
+            />
+          ) : (
+            <div className="ocs-center" data-testid="ocs-center" ref={centerRef}>
+              {staleMessage ? <StaleBanner message={staleMessage} /> : null}
+              <OverviewView artifact={artifact} layers={model.layers} onOpenLayer={goToLayer} />
+            </div>
+          )}
+          <div className="ocs-panel" data-testid="ocs-panel">
+            {staleMessage && activeLayer ? <StaleBanner message={staleMessage} /> : null}
+            <FindingsPanel findings={panelFindings} selectedFindingId={selectedFindingId} onQueue={queueFinding} />
+            <ThreadList items={panelThreads} selectedId={selectedThread?.id ?? null} onSelect={selectThread} />
+            {selectedThread ? (
+              <ThreadPanel
+                key={selectedThread.id}
+                thread={{
+                  ...selectedThread,
+                  comments: [...selectedThread.comments, ...(postedReplies[selectedThread.id] ?? [])],
+                }}
+                resolved={resolvedOverrides[selectedThread.id] ?? selectedThread.isResolved}
+                viewerLogin={auth.login}
+                onResolvedChange={onResolvedChange}
+                onReplyPosted={onReplyPosted}
+              />
+            ) : null}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={openAskAi}
+              disabled={!activeLayer}
+              data-testid="ocs-askai-open"
+            >
+              Ask AI about this hunk
+            </Button>
+            <SubmitBar
+              draftCount={drafts.length}
+              event={event}
+              onEventChange={setEvent}
+              disabled={submitDisabled}
+              submitting={submitting}
+              resultMessage={drafts.length === 0 ? submitResult : null}
+              onSubmit={submit}
+            />
+            {submitError ? <div className="ocs-banner ocs-banner-error">{submitError}</div> : null}
+          </div>
+          {overlay === "search" ? (
+            <SearchPalette
+              docs={data.searchDocs}
+              onClose={() => setOverlay(null)}
+              onSelect={(doc) => {
+                setOverlay(null);
+                if (doc.kind === "finding") {
+                  setSelectedFindingId(doc.id.replace(/^finding:/, ""));
+                  goToLayer(doc.layerId);
+                } else if (doc.hunkId) {
+                  goToLayer(doc.layerId, doc.hunkId);
+                } else {
+                  goToLayer(doc.layerId);
+                }
+              }}
+            />
+          ) : null}
+          {overlay === "composer" && composerTarget ? (
+            <DraftComposer
+              target={composerTarget}
+              onClose={() => {
+                setOverlay(null);
+                setComposerTarget(null);
+              }}
+              onAdd={(body, suggestion) => addDraftFromComposer(composerTarget, body, suggestion)}
+            />
+          ) : null}
+          {overlay === "askai" && askTarget ? <AskAiPanel target={askTarget} onClose={() => setOverlay(null)} /> : null}
+        </div>
+      </WorkspaceActionsContext.Provider>
+    </WorkspaceEnvContext.Provider>
   );
 }
