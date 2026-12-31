@@ -10,6 +10,7 @@ const BR_RE = /<\s*br\s*\/?\s*>/gi;
 const CLICK_RE = /^\s*click\b/im;
 const JS_RE = /javascript\s*:/i;
 const INIT_RE = /%%\{/;
+const LINK_RE = /^\s*links?\s+[^\n:]+:/im;
 
 function hasHtmlTag(mermaid: string): boolean {
   return HTML_RE.test(mermaid.replace(STEREOTYPE_RE, "").replace(BR_RE, ""));
@@ -28,6 +29,7 @@ function failsTextualChecks(mermaid: string): boolean {
   if (CLICK_RE.test(mermaid)) return true;
   if (JS_RE.test(mermaid)) return true;
   if (INIT_RE.test(mermaid)) return true;
+  if (LINK_RE.test(mermaid)) return true;
   if (mermaid.includes("```")) return true;
   return false;
 }
