@@ -166,12 +166,11 @@ describe("injection resistance", () => {
 describe("buildReducePrompt", () => {
   test("wraps PR description and map output inside untrusted_diff and omits diff bodies", async () => {
     const ctx = await sampleContext();
-    const { system, user } = buildReducePrompt(ctx, [
-      {
-        hunk_summaries: [{ hunk_id: "h_000000000001", summary: "s", complexity: "low", concern: "c" }],
-        findings: [],
-      },
-    ]);
+    const { system, user } = buildReducePrompt(
+      ctx,
+      [{ hunk_id: "h_000000000001", summary: "s", complexity: "low", concern: "c" }],
+      [{ hunk_summaries: [], findings: [] }],
+    );
     expect(system).toBe(SYSTEM_PROMPT);
     const untrusted = (user.split("<untrusted_diff>\n")[1] ?? "").split("\n</untrusted_diff>")[0] ?? "";
     expect(untrusted).toContain("<pr_description>");
@@ -183,15 +182,14 @@ describe("buildReducePrompt", () => {
   test("map summary rows carry complexity and slice the summary to 240 chars", async () => {
     const ctx = await sampleContext();
     const longSummary = "s".repeat(400);
-    const { user } = buildReducePrompt(ctx, [
-      {
-        hunk_summaries: [
-          { hunk_id: "h_000000000001", summary: longSummary, complexity: "high", concern: "c".repeat(200) },
-          { hunk_id: "h_000000000002", summary: "short", complexity: null, concern: "c" },
-        ],
-        findings: [],
-      },
-    ]);
+    const { user } = buildReducePrompt(
+      ctx,
+      [
+        { hunk_id: "h_000000000001", summary: longSummary, complexity: "high", concern: "c".repeat(200) },
+        { hunk_id: "h_000000000002", summary: "short", complexity: null, concern: "c" },
+      ],
+      [{ hunk_summaries: [], findings: [] }],
+    );
     const row = JSON.parse((user.split("<map_summaries>\n")[1] ?? "").split("\n")[0] ?? "{}");
     expect(row.complexity).toBe("high");
     expect(row.summary).toHaveLength(240);

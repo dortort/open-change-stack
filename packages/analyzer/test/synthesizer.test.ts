@@ -208,11 +208,11 @@ describe("map summary collection", () => {
     const second = ctx.hunks[1]?.hunk.id ?? "";
     const map = JSON.stringify({
       hunk_summaries: [
-        { hunk_id: first, summary: "first", complexity: "low", concern: "c" },
-        { hunk_id: first, summary: "second", concern: "c" },
-        { hunk_id: "h_ffffffffffff", summary: "foreign", concern: "c" },
-        { hunk_id: second, summary: "", concern: "c" },
-        { hunk_id: second, summary: "real second", complexity: "high", concern: "c" },
+        { hunk_id: first, summary: "first", complexity: "low", concern: "c1" },
+        { hunk_id: first, summary: "second", concern: "cdup" },
+        { hunk_id: "h_ffffffffffff", summary: "foreign", concern: "cforeign" },
+        { hunk_id: second, summary: "", concern: "cempty" },
+        { hunk_id: second, summary: "real second", complexity: "high", concern: "c2" },
       ],
       findings: [],
     });
@@ -224,6 +224,17 @@ describe("map summary collection", () => {
       { hunk_id: second, summary: "real second", complexity: "high" },
     ]);
     expect(calls.at(-1)?.jsonSchema).toEqual(toProviderSchema(LlmReduceOutputSchema));
+
+    // finding 10: the reduce prompt's <map_summaries> carries only the filtered rows.
+    const reduceUser = calls.at(-1)?.user ?? "";
+    const block = (reduceUser.split("<map_summaries>\n")[1] ?? "").split("\n</map_summaries>")[0] ?? "";
+    const rows = block
+      .split("\n")
+      .filter((l) => l.trim() !== "")
+      .map((l) => JSON.parse(l));
+    expect(rows.map((r) => r.hunk_id)).toEqual([first, second]);
+    expect(rows[0]).toMatchObject({ summary: "first", complexity: "low", concern: "c1" });
+    expect(rows[1]).toMatchObject({ summary: "real second", complexity: "high", concern: "c2" });
   });
 
   test("VALID_MAP with complexity parses", () => {
