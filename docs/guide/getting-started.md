@@ -39,7 +39,7 @@ Add one workflow file to your repository and give it a model API key. The full s
 
 The job-level `if` keeps the analysis on same-repo pull requests while still letting the `changestack:force` label through, and the `concurrency` block cancels a superseded run when you push again.
 
-`@v1` is a moving tag. The release workflow repoints it at each new v1 build when it tags that build, before the release is published, so it can run ahead of what the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack) shows. For a fixed version, pin a release tag such as `v1.0.1` in place of `v1`. To pin a commit or work on the Action, build it from source; see [Installing the Action](/guide/install-action#using-the-action-from-source).
+`@v1` is a moving tag. The release workflow repoints it at each new v1 build when it tags that build, before the release is published, so it can run ahead of what the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack) shows. For a fixed version, pin a release tag such as `v1.1.0` in place of `v1`. To pin a commit or work on the Action, build it from source; see [Installing the Action](/guide/install-action#using-the-action-from-source).
 
 ## Load the extension
 

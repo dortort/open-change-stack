@@ -1,6 +1,6 @@
 # Releasing
 
-A release builds and tags the Action's bundle, embeds the OAuth client id into the extension, and publishes a GitHub release. It is a maintainer task, run manually. Releases `v1.0.0` and `v1.0.1` have been cut, and the `v1` tag points at the latest.
+A release builds and tags the Action's bundle, embeds the OAuth client id into the extension, and publishes a GitHub release. It is a maintainer task, run manually. Releases `v1.0.0`, `v1.0.1` and `v1.1.0` have been cut, and the `v1` tag points at the latest.
 
 ## Before the first release
 

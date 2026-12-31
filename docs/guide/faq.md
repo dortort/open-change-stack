@@ -10,7 +10,7 @@ The model API calls the Action makes, and your normal GitHub Actions minutes. Th
 
 ## Do I need the extension?
 
-No. Without it, the sticky comment is a complete review: a risk summary, a layer table and a diagram, all in Markdown. The extension adds an interactive workspace on top of the same data, including the ability to submit a review back to GitHub.
+No. Without it, the sticky comment is a complete review: a plain-language summary and key points, risk and finding counts, a layer table and a diagram, all in Markdown. The extension adds an interactive workspace on top of the same data, including the ability to submit a review back to GitHub.
 
 ## Do I need to sign the extension in?
 
@@ -42,4 +42,4 @@ The Action reads `GITHUB_API_URL` and `GITHUB_SERVER_URL`, so it follows the ser
 
 ## Is it published anywhere?
 
-The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack), and releases `v1.0.0` and `v1.0.1` are on GitHub, so `dortort/open-change-stack@v1` works now. The extension is published on the [Chrome Web Store](https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd); install it with **Add to Chrome**, or from its [GitHub release](https://github.com/dortort/open-change-stack/releases) to test a specific version. See [Installing the Action](/guide/install-action) and [Loading the extension](/guide/extension#loading-the-extension).
+The Action is listed on the [GitHub Marketplace](https://github.com/marketplace/actions/open-change-stack), and releases `v1.0.0`, `v1.0.1` and `v1.1.0` are on GitHub, so `dortort/open-change-stack@v1` works now. The extension is published on the [Chrome Web Store](https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd); install it with **Add to Chrome**, or from its [GitHub release](https://github.com/dortort/open-change-stack/releases) to test a specific version. See [Installing the Action](/guide/install-action) and [Loading the extension](/guide/extension#loading-the-extension).

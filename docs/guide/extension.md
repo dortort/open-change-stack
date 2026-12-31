@@ -68,15 +68,47 @@ The loader fails closed. If no payload is found, it injects nothing (this is the
 
 ## Reviewing layer by layer
 
-The workspace has three regions: a left rail of cohorts and layers, a center pane with the active layer's diff, and a right panel of findings.
+The workspace has three regions: a left rail of cohorts and layers, a center pane with the active layer's diff, and a right panel.
 
 ![A single layer selected, with its hunks in the center pane and findings on the right](/screenshots/workspace-layer.png)
 
-- The **left rail** draws the change as a stack: a spine with a numbered node per layer, in review order, foundation first. Medium and high risk show a small mark with the word beside the title. A layer's node doubles as a checkbox that marks every hunk in the layer as viewed; a reviewed node fills in with a check. The footer shows how many layers you have reviewed.
-- The **center pane** shows the active layer's title and rationale, its diagram if it has one, and the hunks that belong to it. Code is syntax-highlighted and the hunk list is virtualized, so large layers stay responsive.
-- The **right panel** shows the findings for the active layer: severity, location, title, explanation and, where the model provided one, a suggested change you can queue as a GitHub suggestion.
+- The **left rail** draws the change as a stack: a spine with a numbered node per layer, in review order, foundation first. Each layer shows its number and title, a risk pill, and a stats line of how many files it touches and the lines added and removed, counted from the live hunks. When a layer builds on an earlier one, that dependency shows as a "Layer N" chip you can click to jump there. A layer's node doubles as a checkbox that marks every hunk in the layer as viewed; a reviewed node fills in with a check. The footer shows how many layers you have reviewed.
+- The **center pane** shows the active layer's title, a "Depends on" row of the same chips, the stats line and the rationale, then its diagram if it has one, then the hunks grouped by file. Code is syntax-highlighted and the hunks render directly in the page, so a deep link always lands on its target.
+- The **right panel** has two tabs, Findings and Hunks. The Findings tab lists the active layer's findings: severity, location, title, explanation and, where the model provided one, a suggested change you can queue as a GitHub suggestion. The Hunks tab is described below.
 
 A layer that the model attached a diagram to shows it above the hunks. Clicking a node in the diagram that is linked to a hunk scrolls that hunk into view and pulses it briefly.
+
+### The overview
+
+The overview is the stack's table of contents. It opens with a plain-language summary of the whole change and a short list of key points — the behaviour changes, risks and follow-ups a reviewer should know first. When an older analysis has no summary, the overview shows the prose walkthrough instead, clamping a long one behind a **Show more** toggle.
+
+Below the summary, each layer has a row with its title, the same stats and dependency chips as the rail, and its full rationale behind its own **Show more** toggle. The overview's right panel lists every finding in the pull request, each with a "Layer N" button that opens the finding's layer at the hunk it points to. When the pull request has no findings, the panel says so.
+
+### The Hunks tab
+
+![The Hunks tab listing each hunk with a complexity chip and a filter row](/screenshots/hunks-tab.png)
+
+The Hunks tab lists the active layer's hunks as cards, one per hunk, in reading order. Each card names the hunk's file and line range, shows a complexity chip — **High**, **Medium**, **Low**, **Unrated**, or **Not analyzed** on the generated layer — and carries the hunk's one-line note. Its open button jumps to the hunk in the center and pulses it, and a **Comment** button opens the composer there. Filter buttons narrow the list to a single complexity, with an **Unrated** filter shown only when some hunk has no rating.
+
+The complexity ratings and the per-hunk notes come from the Action's analysis; the summary, key points, complexity ratings and layer dependencies need an analysis from Action 1.1.0 or newer, and the generated layer is never rated. The versions are independent: an extension from 1.0.1 reads a 1.1.0 analysis without the new fields, showing the walkthrough narrative (into which the Action folds the summary and key points) and the per-hunk notes in their plain form, just without the complexity chips, filters and reference buttons.
+
+### Reading the diff
+
+Within a layer the hunks are grouped by file, and each file is a section with a sticky header carrying its path, status and line counts. A **Viewed** checkbox on the header marks every hunk of that file in this layer viewed in one click, and a toggle collapses the file; the file holding a deep link's target is always expanded. A layer that touches many files renders the first thirty sections and a "Show N more files" button that reveals thirty more at a time, so a very large layer stays responsive without a virtualizer.
+
+Between and around the shown hunks, gap rows offer to expand the unchanged lines in context. A small gap expands in one click; a large gap or the end of the file offers **Expand up**, **Expand down** and **Expand all**. The unchanged lines are fetched from the file at the analyzed head commit the first time you expand, and cached in memory for the page. When the file cannot be fetched — an added, deleted or binary file, or a signed-out request that is refused — the gap shows "Context unavailable" rather than an error. A hunk of the same file that belongs to another layer shows as "Changed in layer N" and links there.
+
+![A hunk shown in the side-by-side Split view](/screenshots/split-diff.png)
+
+Two view modes sit above the diff: **Unified** keeps separate old and new line-number columns, and **Split** places deletions and additions side by side. The choice is remembered. Below a narrow window Split is disabled, with the tooltip "Split view needs a wider window". A very long hunk shows its first lines and reveals the rest on request.
+
+### Diagrams
+
+A layer's diagram has its own title and a row of controls: **Zoom in**, **Zoom out**, **Fit to width**, **Open full screen** and a collapse toggle. Zoom scales the rendered diagram in place; full screen moves it into an overlay you dismiss with `Esc`. Diagrams start expanded and default to fit-to-width.
+
+### References in prose
+
+When the model's prose mentions a specific change, the extension turns that reference into a button: clicking it opens the right layer at the right hunk. The buttons are built by a tokenizer that reads only plain text — never HTML — so a reference is always a safe, labelled jump rather than raw markup.
 
 ### Moved code
 

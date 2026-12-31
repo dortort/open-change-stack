@@ -260,6 +260,10 @@ describe("quoted UI and error strings match the source", () => {
       quote: "The device code expired before you authorized it. Start again.",
     },
     { page: join("guide", "troubleshooting.md"), quote: "Enable this provider in the extension popup first." },
+    { page: join("guide", "extension.md"), quote: "Split view needs a wider window" },
+    { page: join("guide", "extension.md"), quote: "Context unavailable" },
+    { page: join("guide", "extension.md"), quote: "Fit to width" },
+    { page: join("guide", "extension.md"), quote: "Open full screen" },
   ];
 
   for (const { page, quote } of cases) {
@@ -402,7 +406,7 @@ describe("the v1 tag is described as moving, not as Marketplace state (AA59)", (
   it("both pages call @v1 a moving tag and offer a fixed release-tag pin", () => {
     for (const page of [install, started]) {
       expect(page).toMatch(/moving tag/i);
-      expect(page).toContain("`v1.0.1`");
+      expect(page).toContain("`v1.1.0`");
     }
   });
 
