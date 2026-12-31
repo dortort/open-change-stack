@@ -1,4 +1,25 @@
+import type { Page } from "@playwright/test";
 import { expect, HEAD_SHA, PR_URL, routeGitHub, test } from "./support.ts";
+
+function waitForScrollSettle(page: Page): Promise<void> {
+  return page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
+        const center = sr.querySelector('[data-testid="ocs-center"]') as HTMLElement;
+        let last = Number.NaN;
+        const tick = (): void => {
+          const now = center.scrollTop;
+          if (now === last) resolve();
+          else {
+            last = now;
+            requestAnimationFrame(tick);
+          }
+        };
+        requestAnimationFrame(tick);
+      }),
+  );
+}
 
 test("T4: a deep link opens the layer and scrolls the target hunk into view", async ({ context }) => {
   await routeGitHub(context);
@@ -17,26 +38,9 @@ test("T4: a deep link opens the layer and scrolls the target hunk into view", as
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}&hunk=h_7e49996fa0d9`);
   await expect(page.locator(target)).toBeInViewport();
 
-  // wait for the smooth scroll to settle (two frames with the same scrollTop)
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
-        const center = sr.querySelector('[data-testid="ocs-center"]') as HTMLElement;
-        let last = Number.NaN;
-        const tick = (): void => {
-          const now = center.scrollTop;
-          if (now === last) resolve();
-          else {
-            last = now;
-            requestAnimationFrame(tick);
-          }
-        };
-        requestAnimationFrame(tick);
-      }),
-  );
+  await waitForScrollSettle(page);
+  await expect(page.locator(target)).toBeInViewport();
 
-  // the routed hunk's own header is not hidden under the sticky file header
   const covered = await page.evaluate(() => {
     const sr = (document.getElementById("ocs-root") as HTMLElement).shadowRoot as ShadowRoot;
     const hunk = sr.querySelector('[data-testid="ocs-hunk-h_7e49996fa0d9"]') as HTMLElement;

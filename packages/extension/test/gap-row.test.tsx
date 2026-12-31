@@ -163,7 +163,6 @@ describe("GapRow", () => {
       anchorHunkId: "h1",
       segments: [{ kind: "unchanged", newStart: 21, newEnd: null, oldStart: 21 }],
     };
-    // before the file is fetched the EOF gap still offers to expand downward
     render(eof, { lines: null });
     expect(container?.querySelector('[data-testid="ocs-gap-up"]')).toBeNull();
     expect(container?.querySelector('[data-testid="ocs-gap-down"]')).not.toBeNull();
@@ -172,7 +171,6 @@ describe("GapRow", () => {
       root?.unmount();
     });
     root = null;
-    // once the file is fetched and nothing remains past the last hunk, the gap is hidden
     render(eof, { lines: HEAD_LINES });
     expect(container?.querySelector('[data-testid="ocs-gap-after-h1"]')).toBeNull();
   });
