@@ -1,7 +1,9 @@
 import type { LlmConfig } from "@open-changestack/schema";
+import { LlmOutputSchema, LlmReduceOutputSchema, MapOutputSchema } from "@open-changestack/schema";
 import { createFakeLlm } from "@open-changestack/test-support";
 import { describe, expect, test } from "vitest";
 import { createProvider, type LlmRequest, LlmTransportError } from "../src/llm/providers.ts";
+import { toProviderSchema } from "../src/llm/provider-schema.ts";
 import { AnalyzerError } from "../src/types.ts";
 
 const REQ: LlmRequest = {
@@ -85,6 +87,51 @@ describe("provider request shapes", () => {
     const cfg: LlmConfig = { provider: "openai", model: "gpt", apiKey: "k", maxOutputTokens: 1234 };
     await createProvider(cfg, fake.fetch).complete(REQ);
     expect(asObj(fake.requests[0]?.body).max_completion_tokens).toBe(1234);
+  });
+});
+
+describe("schema conformance (recorded requests)", () => {
+  const SCHEMAS = [
+    ["llm", toProviderSchema(LlmOutputSchema)],
+    ["reduce", toProviderSchema(LlmReduceOutputSchema)],
+    ["map", toProviderSchema(MapOutputSchema)],
+  ] as const;
+
+  async function record(cfg: LlmConfig, jsonSchema: Record<string, unknown>) {
+    const fake = createFakeLlm({ responses: ["{}"] });
+    await createProvider(cfg, fake.fetch).complete({ ...REQ, jsonSchema });
+    return asObj(fake.requests[0]?.body);
+  }
+
+  for (const [label, schema] of SCHEMAS) {
+    test(`openai embeds the ${label} schema unchanged with strict json_schema`, async () => {
+      const body = await record({ provider: "openai", model: "gpt", apiKey: "k" }, schema);
+      const js = asObj(asObj(body.response_format).json_schema);
+      expect(js.strict).toBe(true);
+      expect(js.schema).toEqual(schema);
+    });
+
+    test(`anthropic embeds the ${label} schema unchanged in output_config`, async () => {
+      const body = await record({ provider: "anthropic", model: "claude", apiKey: "k" }, schema);
+      const format = asObj(asObj(body.output_config).format);
+      expect(format.type).toBe("json_schema");
+      expect(format.schema).toEqual(schema);
+    });
+
+    test(`gemini embeds the ${label} schema unchanged as responseJsonSchema`, async () => {
+      const body = await record({ provider: "gemini", model: "gemini-2.5", apiKey: "k" }, schema);
+      expect(asObj(body.generationConfig).responseJsonSchema).toEqual(schema);
+    });
+  }
+
+  test("the embedded llm schema still carries the new nullable keys", async () => {
+    const schema = toProviderSchema(LlmOutputSchema) as any;
+    const body = await record({ provider: "openai", model: "gpt", apiKey: "k" }, schema);
+    const embedded = asObj(asObj(asObj(body.response_format).json_schema).schema) as any;
+    expect(embedded.properties.overview.properties.summary).toBeDefined();
+    expect(embedded.properties.overview.properties.key_points).toBeDefined();
+    expect(embedded.properties.layers.items.properties.depends_on).toBeDefined();
+    expect(embedded.properties.layers.items.properties.hunks.items.properties.complexity).toBeDefined();
   });
 });
 

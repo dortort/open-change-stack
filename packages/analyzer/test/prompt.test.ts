@@ -38,11 +38,26 @@ describe("system prompts", () => {
   test("MAP_SYSTEM_PROMPT snapshot", () => {
     expect(MAP_SYSTEM_PROMPT).toMatchSnapshot();
   });
-  test("MAP prompt keeps rules 4 and 7 but drops rules 1-3,5,6", () => {
+  test("MAP prompt keeps rules 4, 7 and 9 but drops rules 1-3,5,6", () => {
     expect(MAP_SYSTEM_PROMPT).toContain("4. FINDINGS");
     expect(MAP_SYSTEM_PROMPT).toContain("7. LINE NUMBERS");
+    expect(MAP_SYSTEM_PROMPT).toContain("9. PROSE");
     expect(MAP_SYSTEM_PROMPT).not.toContain("1. COHORTS");
     expect(MAP_SYSTEM_PROMPT).toContain("Summarize every hunk");
+  });
+
+  test("SYSTEM prompt contains each AA67(d) rule string verbatim", () => {
+    const rules = [
+      '3. DIAGRAMS: Attach a Mermaid diagram ONLY to layers whose runtime behaviour is non-trivial; set diagram to null for tests, config, renames or pure refactors. Prefer "sequence": participants are the components, modules or services involved, messages are the calls, events and responses between them in runtime order, and alt/else, opt or loop blocks show branches and retries. Use "state" for state machines, "er" for schema relationships, and "flowchart" only for decision logic with no distinct participants. Never draw a static call graph or import graph. Keep at most 8 participants and 14 messages (or 14 nodes). The diagram title names the behaviour shown in at most 60 characters. Never write "<" or ">" inside labels or messages, never use link or links lines, and never use hunk ids as participant names, node ids or labels. In node_links, node is a participant id for sequence diagrams and a node id otherwise, mapped to hunk_ids.',
+      "4. FINDINGS: Report a finding only when the diff shows a defect you can point to: name the lines, the input or state that triggers it, and the wrong result. Severity: critical = exploitable security flaw, data loss or corruption, or a crash on a common path; major = incorrect behaviour, a race condition or a significant performance regression under realistic use; minor = a concrete, low-impact defect or maintainability problem. If your analysis concludes that the code is correct, consistent or intended, drop the finding; never emit a finding whose explanation says there is no issue. Do not claim that a version, release, tag, action or package does not exist or is too new: your knowledge has a cutoff. Do not emit style nits, speculation or requests for more tests.",
+      "5. OUTPUT SHAPE: layer hunks reference hunk_id values from <hunk_registry> only. Use null for absent focus_lines, suggestion_code, diagram and depends_on. node_links is a list of {node, hunk_ids}. Do not use HTML, click directives or init directives in Mermaid. Never copy source code into notes, rationales, summaries or explanations; refer to symbols and line numbers instead.",
+      "6. LIMITS: headline <= 140 chars, summary <= 400, each key point <= 160 (at most 5), layer title <= 60, rationale <= 600, diagram title <= 60, finding title <= 140, explanation <= 600, note <= 200, suggestion_code <= 30 lines.",
+      "8. OVERVIEW: summary is 2-3 plain sentences telling a reviewer what the pull request does and where the main risk is. key_points lists 1-5 short points a reviewer must know, one point per item: behaviour changes, risks, migrations or follow-ups. Set narrative to null.",
+      '9. PROSE: Write plain text in every prose field: no Markdown emphasis, headings, tables or lists. Never mention hunk ids (h_...), layer, cohort, finding or move ids in prose. Name a file and line range instead (for example "src/app.ts lines 10-24"), and refer to another layer by its title. Single-backtick spans are allowed for symbol names.',
+      '10. HUNK NOTES: When <map_summaries> is absent, set note on every hunk of every layer to one plain sentence saying what the hunk changes and why, and set complexity to "low" (mechanical: renames, imports, config, simple wiring), "medium" (new or changed logic in one place) or "high" (concurrency, security, data migration, or logic that spans several components). When <map_summaries> is present, set every note to null: the map summaries supply notes and ratings.',
+      '11. LAYER TITLES AND DEPENDENCIES: A layer title says what the layer changes or achieves, not which symbols or files it touches (for example "Add burst allowance to the token store"). Set depends_on to the ids of earlier layers whose changes this layer builds on, or null when it builds on none.',
+    ];
+    for (const rule of rules) expect(SYSTEM_PROMPT).toContain(rule);
   });
 });
 
@@ -153,7 +168,7 @@ describe("buildReducePrompt", () => {
     const ctx = await sampleContext();
     const { system, user } = buildReducePrompt(ctx, [
       {
-        hunk_summaries: [{ hunk_id: "h_000000000001", summary: "s", concern: "c" }],
+        hunk_summaries: [{ hunk_id: "h_000000000001", summary: "s", complexity: "low", concern: "c" }],
         findings: [],
       },
     ]);
@@ -164,6 +179,28 @@ describe("buildReducePrompt", () => {
     expect(untrusted).toContain("<map_findings>");
     expect(user).not.toContain("new line here");
   });
+
+  test("map summary rows carry complexity and slice the summary to 240 chars", async () => {
+    const ctx = await sampleContext();
+    const longSummary = "s".repeat(400);
+    const { user } = buildReducePrompt(ctx, [
+      {
+        hunk_summaries: [
+          { hunk_id: "h_000000000001", summary: longSummary, complexity: "high", concern: "c".repeat(200) },
+          { hunk_id: "h_000000000002", summary: "short", complexity: null, concern: "c" },
+        ],
+        findings: [],
+      },
+    ]);
+    const row = JSON.parse(
+      (user.split("<map_summaries>\n")[1] ?? "").split("\n")[0] ?? "{}",
+    );
+    expect(row.complexity).toBe("high");
+    expect(row.summary).toHaveLength(240);
+    expect(row.concern).toHaveLength(80);
+    const row2 = JSON.parse((user.split("<map_summaries>\n")[1] ?? "").split("\n")[1] ?? "{}");
+    expect(row2.complexity).toBeNull();
+  });
 });
 
 describe("planBatches", () => {
@@ -172,7 +209,7 @@ describe("planBatches", () => {
     const base = ctx.hunks[0];
     if (base === undefined) throw new Error("no hunk");
     const big = { ...base, tokens: 9000 };
-    const batches = planBatches([big, big, big], ["src/a.ts"], 15_000);
+    const batches = planBatches([big, big, big], ["src/a.ts"], 15_000, 120);
     for (const batch of batches) expect(batch.tokens).toBeLessThanOrEqual(15_000 + 9000);
     expect(batches.length).toBeGreaterThan(1);
   });
