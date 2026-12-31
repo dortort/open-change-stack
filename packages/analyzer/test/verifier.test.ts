@@ -1161,6 +1161,44 @@ describe("Stage D step 3a: layer-count guard", () => {
     expect(zero?.note).toContain("Shared hunk zero note");
   });
 
+  test("an empty earlier note loses to a non-empty later note on merge", async () => {
+    const n = 11;
+    const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
+    const ids = [...bigDiff.manifest.keys()];
+    const llm = baseLlm();
+    llm.cohorts = [{ id: "c1", order: 1, title: "Cohort", intent: "intent" }];
+    llm.layers = ids.map((id, i) => ({
+      id: `L${i}`,
+      cohort_id: "c1",
+      order: i + 1,
+      title: `Layer ${i}`,
+      rationale: "rationale",
+      risk: "low",
+      diagram: null,
+      hunks:
+        i === 0
+          ? [{ hunk_id: ids[0] as string, note: "   ", focus_lines: null }]
+          : i === 1
+            ? [
+                { hunk_id: ids[1] as string, note: null, focus_lines: null },
+                { hunk_id: ids[0] as string, note: "Real note for hunk zero.", focus_lines: null },
+              ]
+            : [{ hunk_id: id, note: null, focus_lines: null }],
+    })) as unknown as LlmOutput["layers"];
+    const candidate = mergeArtifact({
+      llm,
+      diff: bigDiff,
+      snapshot: GATEWAY_META,
+      model: "m",
+      moves: [],
+      upstreamCallers: [],
+      hunkSummaries: [],
+    });
+    const { artifact } = await verifyArtifact(candidate, { diff: bigDiff, mermaid: keepAll });
+    const zero = artifact.layers.flatMap((l) => l.hunks).find((h) => h.hunk_id === ids[0]);
+    expect(zero?.note).toContain("Real note for hunk zero");
+  });
+
   test("a merged layer keeps a later valid diagram over an earlier invalid one", async () => {
     const n = 11;
     const bigDiff = await parseUnifiedDiff(manyHunkDiff(n));
