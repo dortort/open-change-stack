@@ -107,7 +107,9 @@ export function FileSection({
   return (
     <section className="ocs-file-section" data-testid={`ocs-file-${index}`} data-ocs-file={file.path}>
       <header className="ocs-file-head">
-        <span className="ocs-file-path">{pathLabel}</span>
+        <span className="ocs-file-path" title={pathLabel}>
+          {pathLabel}
+        </span>
         {file.status ? (
           <Badge variant="outline" className="ocs-file-badge">
             {file.status}
