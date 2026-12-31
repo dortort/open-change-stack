@@ -1,0 +1,79 @@
+import { expect, HEAD_SHA, PR_URL, pageWithArtifact, routeGitHub, sampleArtifact, test } from "./support.ts";
+
+async function openPolicyLayer(context: import("@playwright/test").BrowserContext) {
+  const artifact = sampleArtifact();
+  await routeGitHub(context, { prPageHtml: await pageWithArtifact(artifact) });
+  const page = await context.newPage();
+  await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
+  await expect(page.locator('[data-testid="ocs-diagram"]')).toBeVisible();
+  await expect(page.locator(".ocs-diagram-canvas svg")).toBeVisible();
+  return page;
+}
+
+test("zoom changes the canvas transform and fit restores it", async ({ context }) => {
+  const page = await openPolicyLayer(context);
+  const canvas = page.locator(".ocs-diagram-canvas").first();
+  const initial = await canvas.evaluate((el) => (el as HTMLElement).style.transform);
+  await page.locator('[data-testid="ocs-diagram-zoom-in"]').click();
+  const zoomed = await canvas.evaluate((el) => (el as HTMLElement).style.transform);
+  expect(zoomed).not.toBe(initial);
+  await page.locator('[data-testid="ocs-diagram-fit"]').click();
+  const fitted = await canvas.evaluate((el) => (el as HTMLElement).style.transform);
+  expect(fitted).toBe(initial);
+});
+
+test("collapse hides the viewport and expand shows it", async ({ context }) => {
+  const page = await openPolicyLayer(context);
+  const viewport = page.locator(".ocs-diagram-viewport").first();
+  const toggle = page.locator('[data-testid="ocs-diagram-collapse"]');
+  await expect(viewport).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.click();
+  await expect(viewport).toBeHidden();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await expect(viewport).toBeVisible();
+});
+
+test("full screen opens an in-shadow overlay with unique ids and Esc closes it (I4)", async ({ context }) => {
+  const page = await openPolicyLayer(context);
+
+  const outsideBefore = await page.evaluate(() => {
+    const root = document.querySelector("#ocs-root");
+    return [...document.querySelectorAll("*")].filter((e) => !root?.contains(e)).length;
+  });
+
+  await page.locator('[data-testid="ocs-diagram-fullscreen"]').click();
+  const overlay = page.locator('[data-testid="ocs-diagram-overlay"]');
+  await expect(overlay).toBeVisible();
+
+  const probe = await page.evaluate(() => {
+    const root = document.querySelector("#ocs-root")?.shadowRoot;
+    const ov = root?.querySelector('[data-testid="ocs-diagram-overlay"]') ?? null;
+    const ids = [...(root?.querySelectorAll("[id]") ?? [])].map((e) => e.id);
+    const seen = new Set<string>();
+    const dupes: string[] = [];
+    for (const id of ids) {
+      if (seen.has(id)) dupes.push(id);
+      seen.add(id);
+    }
+    return {
+      inShadow: ov !== null,
+      hasMarker: Boolean(ov?.querySelector("marker")),
+      dupes,
+    };
+  });
+  expect(probe.inShadow).toBe(true);
+  expect(probe.hasMarker).toBe(true);
+  expect(probe.dupes).toEqual([]);
+
+  const outsideDuring = await page.evaluate(() => {
+    const root = document.querySelector("#ocs-root");
+    return [...document.querySelectorAll("*")].filter((e) => !root?.contains(e)).length;
+  });
+  expect(outsideDuring).toBe(outsideBefore);
+
+  await page.keyboard.press("Escape");
+  await expect(overlay).toHaveCount(0);
+  await expect(page.locator('[data-testid="ocs-center"]')).toBeVisible();
+});
