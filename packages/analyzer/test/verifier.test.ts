@@ -449,6 +449,8 @@ describe("Stage D step 5a: calibrate drops self-refuted findings", () => {
     ["works as intended", "The flag flips twice. It works as intended."],
     ["can be ignored", "Noted the ordering. This finding can be ignored."],
     ["false positive", "The scanner flagged it. This is a false positive."],
+    ["clause-final affirmation", "Reviewed the branch. This is expected."],
+    ["chained affirmation", "Checked the path. The behaviour is correct and intended."],
   ];
   for (const [name, explanation] of selfRefuted) {
     test(`drops a self-refuted finding (${name})`, async () => {
@@ -489,6 +491,8 @@ describe("Stage D step 5a: calibrate keeps negative controls", () => {
     "The error returned by flush may be ignored, so writes are lost silently.",
     "Once the lock is held the code is safe.",
     "With this fix the behaviour is correct.",
+    "This is expected to throw an error, bypassing cleanup.",
+    "It is expected to return null here, which crashes the caller.",
   ];
   for (const explanation of selfKept) {
     test(`keeps: ${explanation.slice(0, 40)}`, async () => {
