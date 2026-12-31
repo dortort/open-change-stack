@@ -50,8 +50,8 @@ export function FileSection({
 
   const groupHunkIds = file.hunks.map((h) => h.hunkId);
   const allViewed = groupHunkIds.length > 0 && groupHunkIds.every((id) => viewed.has(id));
-  const containsActive = activeHunkId !== null && groupHunkIds.includes(activeHunkId);
-  const open = containsActive || !collapsed;
+  const forcedOpen = activeHunkId !== null && groupHunkIds.includes(activeHunkId);
+  const open = forcedOpen || !collapsed;
 
   const language = languageForPath(file.path);
   const pathLabel = file.oldPath && file.oldPath !== file.path ? `${file.oldPath} → ${file.path}` : file.path;
@@ -105,7 +105,14 @@ export function FileSection({
           size="icon"
           data-testid={`ocs-file-toggle-${index}`}
           aria-expanded={open}
-          aria-label={open ? `Collapse ${file.path}` : `Expand ${file.path}`}
+          disabled={forcedOpen}
+          aria-label={
+            forcedOpen
+              ? `${file.path} stays open while it holds the active hunk`
+              : open
+                ? `Collapse ${file.path}`
+                : `Expand ${file.path}`
+          }
           onClick={() => setCollapsed((c) => !c)}
         >
           {open ? <ChevronDown /> : <ChevronRight />}

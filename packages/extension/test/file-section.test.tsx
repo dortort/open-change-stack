@@ -193,14 +193,34 @@ describe("FileSection", () => {
     expect(nums.map((p) => p[1])).not.toContain("7");
   });
 
-  it("keeps a section holding the active hunk open even after collapse", () => {
+  it("disables the toggle on a forced-open section and keeps it open after the active hunk moves away", () => {
     render({ activeHunkId: "h1" });
-    expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
     const toggle = container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
     act(() => {
       toggle.click();
     });
     expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+    // move the active hunk off this file: it must stay expanded, not collapse from the rejected click
+    act(() => {
+      root?.render(
+        <WorkspaceTestProvider env={{ liveHeadSha: null }}>
+          <FileSection
+            index={0}
+            file={fileGroup()}
+            viewed={new Set<string>()}
+            activeHunkId={null}
+            moves={[]}
+            mode="unified"
+            onToggleHunkViewed={() => {}}
+            onCommentHunk={() => {}}
+          />
+        </WorkspaceTestProvider>,
+      );
+    });
+    expect(container?.querySelector('[data-testid="ocs-hunk-h1"]')).not.toBeNull();
+    expect((container?.querySelector('[data-testid="ocs-file-toggle-0"]') as HTMLButtonElement).disabled).toBe(false);
   });
 });
