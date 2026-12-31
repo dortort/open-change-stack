@@ -1681,3 +1681,179 @@ Recorded by the orchestrator after units B, C and D merged. Where these differ f
 - **AA64 — release assets re-attached on publish (7.2, refines AA59).** `.github/workflows/release-assets.yml` runs on `release: published` and on a manual dispatch from `main` with a `tag` input. A build job (`contents: read`, checkout without persisted credentials) validates the `vX.Y.Z` tag, refuses a draft release, requires the client id, then builds the extension zip and both schemas at the tag; an upload job (`contents: write`, no checkout) re-checks that the release is published and uploads only the assets it is missing, never replacing one. The asset names cannot drift from `release.yml`; integration tests compare them. The `release: published` trigger uses the workflow file at the tagged commit, so it applies from the first tag cut after it landed; older releases use the dispatch.
 - **AA65 — publishing through the web UI creates a separate release (7.2, refines AA59 and AA64).** Ticking the Marketplace box and clicking Publish release on the draft that `release.yml` made does not publish that draft: GitHub creates a new published release for the same tag, with the title as its notes and no assets, and leaves the draft in place. Observed for `v1.0.0` and `v1.0.1`. The published release gets its assets from the Release assets workflow and its notes are set afterwards; the leftover draft is deleted once the published release shows all three assets. `docs/development/release.md` and the job summary say so. The README and guides describe the released state: the Action is on the Marketplace at `@v1`, and the extension is submitted to the Chrome Web Store and pending review, installed meanwhile from the release zip.
 - **AA66 — extension published on the Chrome Web Store (supersedes the install sentence of AA65).** The extension is listed at <https://chromewebstore.google.com/detail/open-change-stack/jnhpkoiccjhjlephbiheemegocepemhd> (first published version 1.0.1). The README and guides make Add to Chrome the primary install path; the release zip with Load unpacked, and a source build, remain alternatives for testing a specific version and point at that version's release, never `releases/latest`. A new extension version reaches the store only when the owner uploads the release zip in the Web Store dashboard. AA65's release-workflow requirements are unchanged.
+- **AA67 — review readability, finding calibration and release 1.1.0 (1.4, 2.2, 2.3, 2.7, 3.2, 3.4.2, 3.4.3, 3.5, 3.6, 4.4, 4.5, 5.2, 5.3, 5.5, 5.6, 5.7, 5.11, 6.1-6.4, 7.2; refines D7, D14, D18, D23, A19, A20, A26, AA14, AA27, AA41, AA55, AA63, AA65, AA66).** The parts below are binding and win over the body text until the body is brought in line.
+  - **(a) Artifact fields (2.2).**
+    - changestack-artifact-v1 gains four optional keys and nothing else:
+      - `overview.summary`: a string of at most 1000 characters.
+      - `overview.key_points`: at most 10 strings of at most 300 characters.
+      - `layers[].depends_on`: at most 20 non-empty layer ids.
+      - `layers[].hunks[].complexity`: `"low" | "medium" | "high"`.
+    - Each is `.optional()`, never `.default()`, so the published io-output JSON Schema does not require it. `schema_version` and the envelope `v` stay `"1.0"`. No existing key, limit, enum, regex or `min` changes.
+    - `STRING_LIMITS` gains `"overview.summary": 1000` and `"overview.key_points[]": 300`, for 13 keys.
+    - `layers[].hunks[].note` keeps its 280 limit and now carries the per-hunk summary.
+    - The `complexity` enum is closed: a 1.1.0 reader rejects an unknown value, so a new rating needs a new key.
+    - `overview.narrative` stays required, and Stage D always fills it (part f).
+    - Every value Stage D emits fits the 1.0 limits, so extension 1.0.1 decodes new payloads with the new keys stripped. Extension 1.1.0 decodes old payloads with the fallbacks in part h.
+    - External validators of the released `changestack-artifact-v1.schema.json` (additionalProperties false) reject the new keys. The release notes say so.
+  - **(b) Shared text module (2.2, 3.6, 5.6).** `@open-changestack/schema` exports `labels.ts`.
+    - `hunkLabel(path, coords)` returns `"{path} lines {a}-{b}"` over the new-side range, or `"{path} line {a}"` when a equals b. For a hunk with no new-side lines it uses the old range: `"{path} old lines {a}-{b}"` or `"{path} old line {a}"`.
+    - `layerLabel(n)` returns `"layer {n}"`.
+    - `hunkIdTokenRe()` returns a fresh global regex on each call. No module shares a /g regex.
+    - Id boundaries are `(?<![\w./-])` before and `(?![\w/-]|\.\w)` after, so ids inside paths and file names never match.
+    - `idMatchMode(id, kind)` decides how an id is recognised:
+      - Never: hunk-shaped ids for other kinds, ids shorter than 2 characters, and ids with no digit, `-` or `_`.
+      - "Bare" (with or without the kind word "layer", "finding", "cohort" or "move" before it): ids that contain a digit or start with `{kind}-`/`{kind}_`.
+      - Otherwise "prefixed": recognised only after the kind word.
+    - `splitCodeSpans` implements the AA63 grammar.
+    - `scanIdRefs(text, candidates)` makes one left-to-right pass. It never rescans replaced text. The longest match wins, and ties go by precedence: label > hunk > move > layer > finding > cohort. It reports unknown hunk ids separately.
+    - Stage D and the extension both use this module, so a label written by one is recognised by the other.
+  - **(c) LLM output (2.3, A19).**
+    - `LlmOutputSchema.overview.narrative` becomes nullable. The overview gains `summary` (string or null) and `key_points` (string array or null).
+    - `LlmLayerSchema` gains `depends_on` (string array or null).
+    - Each layer hunk gains `complexity` (`low`, `medium`, `high` or null), and so does each `MapOutputSchema.hunk_summaries[]` entry.
+    - New keys are `.nullable().optional()` in zod, so older fixtures still parse. `toProviderSchema` still marks every key required.
+    - `LlmReduceOutputSchema` equals `LlmOutputSchema` except that layer hunks are `{hunk_id, note, focus_lines}`, the 1.0 shape. It is used only for the reduce call.
+    - The schemas stay shape-only. Union-typed properties number at most 9 per schema, and no property is optional on the wire. Tests pin this against Anthropic's limits of 16 union-typed and 24 optional parameters per request.
+  - **(d) Prompt (3.4.2).**
+    - HEADER lines 1-5 and rules 1, 2 and 7 are unchanged. Rules 3-6 are replaced, and rules 8-11 are added, with the exact text below. The "reproduced verbatim from the spec" claim now covers lines 1-5 and rules 1-2 only.
+    - `SYSTEM_PROMPT` is HEADER, a blank line, `Rules:`, then rules 1-11 in order. `MAP_SYSTEM_PROMPT` is HEADER, a blank line, `Rules:`, then rule 4, rule 7, rule 9 and the summarize sentence below.
+    - The reduce prompt's `<map_summaries>` rows carry `{hunk_id, summary (sliced to 240), complexity, concern (sliced to 80)}`. No tag name changes.
+    - Rule 3: `3. DIAGRAMS: Attach a Mermaid diagram ONLY to layers whose runtime behaviour is non-trivial; set diagram to null for tests, config, renames or pure refactors. Prefer "sequence": participants are the components, modules or services involved, messages are the calls, events and responses between them in runtime order, and alt/else, opt or loop blocks show branches and retries. Use "state" for state machines, "er" for schema relationships, and "flowchart" only for decision logic with no distinct participants. Never draw a static call graph or import graph. Keep at most 8 participants and 14 messages (or 14 nodes). The diagram title names the behaviour shown in at most 60 characters. Never write "<" or ">" inside labels or messages, never use link or links lines, and never use hunk ids as participant names, node ids or labels. In node_links, node is a participant id for sequence diagrams and a node id otherwise, mapped to hunk_ids.`
+    - Rule 4: `4. FINDINGS: Report a finding only when the diff shows a defect you can point to: name the lines, the input or state that triggers it, and the wrong result. Severity: critical = exploitable security flaw, data loss or corruption, or a crash on a common path; major = incorrect behaviour, a race condition or a significant performance regression under realistic use; minor = a concrete, low-impact defect or maintainability problem. If your analysis concludes that the code is correct, consistent or intended, drop the finding; never emit a finding whose explanation says there is no issue. Do not claim that a version, release, tag, action or package does not exist or is too new: your knowledge has a cutoff. Do not emit style nits, speculation or requests for more tests.`
+    - Rule 5: `5. OUTPUT SHAPE: layer hunks reference hunk_id values from <hunk_registry> only. Use null for absent focus_lines, suggestion_code, diagram and depends_on. node_links is a list of {node, hunk_ids}. Do not use HTML, click directives or init directives in Mermaid. Never copy source code into notes, rationales, summaries or explanations; refer to symbols and line numbers instead.`
+    - Rule 6: `6. LIMITS: headline <= 140 chars, summary <= 400, each key point <= 160 (at most 5), layer title <= 60, rationale <= 600, diagram title <= 60, finding title <= 140, explanation <= 600, note <= 200, suggestion_code <= 30 lines.`
+    - Rule 8: `8. OVERVIEW: summary is 2-3 plain sentences telling a reviewer what the pull request does and where the main risk is. key_points lists 1-5 short points a reviewer must know, one point per item: behaviour changes, risks, migrations or follow-ups. Set narrative to null.`
+    - Rule 9: `9. PROSE: Write plain text in every prose field: no Markdown emphasis, headings, tables or lists. Never mention hunk ids (h_...), layer, cohort, finding or move ids in prose. Name a file and line range instead (for example "src/app.ts lines 10-24"), and refer to another layer by its title. Single-backtick spans are allowed for symbol names.`
+    - Rule 10: `10. HUNK NOTES: When <map_summaries> is absent, set note on every hunk of every layer to one plain sentence saying what the hunk changes and why, and set complexity to "low" (mechanical: renames, imports, config, simple wiring), "medium" (new or changed logic in one place) or "high" (concurrency, security, data migration, or logic that spans several components). When <map_summaries> is present, set every note to null: the map summaries supply notes and ratings.`
+    - Rule 11: `11. LAYER TITLES AND DEPENDENCIES: A layer title says what the layer changes or achieves, not which symbols or files it touches (for example "Add burst allowance to the token store"). Set depends_on to the ids of earlier layers whose changes this layer builds on, or null when it builds on none.`
+    - Summarize sentence (map only): `Summarize every hunk listed in <hunk_registry> in at most 200 characters, rate its review complexity as "low" (mechanical changes), "medium" (new or changed logic in one place) or "high" (concurrency, security, data migration, or logic that spans several components), and name its main concern in at most 80 characters. Report only findings local to these hunks.`
+  - **(e) Mode and map summaries (3.4.3, 3.5).**
+    - Single pass runs only when `estimatedTokens <= 60_000` and `4_000 + 80 × registry hunks <= SINGLE_PASS_MAX_OUTPUT_TOKENS (12_000)`, which allows at most 100 hunks. Otherwise the run is map-reduce.
+    - `planBatches` closes a batch at 15k input tokens or `MAP_BATCH_MAX_HUNKS = 120` hunks, which keeps map output under the 16k cap. Very large pull requests therefore make more map calls than in 1.0. The 8000-hunk tier-2 diff needs about 67.
+    - The reduce call uses `LlmReduceOutputSchema`.
+    - Each usable map contributes its `hunk_summaries` entries whose `hunk_id` belongs to that batch. They are kept in batch order, first entry per hunk, skipping empty summaries, as `SynthesisResult.hunkSummaries` and then `MergedCandidate.hunkSummaries`. The list is `[]` in single pass and on the generated-only path.
+    - The generated-only overview also sets `summary` to its narrative text.
+    - No other model call is added, and there is no separate LLM verifier pass.
+  - **(f) Stage D (3.6, AA27, A20).** Stage D stays total, deterministic and retry-free, and the final strict parse still runs last. The analyzer's `PROSE_LIMITS` apply on top of `STRING_LIMITS`: summary 500, key point 200 (at most 5 kept), layer title 72, diagram title 80, finding explanation 720, note 240, `depends_on` 6 ids, reference titles 60.
+    - **Step 1** also sanitizes `summary`, `key_points`, `depends_on` (raw strings kept for step 10a) and `complexity` (null becomes absent).
+      - The I2 quoted-code guard runs on the summary and the key points as one joint field. One `QUOTE_MAX_LINES` budget is shared across the summary and then each key point in order. A key point emptied by the guard is dropped. When anything was removed, ` [quoted code removed]` is appended to the summary, or becomes the summary when the summary is empty. The guard also runs on diagram titles.
+      - Step 1 fills a null or empty `note` or `complexity` on an LLM layer ref from `hunkSummaries` and records the hunk in `backfilledNoteHunkIds`.
+    - **Step 4** does the same backfill for fallback-layer refs. The generated layer never gets a note or a complexity.
+    - **New step 5a (calibrate)** uses each finding's untruncated, dequoted explanation and drops two kinds of finding:
+      - Self-refuted: the explanation's last sentence affirms that the code is correct and contains no contrast, condition or sequencing word. These go to `refutedFindingIds`.
+      - Stale claim: the finding claims that a version, release, tag, action or package does not exist or is unreleased. This check applies only when the finding's file is a workflow, action or dependency manifest, or when its title or explanation names `uses:`, an `owner/repo@ref` or `npm`. These go to `staleClaimFindingIds`.
+      - The patterns are the closed list in `verifier/calibrate.ts`, pinned by tests with negative controls. Ordinary defects about version strings, tags, ignored errors or missing regression tests are kept.
+    - **Step 8** also nulls a diagram with a sequence `link`/`links` directive line (`/^\s*links?\s+[^\n:]+:/mi`). Mermaid source is never rewritten.
+    - **New step 10a** resolves `depends_on`:
+      - A string that is an original LLM layer id maps through the step-2 rename map. The original id wins over a final id with the same text, for example `layer-generated` renamed to `layer-llm-N`.
+      - Only final LLM layers whose final order is lower than the layer's own are kept. They are deduplicated, sorted by order and capped at 6. The key is omitted when nothing is left.
+      - Fallback and generated layers never get `depends_on`.
+      - Each dropped reference goes to `droppedDependsOn` as `"{layer}->{ref}"`.
+    - **New step 10b (humanize)** runs on the headline, summary, key points, narrative, breaking risks, cohort titles and intents, layer titles and rationales, notes, diagram titles, and finding titles and explanations. It never runs on Mermaid source, paths, affected modules or suggestion code.
+      - Outside AA63 code spans it removes paired `**...**`, and paired `__...__` when the content contains a space. It collapses whitespace in single-line fields. For key points it strips a leading list marker and drops empty and duplicate points.
+      - Ids are rewritten in one `scanIdRefs` pass per text segment:
+        - A manifest hunk id becomes `hunkLabel`. An unknown hunk id becomes "another change".
+        - A move id becomes `"moved block {from.file} lines {a}-{b}"`.
+        - A layer id becomes `layerLabel` of the final order, or "another layer" when that layer was dropped. Original LLM ids take precedence over final ids.
+        - A finding id becomes `the "{title}" finding`, and a cohort id becomes `the "{title}" group`. The title is the humanized title cut to 60 characters. When the finding or cohort was dropped, the text is "another finding" or "another group".
+        - Finding and cohort titles are humanized first, with finding and cohort ids inside them made generic.
+        - The consumed kind word is dropped. A label at the start of a sentence is capitalised, except a path label.
+      - A code span whose whole content is an id becomes the label without backticks. Inside other code spans only hunk ids are replaced, and the backticks stay.
+      - Step 10b then re-truncates to the limits, re-runs the quoted-code guard (the joint guard for summary and key points), and records each changed field in `humanizedFields`.
+      - Last, step 10b composes `narrative`. When `summary` is non-empty, the narrative is the summary followed by one `"\n• {point}"` per key point. Otherwise it is the humanized model narrative, or the headline when that is null or empty, guarded jointly with the key points, followed by the same bullets. The result is truncated to 2000. `summary` and `key_points` are omitted when empty.
+    - The goal of showing no raw ids applies to prose fields. Mermaid source stays fail-closed and unrewritten: rule 3 forbids ids there, and Stage D does not enforce it.
+    - `VerifierReport` gains `refutedFindingIds`, `staleClaimFindingIds`, `humanizedFields`, `droppedDependsOn` and `backfilledNoteHunkIds`.
+  - **(g) Comment and publisher (4.4, 4.5, D7, AA14).**
+    - In the full and no-diagram forms, the `{narrative}` slot becomes `escapeBlock(summary)`, a blank line, then one template-written `- {escapeInline(point)}` line per key point. With no summary, the slot is `escapeBlock(narrative)` as before.
+    - The trimmed form uses `escapeBlock(summary.slice(0, 500))`, or the narrative as before, and omits key points.
+    - `leanArtifact(a)` is a structural copy with `layers[].hunks[].note` and `.complexity` removed. It is used in two cases:
+      - In `comment-only` mode, when the full encoding is over the inline limit: if the lean copy fits and a full or no-diagram body fits, the publisher publishes inline with the warning "The payload was over the inline limit, so hunk notes were left out of the embedded walkthrough.". Otherwise it publishes markdown-only as before.
+      - In `auto` mode, when the git-ref write fails with HTTP 403 or 404: if the lean copy fits inline and a full or no-diagram body fits, the publisher publishes inline with the warning "The payload ref could not be written (HTTP {status}), so the walkthrough was embedded without hunk notes.". Otherwise it rethrows the original error.
+    - `git-ref-only` is unchanged.
+    - The outcome reports the size of the payload that was published.
+    - The job summary adds a line with the counts of the five new report arrays.
+    - D18 escaping and A28 are unchanged.
+  - **(h) Workspace overview, rail, panel and references (5.6, 5.7, 5.11, D18, AA29, AA32, AA55, AA63).**
+    - The overview shows `summary` (`ocs-overview-summary`) and `key_points` as a list (`ocs-overview-key-points`).
+    - Without a summary, the overview shows the narrative split into paragraphs at blank lines, with `• ` lines as list items. Text over 600 characters is clamped to six lines behind a "Show more"/"Show less" toggle (`ocs-overview-narrative-toggle`).
+    - Each overview layer row is a container (`ocs-overview-row-{id}`) holding these sibling elements, with no interactive element nested in another:
+      - the primary button (`ocs-overview-layer-{id}`)
+      - the stats line
+      - the dependency chips
+      - the full rationale, with a sibling "Show more"/"Show less" button (`ocs-overview-layer-more-{id}`)
+    - On the overview, the right panel lists every finding of the artifact in artifact order, each with a "Layer N" button (`ocs-finding-layer-{id}`).
+      - The empty text is "No findings in this pull request.". A layer view keeps "No findings for this layer.". Both use `ocs-no-findings`.
+      - On every finding row, the location is a button (`ocs-finding-loc-{id}`) that opens the finding's layer at the live hunk containing it. Selecting a finding through search or Shift+J/K does the same.
+    - Rail: each layer shows "{order}. {title}" clamped to two lines, with the full title as a tooltip, and its risk pill.
+      - A stats line "{n} files · +{a} −{d}" (`ocs-layer-stats-{id}`; "1 file" when singular) is computed from live hunks. Stale refs count nothing.
+      - Dependencies show as sibling "Layer N" chip buttons (`ocs-layer-dep-{id}-{depId}`) that open that layer.
+    - The center header shows the title, a "Depends on" row of the same chips (`ocs-layer-depends`), the stats line and the rationale.
+    - On a layer, the right panel has two role-tab buttons, "Findings (n)" (`ocs-panel-tab-findings`) and "Hunks (n)" (`ocs-panel-tab-hunks`). Findings is the default when the layer has findings, otherwise Hunks. The tabs add no dependency.
+    - The Hunks tab (`ocs-hunk-panel`) lists the layer's hunks in display order as cards (`ocs-hunk-card-{hunkId}`, a non-interactive container). Each card holds:
+      - An open button (`ocs-hunk-card-open-{hunkId}`) with the hunk label and a complexity chip (`ocs-hunk-complexity-{hunkId}`). The chip reads "High", "Medium", "Low", "Unrated", or "Not analyzed" on layer-generated. The open button moves to the hunk with replaceState, scrolls it into view and pulses it.
+      - The note.
+      - A "Comment" button (`ocs-hunk-card-comment-{hunkId}`) that opens the composer exactly as `c` does.
+    - Filter buttons "All", "High", "Medium", "Low" and, when any hunk is unrated, "Unrated" (`ocs-hunk-filter-{all|high|medium|low|unrated}`) narrow the card list.
+    - Below 900 px the tabs and cards stack full width.
+    - Reference tokenizer: model text is tokenized after AA63 code spans with `scanIdRefs`. The candidates are:
+      - each live hunk's `hunkLabel`
+      - "layer N"/"Layer N" for existing orders
+      - raw hunk, move, layer, finding and cohort ids
+      Refs become `<button class="ocs-ref">` elements with `data-ocs-ref-layer` and `data-ocs-ref-hunk`. Clicking one calls `stopPropagation` and opens that layer and hunk (pushState). Raw ids show as their labels, and an unknown hunk id shows as "another change".
+      - Cohort references are text only.
+      - Paired `**`/`__` markers are dropped.
+      - Inside another button (rail rows, overview primary buttons, search results) references render as plain text.
+      - No `dangerouslySetInnerHTML` is used.
+      - Both workspace contexts default to null, and text renders plainly without them.
+    - Search also indexes hunk notes.
+  - **(i) Diff reading (1.4, 5.2, 5.3, 5.5, I3, D23, A33).**
+    - Display order:
+      - The center groups the layer's hunks by file, in the order of each file's first appearance among the layer's refs.
+      - Within a file, live hunks sort by position. Stale refs come last.
+      - This display order also drives `j`/`k`, `v`-advance and the hunk panel.
+    - File sections:
+      - Each file section (`ocs-file-{index}`, `data-ocs-file` set to the path) has a sticky header with the path, the status and "+a −d".
+      - The header's "Viewed" checkbox (`ocs-file-viewed-{index}`) marks all of the file's hunks in this layer as viewed or unviewed in one write. Storage stays the D23 string array of hunk ids.
+      - A collapse toggle (`ocs-file-toggle-{index}`) hides the body. The file holding the routed hunk is always expanded.
+      - The center renders 30 file sections, or more if needed to reach the section holding the routed hunk. A "Show {n} more files" button (`ocs-files-more`) adds 30 at a time.
+      - `content-visibility` is not used, because it would move deep-link targets.
+      - `scrollToHunk` retries for up to two animation frames when the target is not yet in the DOM.
+    - Hunk bodies:
+      - Hunk bodies render in the page flow, with no inner scroll box and no virtualizer. `@tanstack/react-virtual` is removed.
+      - Long lines wrap.
+      - A hunk over 500 rendered lines shows the rest behind "Show {n} more lines" (`ocs-hunk-more-{hunkId}`).
+    - Unified and split modes:
+      - Unified rows have separate old and new line-number columns.
+      - Split mode pairs deletion and addition runs side by side.
+      - The mode switch has two buttons, "Unified" and "Split" (`ocs-diff-mode-unified`, `ocs-diff-mode-split`). The choice is stored as `{ mode }` under the local key `ui:diff`.
+      - Below 900 px Split is disabled. Its tooltip "Split view needs a wider window" sits on a wrapping span, so it shows even though the button is disabled.
+      - Moved-line filtering and focus-line marks apply in both modes.
+    - Gap rows:
+      - In a modified, renamed or copied file, gap rows (`ocs-gap-before-{hunkId}`, `ocs-gap-after-{hunkId}`) sit between displayed hunks, before the first and after the last.
+      - A gap offers "Expand {n} unchanged lines". A gap over 40 lines, or the end-of-file gap, instead offers "Expand up", "Expand down" (20 lines each) and "Expand all".
+      - Once the file is fetched, a gap with no remaining lines is hidden.
+      - A hunk of the same file that belongs to another layer shows as "Changed in layer {n}" and links there.
+    - Fetching unchanged lines:
+      - Unchanged lines come from the new-side file at the live head sha. Old line numbers come from the cumulative hunk offsets.
+      - The file is fetched on the first expand click through the RPC `gh.fileContents {owner, repo, path, ref}`, which returns `{ text }`. It calls `GET https://api.github.com/repos/{o}/{r}/contents/{path}?ref={sha}` with `Accept: application/vnd.github.raw`. The token is optional, and the RPC is not popup-only.
+      - The service worker validates path and ref and refuses a body over 1 MiB with `HTTP`.
+      - Bodies are cached in memory per (sha, path) for the life of the page and never written to storage.
+    - With no live head sha, for an added, deleted or binary file, or after a failed fetch, only "Changed in layer {n}" rows or the text "Context unavailable" (`ocs-gap-error`) appear, never an ErrorPanel.
+    - No host permission changes (I3).
+  - **(j) Diagrams (5.11, I4, AA56).**
+    - The diagram block shows `diagram.title` (`ocs-diagram-title`) and buttons named "Zoom in", "Zoom out", "Fit to width", "Open full screen" and "Collapse diagram"/"Expand diagram" (`ocs-diagram-zoom-in`, `-zoom-out`, `-fit`, `-fullscreen`, `-collapse`).
+    - Zoom is a CSS transform over the sanitized SVG, from 0.25x to 4x. It defaults to fit-to-width, capped at 1x. It adds no dependency.
+    - Full screen is an in-shadow Overlay (`ocs-diagram-overlay`) registered as an Esc layer. It moves the already rendered SVG element into the overlay and back on close, so no ids are duplicated, node handlers stay bound, and no document node is added.
+    - Diagrams start expanded.
+    - On sequence diagrams, node_links bind by participant. An actor whose `name` attribute equals a node_links key, or whose label text equals that key or the key's alias label parsed from `participant|actor {id} as {label}` lines, gets `data-ocs-node` and the click pulse. `mermaidNodePrefix('sequence')` stays null.
+    - `mermaid-theme.css` styles sequence actors, lifelines, messages, notes, activations and loop/alt frames in light and dark.
+  - **(k) Versions are 1.1.0** in `packages/action/package.json`, `packages/extension/manifest.json` and `packages/extension/package.json`. The private schema, analyzer and test-support packages stay 1.0.0. The guides' pin example becomes `v1.1.0`. The Chrome Web Store listing stays at its uploaded version until the owner uploads the 1.1.0 zip (AA66).
+  - **(l) Delivery and release (7.2, AA65, AA66).**
+    - Before wave 1, this amendment lands on `main` through its own pull request.
+    - Units of a wave run in parallel on disjoint files.
+    - When all of a wave's pull requests are green, each is marked ready and merged with a rebase merge (squash would collapse the per-change commits). After each merge, the remaining pull requests of that wave are rebased onto `main` and their CI re-runs.
+    - Before the next wave starts, `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` and `pnpm test:e2e` pass on `main`.
+    - Wave 1 does not merge until the dogfood check on the analysis-quality pull request has posted a walkthrough produced through the new provider schema.
+    - The wave-3 pull request, whose docs pin `v1.1.0`, merges immediately before `gh workflow run release.yml --ref main -f version=1.1.0`. That workflow moves `v1` and drafts the release.
+    - The owner then publishes to the Marketplace through the web UI (AA65) and uploads the zip to the Web Store (AA66).
+    - Once the published release shows its three assets, its notes are set to the 1.1.0 release notes, never the generated notes, and the leftover draft is deleted.
