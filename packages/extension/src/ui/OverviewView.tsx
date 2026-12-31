@@ -1,5 +1,5 @@
 import type { ChangeStackArtifactV1 } from "@open-changestack/schema";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./components/ui/tooltip.tsx";
 import { InlineText } from "./InlineText.tsx";
 import type { DisplayLayer } from "./model.ts";
@@ -22,6 +22,11 @@ function RiskTag({ layer }: { layer: DisplayLayer }): React.JSX.Element | null {
   );
 }
 
+function statsLine(stats: DisplayLayer["stats"]): string {
+  const files = `${stats.files} ${stats.files === 1 ? "file" : "files"}`;
+  return `${files} · +${stats.additions} −${stats.deletions}`;
+}
+
 function BlastList({ items, separator }: { items: string[]; separator: string }): React.JSX.Element {
   if (items.length === 0) return <>none</>;
   const nodes: React.JSX.Element[] = [];
@@ -40,6 +45,136 @@ function BlastList({ items, separator }: { items: string[]; separator: string })
   return <>{nodes}</>;
 }
 
+function renderNarrative(text: string): React.JSX.Element[] {
+  const out: React.JSX.Element[] = [];
+  let seq = 0;
+  for (const block of text.split(/\n\s*\n/)) {
+    const lines = block.split("\n").map((l) => l.replace(/\r$/, ""));
+    let i = 0;
+    while (i < lines.length) {
+      const trimmed = lines[i]?.trimStart() ?? "";
+      if (trimmed.startsWith("• ")) {
+        const items: string[] = [];
+        while (i < lines.length) {
+          const t = lines[i]?.trimStart() ?? "";
+          if (!t.startsWith("• ")) break;
+          items.push(t.slice(2));
+          i++;
+        }
+        out.push(
+          <ul key={`n${seq++}`} className="ocs-overview-bullets">
+            {items.map((it) => (
+              <li key={`${seq}:${it}`}>
+                <InlineText text={it} />
+              </li>
+            ))}
+          </ul>,
+        );
+      } else {
+        const para: string[] = [];
+        while (i < lines.length) {
+          const t = lines[i]?.trimStart() ?? "";
+          if (t.startsWith("• ")) break;
+          if ((lines[i] ?? "").trim() !== "") para.push(lines[i] as string);
+          i++;
+        }
+        if (para.length > 0) {
+          out.push(
+            <p key={`n${seq++}`} className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">
+              <InlineText text={para.join(" ")} />
+            </p>,
+          );
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function NarrativeFallback({ narrative }: { narrative: string }): React.JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const clamp = narrative.length > 600;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className={clamp && !expanded ? "ocs-clamp-6" : undefined}>{renderNarrative(narrative)}</div>
+      {clamp ? (
+        <button
+          type="button"
+          className="ocs-more ocs-focus self-start"
+          data-testid="ocs-overview-narrative-toggle"
+          onClick={() => setExpanded((e) => !e)}
+        >
+          {expanded ? "Show less" : "Show more"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function OverviewRow({
+  layer,
+  onOpenLayer,
+}: {
+  layer: DisplayLayer;
+  onOpenLayer: (id: string) => void;
+}): React.JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const deps = layer.dependsOn ?? [];
+  const clampRationale = layer.rationale.length > 160;
+  return (
+    <div className="ocs-overview-row" data-testid={`ocs-overview-row-${layer.id}`}>
+      <button
+        type="button"
+        className="ocs-overview-primary ocs-focus"
+        data-testid={`ocs-overview-layer-${layer.id}`}
+        onClick={() => onOpenLayer(layer.id)}
+      >
+        <span className="ocs-tnum w-5 shrink-0 text-[13px] text-muted-foreground">{layer.order}</span>
+        <span className="min-w-0 flex-1 text-[14px] font-medium text-foreground">
+          <InlineText text={layer.title} links={false} />
+        </span>
+        <RiskTag layer={layer} />
+      </button>
+      <div className="ocs-overview-stats ocs-tnum text-[12px] text-muted-foreground">{statsLine(layer.stats)}</div>
+      {deps.length > 0 ? (
+        <div className="ocs-overview-deps flex flex-wrap gap-1.5">
+          {deps.map((dep) => (
+            <button
+              key={dep.id}
+              type="button"
+              className="ocs-chip ocs-focus"
+              title={dep.title}
+              data-testid={`ocs-overview-dep-${layer.id}-${dep.id}`}
+              onClick={() => onOpenLayer(dep.id)}
+            >
+              Layer {dep.order}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div
+        className={
+          clampRationale && !expanded
+            ? "ocs-clamp-3 text-[13px] text-muted-foreground"
+            : "text-[13px] text-muted-foreground"
+        }
+      >
+        <InlineText text={layer.rationale} />
+      </div>
+      {clampRationale ? (
+        <button
+          type="button"
+          className="ocs-more ocs-focus self-start"
+          data-testid={`ocs-overview-layer-more-${layer.id}`}
+          onClick={() => setExpanded((e) => !e)}
+        >
+          {expanded ? "Show less" : "Show more"}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProps): React.JSX.Element {
   const { overview, snapshot, findings } = artifact;
   const counts = [
@@ -48,6 +183,7 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
     { label: "minor", n: findings.filter((f) => f.severity === "minor").length, risk: "low" as const },
   ];
   const firstLayer = layers[0];
+  const keyPoints = overview.key_points ?? [];
 
   return (
     <div data-testid="ocs-overview" className="flex flex-col gap-5">
@@ -76,9 +212,25 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
             </span>
           ))}
         </div>
-        <p className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">
-          <InlineText text={overview.narrative} />
-        </p>
+        {overview.summary ? (
+          <>
+            <p data-testid="ocs-overview-summary" className="max-w-[72ch] text-[14px] leading-relaxed text-foreground">
+              <InlineText text={overview.summary} />
+            </p>
+            {keyPoints.length > 0 ? (
+              <ul data-testid="ocs-overview-key-points" className="ocs-overview-bullets">
+                {keyPoints.map((point, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: key point order is stable
+                  <li key={i}>
+                    <InlineText text={point} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </>
+        ) : (
+          <NarrativeFallback narrative={overview.narrative} />
+        )}
         {firstLayer ? (
           <div>
             <button
@@ -93,30 +245,10 @@ export function OverviewView({ artifact, layers, onOpenLayer }: OverviewViewProp
         ) : null}
       </div>
 
-      <section className="flex flex-col">
-        <h3 className="mb-1 text-[13px] font-semibold text-foreground">In this stack</h3>
+      <section className="flex flex-col gap-2">
+        <h3 className="text-[13px] font-semibold text-foreground">In this stack</h3>
         {layers.map((layer) => (
-          <button
-            key={layer.id}
-            type="button"
-            className="ocs-focus flex w-full items-baseline gap-3 border-b border-border py-2.5 text-left hover:bg-muted"
-            data-testid={`ocs-overview-layer-${layer.id}`}
-            onClick={() => onOpenLayer(layer.id)}
-          >
-            <span className="ocs-tnum w-5 shrink-0 text-[13px] text-muted-foreground">{layer.order}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-medium text-foreground">
-                <InlineText text={layer.title} />
-              </span>
-              <span className="block truncate text-[13px] text-muted-foreground">
-                <InlineText text={layer.rationale.split("\n")[0] ?? ""} />
-              </span>
-            </span>
-            <RiskTag layer={layer} />
-            <span className="ocs-tnum shrink-0 text-[12px] text-muted-foreground">
-              {layer.hunks.length} {layer.hunks.length === 1 ? "hunk" : "hunks"}
-            </span>
-          </button>
+          <OverviewRow key={layer.id} layer={layer} onOpenLayer={onOpenLayer} />
         ))}
       </section>
 
