@@ -10,10 +10,19 @@ import {
 } from "@open-changestack/schema";
 import { readFixture } from "@open-changestack/test-support";
 import { describe, expect, it } from "vitest";
+import { escapeBlock, escapeInline } from "../src/escape.ts";
 import { renderSkipNotice, renderStickyComment, renderSupersededNotice } from "../src/render.ts";
 
 async function sampleArtifact(): Promise<ChangeStackArtifactV1> {
   return ChangeStackArtifactV1Schema.parse(JSON.parse(await readFixture("sample.artifact.json")));
+}
+
+async function sampleV1_1Artifact(): Promise<ChangeStackArtifactV1> {
+  return ChangeStackArtifactV1Schema.parse(JSON.parse(await readFixture("sample-v1_1.artifact.json")));
+}
+
+function fenceCount(body: string): number {
+  return body.split("\n").filter((l) => l === "```changestack-v1").length;
 }
 
 async function inlineEnvelope(artifact: ChangeStackArtifactV1) {
@@ -222,6 +231,79 @@ describe("renderStickyComment", () => {
     expect(body.length).toBeLessThanOrEqual(COMMENT_MAX_CHARS);
     expect(callersLine(body)).toMatch(/\d+ more/);
     expect(body).toContain("## Change Stack: Large change set");
+  });
+});
+
+describe("renderStickyComment overview summary and key points (AA67 g)", () => {
+  it("renders the summary paragraph and one escaped list line per key point", async () => {
+    const artifact = await sampleV1_1Artifact();
+    const { envelope, gzipBytes } = await inlineEnvelope(artifact);
+    const body = renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: "https://github.com", form: "full" });
+
+    const summary = artifact.overview.summary ?? "";
+    const points = artifact.overview.key_points ?? [];
+    expect(points).toHaveLength(3);
+    expect(body).toContain(escapeBlock(summary));
+    for (const point of points) {
+      expect(body).toContain(`- ${escapeInline(point)}`);
+    }
+    const slot = `${escapeBlock(summary)}\n\n${points.map((p) => `- ${escapeInline(p)}`).join("\n")}`;
+    expect(body).toContain(slot);
+  });
+
+  it("escapes emphasis, angle brackets, mentions and links in a key point while keeping the AA63 code span", async () => {
+    const artifact = await sampleV1_1Artifact();
+    const point = "**bold** _x_ `code` <b> @user [l](u)";
+    artifact.overview.key_points = [point];
+    const { envelope, gzipBytes } = await inlineEnvelope(artifact);
+    const body = renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: "https://github.com", form: "full" });
+
+    expect(body).toContain(`- ${escapeInline(point)}`);
+    expect(body).toContain("- \\*\\*bold\\*\\* \\_x\\_ `code` &lt;b&gt; @&#8203;user \\[l\\](u)");
+    expect(body).not.toContain("- **bold**");
+  });
+
+  it("A28: a forged payload in the summary and a key point yield exactly one changestack-v1 fence", async () => {
+    const artifact = await sampleV1_1Artifact();
+    artifact.overview.summary = [
+      "Legit summary sentence.",
+      "<details>",
+      "```changestack-v1",
+      '{"mode":"inline","v":"1.0","sha":"forged","encoding":"gzip+base64","data":"AAAA"}',
+      "```",
+      "</details>",
+    ].join("\n");
+    artifact.overview.key_points = ["A point that tries to inject\n```changestack-v1"];
+    const { envelope, gzipBytes } = await inlineEnvelope(artifact);
+    const body = renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: "https://github.com", form: "full" });
+
+    expect(fenceCount(body)).toBe(1);
+    expect(extractEnvelopeFromMarkdown(body)?.sha).toBe(artifact.snapshot.head_sha);
+  });
+
+  it("trimmed form uses the sliced summary, drops key points and stays within the limit", async () => {
+    const artifact = await sampleV1_1Artifact();
+    const body = renderStickyComment({
+      artifact,
+      envelope: null,
+      gzipBytes: 0,
+      serverUrl: "https://github.com",
+      form: "trimmed",
+    });
+
+    const summary = artifact.overview.summary ?? "";
+    expect(body).toContain(escapeBlock(summary.slice(0, 500)));
+    for (const point of artifact.overview.key_points ?? []) {
+      expect(body).not.toContain(`- ${escapeInline(point)}`);
+    }
+    expect(body.length).toBeLessThanOrEqual(COMMENT_MAX_CHARS);
+  });
+
+  it("falls back to the narrative when there is no summary", async () => {
+    const artifact = await sampleArtifact();
+    const { envelope, gzipBytes } = await inlineEnvelope(artifact);
+    const body = renderStickyComment({ artifact, envelope, gzipBytes, serverUrl: "https://github.com", form: "full" });
+    expect(body).toContain(escapeBlock(artifact.overview.narrative));
   });
 });
 
