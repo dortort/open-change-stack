@@ -116,8 +116,6 @@ test("c7: a malicious sequence diagram injects no script, img, handler or javasc
   });
 
   await page.goto(`${PR_URL}#changestack/layer/layer-policy?sha=${HEAD_SHA}`);
-  // require the rendered sequence SVG (the mermaid canvas, not the toolbar icons) so the
-  // negative assertions cannot pass vacuously
   const svg = page.locator(".ocs-diagram-canvas svg");
   await svg.waitFor({ state: "attached" });
   await expect(svg).toContainText("Limiter");

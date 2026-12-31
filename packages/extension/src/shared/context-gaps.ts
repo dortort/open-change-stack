@@ -16,13 +16,11 @@ interface GapFile {
   hunks: readonly ParsedHunk[];
 }
 
-// The last unchanged new-side line before a hunk's change region. A pure-deletion
-// hunk (newLines === 0) sits after line newStart, so that line is still "before" it.
+// a zero-length new range sits after line newStart
 function runEndBefore(h: ParsedHunk): number {
   return h.coords.newLines === 0 ? h.coords.newStart : h.coords.newStart - 1;
 }
 
-// The first new-side line after a hunk.
 function nextNewAfter(h: ParsedHunk): number {
   return h.coords.newLines === 0 ? h.coords.newStart + 1 : h.coords.newStart + h.coords.newLines;
 }

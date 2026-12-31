@@ -5,8 +5,6 @@ export type FileLinesResult =
   | { ok: true; lines: string[] }
   | { ok: false; reason: "unavailable" | "too-large" | "error" };
 
-// Successful reads are kept for the life of the page (AA67 i): no eviction and no cap.
-// Failed reads are evicted so a later retry fetches again.
 const cache = new Map<string, Promise<FileLinesResult>>();
 
 function splitLines(text: string): string[] {

@@ -60,7 +60,6 @@ describe("bindSequenceNodes", () => {
       g.setAttribute("data-g", "1");
       const text = document.createElement("div");
       text.setAttribute("class", "actor");
-      // querySelector "text.actor" matches by tag name; build an actual <text> via innerHTML
       g.innerHTML = `<g><text class="actor"${e.name != null ? ` name="${e.name}"` : ""}>${e.text}</text></g>`;
       root.appendChild(g);
     }

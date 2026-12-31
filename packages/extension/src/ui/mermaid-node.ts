@@ -116,7 +116,6 @@ export function bindSequenceNodes(
     if (label !== undefined) labelToKeys.set(label, [...(labelToKeys.get(label) ?? []), k]);
   }
 
-  // Group the actor rect/text candidates by their actor group so each actor is resolved once.
   const groups = new Map<Element, Element[]>();
   for (const el of root.querySelectorAll("rect.actor, text.actor")) {
     const group = actorGroupOf(el);
@@ -132,7 +131,6 @@ export function bindSequenceNodes(
 
   const assigned = new Map<Element, string>();
   const boundByName = new Set<string>();
-  // Phase 1: name attribute equal to a key (resolve every group before the label fallback runs).
   for (const info of infos) {
     for (const el of info.all) {
       const name = el.getAttribute("name");
@@ -143,11 +141,9 @@ export function bindSequenceNodes(
       }
     }
   }
-  // Phase 2: text equal to a key.
   for (const info of infos) {
     if (!assigned.has(info.group) && keys.includes(info.text)) assigned.set(info.group, info.text);
   }
-  // Phase 3: alias label fallback, never to a key already bound by name.
   for (const info of infos) {
     if (assigned.has(info.group)) continue;
     const candidates = (labelToKeys.get(info.text) ?? []).filter((k) => !boundByName.has(k));
