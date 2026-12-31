@@ -195,4 +195,25 @@ describe("setTabActive styles only the injected tab and leaves native tabs untou
     expect(tab.outerHTML).toBe(injectedBefore);
     expect(nativeOuterHtml()).toEqual(nativeBefore);
   });
+
+  it("clears stale activation state when GitHub removes the injected tab before close", () => {
+    currentMarkup();
+    const first = injectTab("sha_a");
+    if (!first) throw new Error("no injected tab");
+    setTabActive(true);
+    expect(first.classList.contains("selected__NLIm71")).toBe(true);
+
+    first.remove();
+    setTabActive(false);
+
+    const fresh = injectTab("sha_b");
+    if (!fresh) throw new Error("no fresh injected tab");
+    const freshBefore = fresh.outerHTML;
+    setTabActive(true);
+    expect(fresh.getAttribute("aria-current")).toBe("page");
+    expect(fresh.classList.contains("selected__NLIm71")).toBe(true);
+
+    setTabActive(false);
+    expect(fresh.outerHTML).toBe(freshBefore);
+  });
 });
