@@ -23,13 +23,13 @@ const TYPE_MATCH: Record<Diagram["type"], string[]> = {
   flowchart: ["flowchart", "flowchart-v2", "flowchart-elk"],
 };
 
-function failsTextualChecks(mermaid: string): boolean {
+function failsTextualChecks(mermaid: string, type: Diagram["type"]): boolean {
   if (mermaid.length < 10 || mermaid.length > 8000) return true;
   if (hasHtmlTag(mermaid)) return true;
   if (CLICK_RE.test(mermaid)) return true;
   if (JS_RE.test(mermaid)) return true;
   if (INIT_RE.test(mermaid)) return true;
-  if (LINK_RE.test(mermaid)) return true;
+  if (type === "sequence" && LINK_RE.test(mermaid)) return true;
   if (mermaid.includes("```")) return true;
   return false;
 }
@@ -58,7 +58,7 @@ export async function createMermaidEvaluator(): Promise<MermaidEvaluator> {
 
   return {
     async evaluate(d: Diagram): Promise<boolean> {
-      if (failsTextualChecks(d.mermaid)) return false;
+      if (failsTextualChecks(d.mermaid, d.type)) return false;
       let result: false | { diagramType: string };
       try {
         result = await mermaid.parse(d.mermaid, { suppressErrors: true });

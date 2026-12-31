@@ -80,6 +80,11 @@ describe("mermaid evaluator: sequence diagrams", () => {
     const text = "sequenceDiagram\n  A->>B: x\n  link A: Docs @ https://x";
     expect(await mermaid.evaluate(diagram("sequence", text))).toBe(false);
   });
+
+  test("an ER relationship whose entity is named LINK is kept (link ban is sequence-only)", async () => {
+    const text = "erDiagram\n  LINK ||--o{ ITEM : owns";
+    expect(await mermaid.evaluate(diagram("er", text))).toBe(true);
+  });
 });
 
 describe("mermaid evaluator: a tag name inside << >> is not exempt", () => {
