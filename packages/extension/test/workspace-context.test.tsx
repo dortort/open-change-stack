@@ -251,6 +251,48 @@ describe("App provides the workspace contexts", () => {
     push.mockRestore();
   });
 
+  async function reclickFromHash(hash: string): Promise<{ pushCount: number; pulsed: string | null }> {
+    const center = mockCaptured.center;
+    if (!center) throw new Error("center not captured");
+    const el = document.createElement("div");
+    el.setAttribute("data-ocs-hunk", "h_000000000000");
+    center.appendChild(el);
+    window.location.hash = hash;
+    const push = vi.spyOn(history, "pushState");
+    await act(async () => {
+      mockCaptured.actions?.openLayer("L1", "h_000000000000");
+      await raf();
+      await raf();
+    });
+    const pushCount = push.mock.calls.length;
+    push.mockRestore();
+    return {
+      pushCount,
+      pulsed: center.querySelector('[data-ocs-hunk="h_000000000000"]')?.getAttribute("data-pulse") ?? null,
+    };
+  }
+
+  it("treats a 7-character prefix sha as the current route: no push, still scrolls", async () => {
+    await mount();
+    const result = await reclickFromHash("#changestack/layer/L1?sha=abcdef1&hunk=h_000000000000");
+    expect(result.pushCount).toBe(0);
+    expect(result.pulsed).toBe("1");
+  });
+
+  it("treats a missing sha as the current route: no push, still scrolls", async () => {
+    await mount();
+    const result = await reclickFromHash("#changestack/layer/L1?hunk=h_000000000000");
+    expect(result.pushCount).toBe(0);
+    expect(result.pulsed).toBe("1");
+  });
+
+  it("pushes once for a different-snapshot sha and still scrolls", async () => {
+    await mount();
+    const result = await reclickFromHash("#changestack/layer/L1?sha=0000000&hunk=h_000000000000");
+    expect(result.pushCount).toBe(1);
+    expect(result.pulsed).toBe("1");
+  });
+
   it("scrollToHunk finds an element that appears one frame later", async () => {
     await mount();
     const center = mockCaptured.center;

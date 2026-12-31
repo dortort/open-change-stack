@@ -180,7 +180,9 @@ function Workspace({ data, auth, onSignedIn, onExit }: WorkspaceProps): React.JS
     (layerId: string, hunk: string | null = null): void => {
       const next: Parameters<typeof formatRoute>[0] = { view: "layer", layerId, sha, hunk };
       const current = parseRoute(location.hash);
-      if (current?.view === "layer" && current.layerId === layerId && current.sha === sha && current.hunk === hunk) {
+      if (current?.view === "layer" && current.layerId === layerId && current.hunk === hunk) {
+        const sameSnapshot = current.sha === null || sha.startsWith(current.sha);
+        if (!sameSnapshot) navigate(next, false);
         if (hunk) {
           setActiveHunkId(hunk);
           scrollToHunk(hunk);
