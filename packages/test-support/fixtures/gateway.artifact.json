@@ -18,7 +18,13 @@
   },
   "overview": {
     "headline": "Add a burst allowance to the rate limiter",
-    "narrative": "The policy type and defaults gain a burst field, the token store admits requests up to the burst, and session validation moves into a middleware module.",
+    "narrative": "This pull request adds a burst allowance to the rate limiter and relocates session validation into a middleware module. The main risk is that the burst is never replenished per window, so an elevated request rate can be sustained.\n• Burst allowance widens the admission check in the token store.\n• Session validation moves into a dedicated middleware module.\n• Clients relying on the previous hard cap may see more requests admitted.",
+    "summary": "This pull request adds a burst allowance to the rate limiter and relocates session validation into a middleware module. The main risk is that the burst is never replenished per window, so an elevated request rate can be sustained.",
+    "key_points": [
+      "Burst allowance widens the admission check in the token store.",
+      "Session validation moves into a dedicated middleware module.",
+      "Clients relying on the previous hard cap may see more requests admitted."
+    ],
     "risk_level": "medium",
     "blast_radius": {
       "affected_modules": [
@@ -52,7 +58,7 @@
       "id": "llm-policy",
       "cohort_id": "cohort-rate-limit",
       "order": 1,
-      "title": "Rate limit policy model",
+      "title": "Allow a burst above the hard cap",
       "rationale": "Extends the policy type and its defaults with a burst field.",
       "risk": "low",
       "is_fallback": false,
@@ -71,6 +77,7 @@
           "hunk_id": "h_5d294a9d3784",
           "file": "src/limiter/policy.ts",
           "note": "Adds the burst field and widens the admission check.",
+          "complexity": "medium",
           "focus_lines": [
             4,
             10
@@ -82,15 +89,20 @@
       "id": "llm-store",
       "cohort_id": "cohort-rate-limit",
       "order": 2,
-      "title": "Token store",
-      "rationale": "Applies the burst allowance when admitting tokens and exposes a size helper.",
+      "title": "Admit tokens up to the burst",
+      "rationale": "Applies the burst allowance when admitting tokens and builds on layer 1.",
       "risk": "medium",
       "is_fallback": false,
+      "depends_on": [
+        "llm-policy"
+      ],
       "diagram": null,
       "hunks": [
         {
           "hunk_id": "h_e3c6f286966c",
-          "file": "src/limiter/store.ts"
+          "file": "src/limiter/store.ts",
+          "note": "Applies the burst budget in consumeToken; the field comes from src/limiter/policy.ts lines 1-15.",
+          "complexity": "high"
         }
       ]
     },
@@ -98,15 +110,20 @@
       "id": "llm-auth",
       "cohort_id": "cohort-rate-limit",
       "order": 3,
-      "title": "Session middleware",
+      "title": "Move session checks into middleware",
       "rationale": "Relocates session validation into a dedicated middleware module.",
       "risk": "low",
       "is_fallback": false,
+      "depends_on": [
+        "llm-store"
+      ],
       "diagram": null,
       "hunks": [
         {
           "hunk_id": "h_7e49996fa0d9",
-          "file": "src/middleware/auth.ts"
+          "file": "src/middleware/auth.ts",
+          "note": "Relocates session validation into a new middleware module.",
+          "complexity": "low"
         }
       ]
     },
