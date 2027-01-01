@@ -26,6 +26,7 @@ vi.mock("react-dom/client", () => ({
 }));
 vi.mock("../src/ui/App.tsx", () => ({ App: () => null }));
 
+import { findTabBar } from "../src/content/github-dom.ts";
 import { createHost } from "../src/content/host.ts";
 import { PrController } from "../src/content/index.ts";
 import { type DecodeResult, decodeEnvelope, findEnvelope } from "../src/content/loader.ts";
@@ -130,6 +131,29 @@ describe("PrController cancels pending work after disposal", () => {
     controller.dispose();
     expect(setTabActive).toHaveBeenLastCalledWith(false);
     expect(removeTab).toHaveBeenCalled();
+  });
+
+  it("reactivates the tab when it is reinjected while the workspace is open (AA69)", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: false, login: null, scopes: [], kind: null },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+    expect(createHost).toHaveBeenCalledTimes(1);
+
+    vi.mocked(injectTab).mockClear();
+    vi.mocked(setTabActive).mockClear();
+    vi.mocked(findTabBar).mockReturnValue(document.createElement("div"));
+    controller.ensureTab();
+
+    expect(injectTab).toHaveBeenCalled();
+    expect(setTabActive).toHaveBeenCalledWith(true);
   });
 
   it("open(): a live controller does mount the workspace (control)", async () => {

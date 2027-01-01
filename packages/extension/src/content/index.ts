@@ -75,6 +75,7 @@ export class PrController {
     if (this.disposed) return;
     if (this.tabSha && findTabBar() && !document.querySelector("a[data-ocs-tab]")) {
       injectTab(this.tabSha);
+      if (this.host) setTabActive(true);
     }
   }
 
