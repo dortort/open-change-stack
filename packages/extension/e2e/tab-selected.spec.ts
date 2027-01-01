@@ -130,17 +130,19 @@ test("AA69: selection is handed to the injected tab while open; native tab resto
   expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 0 });
 });
 
-test("AA69: pagehide while open restores the native tab and leaves exactly one selected", async ({ context }) => {
+async function recordedOuter(page: import("@playwright/test").Page, href: string): Promise<string | null> {
+  return page.evaluate(
+    (h) => document.querySelector(`nav[aria-label="Pull request navigation"] a[href="${h}"]`)?.outerHTML ?? null,
+    href,
+  );
+}
   await routeGitHub(context);
   const page = await context.newPage();
   await page.goto(PR_URL);
   await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
   const href = await selectedNativeTabHref(page);
   if (!href) throw new Error("no selected native tab");
-  const originalOuter = await page.evaluate(
-    (h) => document.querySelector(`nav[aria-label="Pull request navigation"] a[href="${h}"]`)?.outerHTML ?? null,
-    href,
-  );
+  const originalOuter = await recordedOuter(page, href);
 
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
   await expect(page.locator("#ocs-root")).toHaveCount(1);
@@ -148,30 +150,103 @@ test("AA69: pagehide while open restores the native tab and leaves exactly one s
 
   const after = await teardownAndRead(page, href, null);
   expect(after.nativeOuter).toBe(originalOuter);
-  expect(after.ocsRoot).toBe(0);
+  expect(after.ocsRoot).toBe(1);
   expect(after.selected).toBe(1);
   expect(after.injectedSelected).toBe(0);
 });
 
-test("AA69: a route change away from the pull request restores the native tab", async ({ context }) => {
+test("AA69: a route change away from the pull request does not override GitHub's moved selection", async ({
+  context,
+}) => {
   await routeGitHub(context);
   const page = await context.newPage();
   await page.goto(PR_URL);
   await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
   const href = await selectedNativeTabHref(page);
   if (!href) throw new Error("no selected native tab");
-  const originalOuter = await page.evaluate(
-    (h) => document.querySelector(`nav[aria-label="Pull request navigation"] a[href="${h}"]`)?.outerHTML ?? null,
-    href,
-  );
 
   await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
   await expect(page.locator("#ocs-root")).toHaveCount(1);
   await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
 
-  const after = await teardownAndRead(page, href, `/${OWNER}/${REPO}`);
-  expect(after.nativeOuter).toBe(originalOuter);
-  expect(after.ocsRoot).toBe(0);
-  expect(after.selected).toBe(1);
-  expect(after.injectedSelected).toBe(0);
+  const result = await page.evaluate(
+    ({ recordedHref, navPath }) => {
+      const nav = document.querySelector('nav[aria-label="Pull request navigation"]');
+      const anchors = Array.from(nav?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
+      const natives = anchors.filter((a) => !a.hasAttribute("data-ocs-tab"));
+      const recorded = natives.find((a) => a.getAttribute("href") === recordedHref);
+      const files = natives.find((a) => a.getAttribute("href")?.endsWith("/files"));
+      const markers = recorded ? recorded.className.split(/\s+/).filter((c) => c.includes("selected")) : [];
+      if (recorded && files) {
+        const unselected = natives.find((a) => a !== recorded && a !== files)?.getAttribute("class") ?? "";
+        recorded.setAttribute("class", unselected);
+        for (const m of markers) files.classList.add(m);
+        files.setAttribute("aria-current", "page");
+      }
+      history.pushState(null, "", navPath);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      const after = Array.from(nav?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
+      const looksSelected = (a: HTMLAnchorElement): boolean => {
+        const c = a.getAttribute("aria-current");
+        if (c !== null && c !== "false") return true;
+        if (a.getAttribute("aria-selected") === "true") return true;
+        return a.className.split(/\s+/).some((t) => t.toLowerCase().includes("selected"));
+      };
+      return {
+        selected: after.filter(looksSelected).length,
+        filesSelected: files ? looksSelected(files) : false,
+        recordedSelected: recorded ? looksSelected(recorded) : true,
+      };
+    },
+    { recordedHref: href, navPath: `/${OWNER}/${REPO}` },
+  );
+
+  expect(result.selected).toBe(1);
+  expect(result.filesSelected).toBe(true);
+  expect(result.recordedSelected).toBe(false);
+});
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.goto(PR_URL);
+  await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
+  const closedDom = await nativeDom(page);
+
+  await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
+  await expect(page.locator("#ocs-root")).toHaveCount(1);
+  await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
+  expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 1 });
+
+  await page.locator("a[data-ocs-tab]").evaluate((el) => el.remove());
+  await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
+  await expect(page.locator("#ocs-root")).toHaveCount(1);
+  await expect.poll(() => selectedTabHandles(page)).toEqual({ total: 1, injected: 1 });
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#ocs-root")).toHaveCount(0);
+  expect(await nativeDom(page)).toBe(closedDom);
+});
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.goto(PR_URL);
+  await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
+  const href = await selectedNativeTabHref(page);
+  if (!href) throw new Error("no selected native tab");
+  const originalOuter = await recordedOuter(page, href);
+
+  await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
+  await expect(page.locator("#ocs-root")).toHaveCount(1);
+  await page.locator('[data-testid="ocs-hunk-h_e3c6f286966c"]').getByText("Comment").click();
+  await page.locator('[data-testid="ocs-composer-body"]').fill("unsaved draft text");
+
+  const afterHide = await page.evaluate((h) => {
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    return document.querySelector(`nav[aria-label="Pull request navigation"] a[href="${h}"]`)?.outerHTML ?? null;
+  }, href);
+  expect(afterHide).toBe(originalOuter);
+  await expect(page.locator("#ocs-root")).toHaveCount(1);
+  await expect(page.locator('[data-testid="ocs-composer-body"]')).toHaveValue("unsaved draft text");
+
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(page.locator('[data-testid="ocs-composer-body"]')).toHaveValue("unsaved draft text");
+  await expect.poll(() => selectedTabHandles(page)).toEqual({ total: 1, injected: 1 });
 });
