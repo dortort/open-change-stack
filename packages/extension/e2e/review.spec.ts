@@ -110,8 +110,6 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
   await expect(page.locator('[data-testid="ocs-draft-count"]')).toHaveText("Drafts: 2");
   await expect(page.locator('[data-testid="ocs-submit"]')).toBeEnabled();
 
-  // while open: exactly one tab looks selected (the injected one), and the only change
-  // from the served page is the three selection attributes on the recorded native tab (AA69)
   expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 1 });
   const domOpenNormalized = await nativeDomIgnoringHandoff(page, handoffHref);
 
