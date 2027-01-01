@@ -387,8 +387,7 @@ export async function selectedNativeTabHref(page: Page): Promise<string | null> 
   });
 }
 
-// AA69: while the workspace is open the comparison additionally ignores the three
-// selection attributes on the one native tab that was selected when it opened.
+// AA69: ignore the three selection attributes on the recorded native tab while open.
 export async function nativeDomIgnoringHandoff(page: Page, handoffHref: string): Promise<string> {
   return page.evaluate((href) => {
     const clone = document.body.cloneNode(true) as HTMLElement;
