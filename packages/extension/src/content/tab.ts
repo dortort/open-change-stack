@@ -68,6 +68,7 @@ export function injectTab(sha: string): HTMLAnchorElement | null {
   tab.setAttribute("href", tabHref(sha));
   const reference = tabs.find((t) => !isSelected(t)) ?? lastTab;
   if (reference) tab.className = reference.className;
+  if (reference?.getAttribute("role") === "tab") tab.setAttribute("role", "tab");
   tab.append(tabIcon(reference), TAB_TEXT);
 
   const container = lastTab?.parentElement ?? bar;
@@ -87,6 +88,7 @@ interface NativeHandoff {
   tab: HTMLAnchorElement | null;
   bar: Element | null;
   markers: string[];
+  ariaSelectedMarked: boolean;
   original: AttrValues;
   left: AttrValues;
 }
@@ -120,21 +122,23 @@ function createHandoff(bar: Element): NativeHandoff {
   const selected = nativeTabs(bar).find((t) => isSelected(t)) ?? null;
   if (!selected) {
     const empty: AttrValues = { class: null, "aria-current": null, "aria-selected": null };
-    return { tab: null, bar, markers: [], original: empty, left: empty };
+    return { tab: null, bar, markers: [], ariaSelectedMarked: false, original: empty, left: empty };
   }
   const markers = selectedMarkerClasses(bar, selected);
   const original = readAttrs(selected);
+  const ariaSelectedMarked = selected.getAttribute("aria-selected") === "true";
   for (const c of markers) selected.classList.remove(c);
   const ariaCurrent = selected.getAttribute("aria-current");
   if (ariaCurrent !== null && ariaCurrent !== "false") selected.setAttribute("aria-current", "false");
-  if (selected.getAttribute("aria-selected") === "true") selected.setAttribute("aria-selected", "false");
-  return { tab: selected, bar, markers, original, left: readAttrs(selected) };
+  if (ariaSelectedMarked) selected.setAttribute("aria-selected", "false");
+  return { tab: selected, bar, markers, ariaSelectedMarked, original, left: readAttrs(selected) };
 }
 
 function activateInjected(tab: HTMLAnchorElement): void {
   if (!injected || injected.tab !== tab) injected = { tab, prev: readAttrs(tab) };
   for (const c of handoff?.markers ?? []) tab.classList.add(c);
   tab.setAttribute("aria-current", "page");
+  if (handoff?.ariaSelectedMarked) tab.setAttribute("aria-selected", "true");
   tab.setAttribute("data-ocs-active", "1");
 }
 

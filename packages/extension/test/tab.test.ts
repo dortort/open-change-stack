@@ -305,6 +305,35 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     expect(native.outerHTML).toBe(nativeOuter);
   });
 
+  it("hands aria-selected over and copies role=tab to the injected tab", () => {
+    document.body.innerHTML = `
+      <nav aria-label="Pull request navigation">
+        <div>
+          <a role="tab" aria-selected="true" class="tab is-selected" href="/o/r/pull/7">Conversation</a>
+          <a role="tab" aria-selected="false" class="tab" href="/o/r/pull/7/files">Files changed</a>
+        </div>
+      </nav>`;
+    const native = document.querySelector('a[href="/o/r/pull/7"]') as HTMLAnchorElement;
+    const nativeOuter = native.outerHTML;
+    const tab = injectTab("sha_a");
+    if (!tab) throw new Error("no injected tab");
+    expect(tab.getAttribute("role")).toBe("tab");
+
+    setTabActive(true);
+    expect(native.getAttribute("aria-selected")).toBe("false");
+    expect(native.classList.contains("is-selected")).toBe(false);
+    expect(native.hasAttribute("aria-current")).toBe(false);
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(tab.getAttribute("aria-current")).toBe("page");
+    expect(selectedLikeTabs()).toEqual([tab]);
+
+    setTabActive(false);
+    expect(native.outerHTML).toBe(nativeOuter);
+    expect(tab.hasAttribute("aria-selected")).toBe(false);
+    expect(tab.hasAttribute("aria-current")).toBe(false);
+    expect(tab.getAttribute("role")).toBe("tab");
+  });
+
   it("works against the legacy markup, handing off the selected tab", () => {
     legacyMarkup('class="tabnav-tabs"');
     const native = selectedTab();
