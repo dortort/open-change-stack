@@ -250,6 +250,13 @@ function boot(): void {
   for (const event of ["turbo:load", "turbo:render", "popstate"]) {
     window.addEventListener(event, () => syncRoute());
   }
+  window.addEventListener("pagehide", () => {
+    controller?.dispose();
+    controller = null;
+  });
+  window.addEventListener("pageshow", (event) => {
+    if ((event as PageTransitionEvent).persisted) syncRoute();
+  });
   window.addEventListener("hashchange", () => {
     if (controller) controller.onHashChange();
     else syncRoute();
