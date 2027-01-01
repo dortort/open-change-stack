@@ -281,6 +281,30 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     expect(selectedLikeTabs()).toEqual([files]);
   });
 
+  it("strips only class tokens that no unselected sibling carries", () => {
+    document.body.innerHTML = `
+      <nav aria-label="Pull request navigation">
+        <div>
+          <a aria-current="page" class="tab selected shared" href="/o/r/pull/7">Conversation</a>
+          <a class="tab" href="/o/r/pull/7/commits">Commits</a>
+          <a class="tab shared" href="/o/r/pull/7/files">Files changed</a>
+        </div>
+      </nav>`;
+    const native = document.querySelector('a[href="/o/r/pull/7"]') as HTMLAnchorElement;
+    const nativeOuter = native.outerHTML;
+    const tab = injectTab("sha_a");
+    if (!tab) throw new Error("no injected tab");
+
+    setTabActive(true);
+    expect(native.classList.contains("selected")).toBe(false);
+    expect(native.classList.contains("shared")).toBe(true);
+    expect(tab.classList.contains("selected")).toBe(true);
+    expect(tab.classList.contains("shared")).toBe(false);
+
+    setTabActive(false);
+    expect(native.outerHTML).toBe(nativeOuter);
+  });
+
   it("works against the legacy markup, handing off the selected tab", () => {
     legacyMarkup('class="tabnav-tabs"');
     const native = selectedTab();
