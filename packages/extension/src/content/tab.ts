@@ -17,7 +17,8 @@ export function tabHref(sha: string): string {
 
 function isSelected(tab: Element): boolean {
   const current = tab.getAttribute("aria-current");
-  return current !== null && current !== "false";
+  if (current !== null && current !== "false") return true;
+  return tab.getAttribute("aria-selected") === "true";
 }
 
 function nativeTabs(bar: Element): HTMLAnchorElement[] {
@@ -84,7 +85,13 @@ interface TabSelection {
   injectedAria: string | null;
 }
 
+interface NativeHandoff {
+  tab: HTMLAnchorElement;
+  attrs: Array<[name: string, value: string]>;
+}
+
 let selection: TabSelection | null = null;
+let handoff: NativeHandoff | null = null;
 
 function selectedMarkerClasses(bar: Element): string[] {
   const tabs = nativeTabs(bar);
@@ -93,6 +100,25 @@ function selectedMarkerClasses(bar: Element): string[] {
   const reference = tabs.find((t) => !isSelected(t)) ?? null;
   const refClasses = new Set((reference?.className ?? "").split(/\s+/).filter(Boolean));
   return selected.className.split(/\s+/).filter((c) => c && !refClasses.has(c));
+}
+
+function handOffNativeSelection(bar: Element, markers: string[]): void {
+  const selected = nativeTabs(bar).find((t) => isSelected(t)) ?? null;
+  if (!selected) return;
+  handoff = { tab: selected, attrs: Array.from(selected.attributes).map((a) => [a.name, a.value]) };
+  for (const c of markers) selected.classList.remove(c);
+  const ariaCurrent = selected.getAttribute("aria-current");
+  if (ariaCurrent !== null && ariaCurrent !== "false") selected.removeAttribute("aria-current");
+  if (selected.getAttribute("aria-selected") === "true") selected.removeAttribute("aria-selected");
+}
+
+function restoreNativeSelection(): void {
+  const saved = handoff;
+  handoff = null;
+  if (!saved?.tab.isConnected) return;
+  const el = saved.tab;
+  for (const { name } of Array.from(el.attributes)) el.removeAttribute(name);
+  for (const [name, value] of saved.attrs) el.setAttribute(name, value);
 }
 
 export function setTabActive(active: boolean): void {
@@ -104,13 +130,16 @@ export function setTabActive(active: boolean): void {
       tab.setAttribute("data-ocs-active", "1");
       return;
     }
-    selection = { tab, injectedClass: tab.className, injectedAria: tab.getAttribute("aria-current") };
     const bar = findTabBar();
-    if (bar) for (const c of selectedMarkerClasses(bar)) tab.classList.add(c);
+    const markers = bar ? selectedMarkerClasses(bar) : [];
+    if (bar) handOffNativeSelection(bar, markers);
+    selection = { tab, injectedClass: tab.className, injectedAria: tab.getAttribute("aria-current") };
+    for (const c of markers) tab.classList.add(c);
     tab.setAttribute("data-ocs-active", "1");
     tab.setAttribute("aria-current", "page");
     return;
   }
+  restoreNativeSelection();
   const saved = selection;
   selection = null;
   const target = saved?.tab ?? tab;

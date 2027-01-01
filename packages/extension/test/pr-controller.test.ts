@@ -30,7 +30,7 @@ import { createHost } from "../src/content/host.ts";
 import { PrController } from "../src/content/index.ts";
 import { type DecodeResult, decodeEnvelope, findEnvelope } from "../src/content/loader.ts";
 import { rpc } from "../src/content/rpc-client.ts";
-import { injectTab, removeTab } from "../src/content/tab.ts";
+import { injectTab, removeTab, setTabActive } from "../src/content/tab.ts";
 import { App } from "../src/ui/App.tsx";
 
 const ENVELOPE = { mode: "inline", v: "1.0", sha: "sha_a", encoding: "gzip+base64", data: "x" } as TransportEnvelope;
@@ -110,6 +110,26 @@ describe("PrController cancels pending work after disposal", () => {
     await flush();
 
     expect(createHost).not.toHaveBeenCalled();
+  });
+
+  it("dispose after open restores the native tab handoff (setTabActive(false)) and removes the injected tab (AA69 teardown)", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: false, login: null, scopes: [], kind: null },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+    expect(createHost).toHaveBeenCalledTimes(1);
+    expect(setTabActive).toHaveBeenCalledWith(true);
+
+    controller.dispose();
+    expect(setTabActive).toHaveBeenLastCalledWith(false);
+    expect(removeTab).toHaveBeenCalled();
   });
 
   it("open(): a live controller does mount the workspace (control)", async () => {
