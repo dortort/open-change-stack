@@ -360,3 +360,62 @@ export async function startDeviceFlow(page: import("@playwright/test").Page): Pr
   await page.locator('[data-testid="ocs-signin-open"]').click();
   await page.getByText("Sign in with GitHub").click();
 }
+
+type Page = import("@playwright/test").Page;
+
+// The I4 DOM comparison (contract 6.4) excludes exactly the two nodes the extension adds.
+export async function nativeDom(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const clone = document.body.cloneNode(true) as HTMLElement;
+    for (const el of clone.querySelectorAll("[data-ocs-tab], #ocs-root")) el.remove();
+    return clone.innerHTML;
+  });
+}
+
+// The href of the native Pull request navigation tab that GitHub marks selected.
+export async function selectedNativeTabHref(page: Page): Promise<string | null> {
+  return page.evaluate(() => {
+    const nav = document.querySelector('nav[aria-label="Pull request navigation"]');
+    const tab = Array.from(nav?.querySelectorAll<HTMLAnchorElement>("a") ?? [])
+      .filter((a) => !a.hasAttribute("data-ocs-tab"))
+      .find((a) => {
+        const current = a.getAttribute("aria-current");
+        if (current !== null && current !== "false") return true;
+        return a.getAttribute("aria-selected") === "true";
+      });
+    return tab?.getAttribute("href") ?? null;
+  });
+}
+
+// AA69: while the workspace is open the comparison additionally ignores the three
+// selection attributes on the one native tab that was selected when it opened.
+export async function nativeDomIgnoringHandoff(page: Page, handoffHref: string): Promise<string> {
+  return page.evaluate((href) => {
+    const clone = document.body.cloneNode(true) as HTMLElement;
+    for (const el of clone.querySelectorAll("[data-ocs-tab], #ocs-root")) el.remove();
+    const nav = clone.querySelector('nav[aria-label="Pull request navigation"]');
+    const tab = nav?.querySelector(`a[href="${href}"]`) ?? null;
+    if (tab) {
+      tab.removeAttribute("class");
+      tab.removeAttribute("aria-current");
+      tab.removeAttribute("aria-selected");
+    }
+    return clone.innerHTML;
+  }, handoffHref);
+}
+
+// Anchors in the Pull request navigation that visually read as selected.
+export async function selectedTabHandles(page: Page): Promise<{ total: number; injected: number }> {
+  return page.evaluate(() => {
+    const nav = document.querySelector('nav[aria-label="Pull request navigation"]');
+    const anchors = Array.from(nav?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
+    const looksSelected = (a: HTMLAnchorElement): boolean => {
+      const current = a.getAttribute("aria-current");
+      if (current !== null && current !== "false") return true;
+      if (a.getAttribute("aria-selected") === "true") return true;
+      return a.className.split(/\s+/).some((t) => t.toLowerCase().includes("selected"));
+    };
+    const selected = anchors.filter(looksSelected);
+    return { total: selected.length, injected: selected.filter((a) => a.hasAttribute("data-ocs-tab")).length };
+  });
+}

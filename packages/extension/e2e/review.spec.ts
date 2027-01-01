@@ -1,4 +1,16 @@
-import { expect, HEAD_SHA, PR_NODE_ID, PR_URL, routeGitHub, startDeviceFlow, test } from "./support.ts";
+import {
+  expect,
+  HEAD_SHA,
+  nativeDom,
+  nativeDomIgnoringHandoff,
+  PR_NODE_ID,
+  PR_URL,
+  routeGitHub,
+  selectedNativeTabHref,
+  selectedTabHandles,
+  startDeviceFlow,
+  test,
+} from "./support.ts";
 
 interface SubmittedThread {
   path: string;
@@ -7,14 +19,6 @@ interface SubmittedThread {
   side: "LEFT" | "RIGHT";
   startLine?: number;
   startSide?: "LEFT" | "RIGHT";
-}
-
-async function nativeDom(page: import("@playwright/test").Page): Promise<string> {
-  return page.evaluate(() => {
-    const clone = document.body.cloneNode(true) as HTMLElement;
-    for (const el of clone.querySelectorAll("[data-ocs-tab], #ocs-root")) el.remove();
-    return clone.innerHTML;
-  });
 }
 
 const FINDING_TITLE = "Burst allowance is never replenished per window";
@@ -50,6 +54,13 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
   await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
   const baseline = await page.evaluate(() => (window as unknown as { __ocsBaseline: string }).__ocsBaseline);
   expect(baseline).toBeTruthy();
+
+  // before open: the native DOM is byte-identical to the served page, with no exceptions (I4)
+  expect(await nativeDom(page)).toBe(baseline);
+  const handoffHref = await selectedNativeTabHref(page);
+  if (!handoffHref) throw new Error("no selected native tab");
+  const normalizedBefore = await nativeDomIgnoringHandoff(page, handoffHref);
+  expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 0 });
 
   // open the workspace on the layer that carries a finding
   await page.goto(`${PR_URL}#changestack/layer/layer-core?sha=${HEAD_SHA}`);
@@ -99,7 +110,10 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
   await expect(page.locator('[data-testid="ocs-draft-count"]')).toHaveText("Drafts: 2");
   await expect(page.locator('[data-testid="ocs-submit"]')).toBeEnabled();
 
-  const domOpen = await nativeDom(page);
+  // while open: exactly one tab looks selected (the injected one), and the only change
+  // from the served page is the three selection attributes on the recorded native tab (AA69)
+  expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 1 });
+  const domOpenNormalized = await nativeDomIgnoringHandoff(page, handoffHref);
 
   // submit the atomic review
   await page.locator(`[data-testid="ocs-submit"]`).click();
@@ -136,7 +150,10 @@ test("T4 + I4: sign in, queue a suggestion, submit atomically, native DOM untouc
 
   await page.keyboard.press("Escape");
   await expect(page.locator("#ocs-root")).toHaveCount(0);
-  const domClosedAfter = await nativeDom(page);
-  expect(domOpen).toBe(baseline);
-  expect(domClosedAfter).toBe(baseline);
+
+  // while open, nothing changed outside those three attributes on the one recorded tab
+  expect(domOpenNormalized).toBe(normalizedBefore);
+  // after close: byte-identical to the served page, with no exceptions (I4)
+  expect(await nativeDom(page)).toBe(baseline);
+  expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 0 });
 });
