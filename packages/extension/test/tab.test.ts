@@ -281,6 +281,31 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     expect(selectedLikeTabs()).toEqual([files]);
   });
 
+  it("keeps the reinjected tab selected while open without re-running the handoff", () => {
+    fixtureNav();
+    const native = selectedTab();
+    const nativeOriginal = native.outerHTML;
+    const first = injectTab("sha_a");
+    if (!first) throw new Error("no injected tab");
+
+    setTabActive(true);
+    const nativeStripped = native.outerHTML;
+    expect(nativeStripped).not.toBe(nativeOriginal);
+
+    first.remove();
+    const second = injectTab("sha_b");
+    if (!second || second === first) throw new Error("no fresh injected tab");
+    setTabActive(true);
+
+    expect(second.classList.contains("selected__NLIm71")).toBe(true);
+    expect(second.getAttribute("aria-current")).toBe("page");
+    expect(selectedLikeTabs()).toEqual([second]);
+    expect(native.outerHTML).toBe(nativeStripped);
+
+    setTabActive(false);
+    expect(native.outerHTML).toBe(nativeOriginal);
+  });
+
   it("strips only class tokens that no unselected sibling carries", () => {
     document.body.innerHTML = `
       <nav aria-label="Pull request navigation">

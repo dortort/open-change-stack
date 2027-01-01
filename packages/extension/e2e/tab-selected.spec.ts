@@ -205,6 +205,8 @@ test("AA69: a route change away from the pull request does not override GitHub's
   expect(result.filesSelected).toBe(true);
   expect(result.recordedSelected).toBe(false);
 });
+
+test("AA69: a tab reinjected while open stays selected", async ({ context }) => {
   await routeGitHub(context);
   const page = await context.newPage();
   await page.goto(PR_URL);
