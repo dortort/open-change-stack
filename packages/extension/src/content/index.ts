@@ -79,6 +79,16 @@ export class PrController {
     }
   }
 
+  handBackTab(): void {
+    if (this.disposed) return;
+    setTabActive(false);
+  }
+
+  reassertTab(): void {
+    if (this.disposed || !this.host) return;
+    setTabActive(true);
+  }
+
   onHashChange(): void {
     if (this.disposed || this.mode === "none") return;
     if (isWorkspaceHash()) {
@@ -251,12 +261,11 @@ function boot(): void {
   for (const event of ["turbo:load", "turbo:render", "popstate"]) {
     window.addEventListener(event, () => syncRoute());
   }
-  window.addEventListener("pagehide", () => {
-    controller?.dispose();
-    controller = null;
-  });
+  window.addEventListener("pagehide", () => controller?.handBackTab());
   window.addEventListener("pageshow", (event) => {
-    if ((event as PageTransitionEvent).persisted) syncRoute();
+    if (!(event as PageTransitionEvent).persisted) return;
+    controller?.reassertTab();
+    syncRoute();
   });
   window.addEventListener("hashchange", () => {
     if (controller) controller.onHashChange();

@@ -156,6 +156,30 @@ describe("PrController cancels pending work after disposal", () => {
     expect(setTabActive).toHaveBeenCalledWith(true);
   });
 
+  it("hands the tab back on pagehide without unmounting, and re-handoffs on pageshow (AA69)", async () => {
+    window.location.hash = "#changestack/overview";
+    vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
+    vi.mocked(decodeEnvelope).mockResolvedValue({ kind: "ok", artifact: ARTIFACT });
+    vi.mocked(rpc).mockResolvedValue({
+      ok: true,
+      data: { signedIn: false, login: null, scopes: [], kind: null },
+    } as never);
+
+    const controller = new PrController({ owner: "a", repo: "a", number: 1 });
+    await controller.start();
+    await flush();
+    const host = vi.mocked(createHost).mock.results[0]?.value as { destroy: ReturnType<typeof vi.fn> };
+
+    vi.mocked(setTabActive).mockClear();
+    controller.handBackTab();
+    expect(setTabActive).toHaveBeenCalledWith(false);
+    expect(host.destroy).not.toHaveBeenCalled();
+
+    vi.mocked(setTabActive).mockClear();
+    controller.reassertTab();
+    expect(setTabActive).toHaveBeenCalledWith(true);
+  });
+
   it("open(): a live controller does mount the workspace (control)", async () => {
     window.location.hash = "#changestack/overview";
     vi.mocked(findEnvelope).mockResolvedValue(ENVELOPE);
