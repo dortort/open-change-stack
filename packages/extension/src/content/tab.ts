@@ -108,9 +108,12 @@ function readAttrs(el: Element): AttrValues {
 }
 
 function selectedMarkerClasses(bar: Element, selected: Element): string[] {
-  const reference = nativeTabs(bar).find((t) => t !== selected && !isSelected(t)) ?? null;
-  const refClasses = new Set((reference?.className ?? "").split(/\s+/).filter(Boolean));
-  return selected.className.split(/\s+/).filter((c) => c && !refClasses.has(c));
+  const unselected = new Set<string>();
+  for (const t of nativeTabs(bar)) {
+    if (t === selected || isSelected(t)) continue;
+    for (const c of t.className.split(/\s+/)) if (c) unselected.add(c);
+  }
+  return selected.className.split(/\s+/).filter((c) => c && !unselected.has(c));
 }
 
 function createHandoff(bar: Element): NativeHandoff {
