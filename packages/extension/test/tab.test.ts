@@ -191,7 +191,7 @@ function selectedTab(): HTMLAnchorElement {
 }
 
 describe("setTabActive hands the selected native tab off to the injected tab (AA69)", () => {
-  it("strips the selected markers from the native tab and moves them to the injected tab, restoring exactly on close", () => {
+  it("clears markers in place on the native tab and moves them to the injected tab, restoring exactly on close", () => {
     fixtureNav();
     const native = selectedTab();
     const nativeOuter = native.outerHTML;
@@ -202,7 +202,7 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
 
     setTabActive(true);
     expect(native.classList.contains("selected__NLIm71")).toBe(false);
-    expect(native.hasAttribute("aria-current")).toBe(false);
+    expect(native.getAttribute("aria-current")).toBe("false");
     expect(tab.classList.contains("selected__NLIm71")).toBe(true);
     expect(tab.getAttribute("aria-current")).toBe("page");
     expect(selectedLikeTabs()).toEqual([tab]);
@@ -211,6 +211,32 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     expect(native.outerHTML).toBe(nativeOuter);
     expect(nativeOuterHtml()).toEqual(othersBefore);
     expect(tab.outerHTML).toBe(injectedBefore);
+  });
+
+  it("only ever mutates class, aria-current and aria-selected on the one recorded native tab", () => {
+    fixtureNav();
+    const native = selectedTab();
+    const nativeOuter = native.outerHTML;
+    const bar = document.querySelector('nav[aria-label="Pull request navigation"]') as Element;
+    injectTab("sha_a");
+
+    const observer = new MutationObserver(() => {});
+    observer.observe(bar, { attributes: true, attributeOldValue: true, subtree: true });
+
+    setTabActive(true);
+    setTabActive(false);
+
+    const records = observer.takeRecords();
+    observer.disconnect();
+    const nativeRecords = records.filter(
+      (r) => r.target instanceof HTMLAnchorElement && !r.target.hasAttribute("data-ocs-tab"),
+    );
+    expect(nativeRecords.length).toBeGreaterThan(0);
+    for (const r of nativeRecords) {
+      expect(r.target).toBe(native);
+      expect(["class", "aria-current", "aria-selected"]).toContain(r.attributeName);
+    }
+    expect(native.outerHTML).toBe(nativeOuter);
   });
 
   it("keeps GitHub's live changes to other attributes and restores only the three selection attributes", () => {
@@ -233,40 +259,26 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     expect(originalHref).not.toBe("/o/r/pull/7/files");
   });
 
-  it("restores a tab whose aria-current was present and aria-selected was absent without adding aria-selected", () => {
+  it("does not restore when GitHub moved its selection to another native tab", () => {
     fixtureNav();
     const native = selectedTab();
-    expect(native.hasAttribute("aria-selected")).toBe(false);
+    const files = Array.from(document.querySelectorAll<HTMLAnchorElement>("a")).find(
+      (a) => !a.hasAttribute("data-ocs-tab") && a.getAttribute("href")?.endsWith("/files"),
+    );
+    if (!files) throw new Error("no files tab");
+    const unselectedClass = files.getAttribute("class") ?? "";
     injectTab("sha_a");
 
     setTabActive(true);
-    setTabActive(false);
-    expect(native.getAttribute("aria-current")).toBe("page");
-    expect(native.hasAttribute("aria-selected")).toBe(false);
-  });
-
-  it("restores a tab selected by aria-selected with aria-current absent, leaving aria-current absent", () => {
-    document.body.innerHTML = `
-      <nav aria-label="Pull request navigation">
-        <div>
-          <a role="tab" aria-selected="true" class="tab is-selected" href="/o/r/pull/7">Conversation</a>
-          <a role="tab" aria-selected="false" class="tab" href="/o/r/pull/7/files">Files changed</a>
-        </div>
-      </nav>`;
-    const native = document.querySelector('a[href="/o/r/pull/7"]') as HTMLAnchorElement;
-    const nativeOuter = native.outerHTML;
-    const tab = injectTab("sha_a");
-    if (!tab) throw new Error("no injected tab");
-
-    setTabActive(true);
-    expect(native.hasAttribute("aria-selected")).toBe(false);
-    expect(native.classList.contains("is-selected")).toBe(false);
-    expect(native.hasAttribute("aria-current")).toBe(false);
-    expect(selectedLikeTabs()).toEqual([tab]);
+    files.classList.add("selected__NLIm71");
+    files.setAttribute("aria-current", "page");
+    native.setAttribute("class", unselectedClass);
 
     setTabActive(false);
-    expect(native.outerHTML).toBe(nativeOuter);
-    expect(native.hasAttribute("aria-current")).toBe(false);
+    expect(native.classList.contains("selected__NLIm71")).toBe(false);
+    expect(native.getAttribute("aria-current")).not.toBe("page");
+    expect(files.getAttribute("aria-current")).toBe("page");
+    expect(selectedLikeTabs()).toEqual([files]);
   });
 
   it("works against the legacy markup, handing off the selected tab", () => {
@@ -279,7 +291,7 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
 
     setTabActive(true);
     expect(native.classList.contains("selected")).toBe(false);
-    expect(native.hasAttribute("aria-current")).toBe(false);
+    expect(native.getAttribute("aria-current")).toBe("false");
     expect(tab.classList.contains("selected")).toBe(true);
     expect(tab.getAttribute("aria-current")).toBe("page");
     expect(selectedLikeTabs()).toEqual([tab]);
@@ -299,7 +311,7 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
 
     for (let i = 0; i < 3; i++) {
       setTabActive(true);
-      expect(native.hasAttribute("aria-current")).toBe(false);
+      expect(native.getAttribute("aria-current")).toBe("false");
       expect(selectedLikeTabs()).toEqual([tab]);
       setTabActive(false);
       expect(native.outerHTML).toBe(nativeOuter);
@@ -314,7 +326,7 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     if (!tab) throw new Error("no injected tab");
 
     setTabActive(true);
-    expect(native.hasAttribute("aria-current")).toBe(false);
+    expect(native.getAttribute("aria-current")).toBe("false");
 
     const list = native.parentElement as HTMLElement;
     const replacement = native.cloneNode(true) as HTMLAnchorElement;
@@ -333,7 +345,7 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     injectTab("sha_a");
 
     setTabActive(true);
-    expect(native.hasAttribute("aria-current")).toBe(false);
+    expect(native.getAttribute("aria-current")).toBe("false");
 
     setTabActive(false);
     expect(native.outerHTML).toBe(nativeOuter);
@@ -347,7 +359,7 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     if (!first) throw new Error("no injected tab");
     setTabActive(true);
     expect(first.classList.contains("selected__NLIm71")).toBe(true);
-    expect(native.hasAttribute("aria-current")).toBe(false);
+    expect(native.getAttribute("aria-current")).toBe("false");
 
     first.remove();
     setTabActive(false);

@@ -79,119 +79,98 @@ export function removeTab(): void {
   findTab()?.remove();
 }
 
-interface TabSelection {
-  tab: HTMLAnchorElement;
-  injectedClass: string;
-  injectedAria: string | null;
-}
-
 const HANDOFF_ATTRS = ["class", "aria-current", "aria-selected"] as const;
 type HandoffAttr = (typeof HANDOFF_ATTRS)[number];
+type AttrValues = Record<HandoffAttr, string | null>;
 
 interface NativeHandoff {
-  tab: HTMLAnchorElement;
-  order: string[];
-  values: Record<HandoffAttr, string | null>;
+  tab: HTMLAnchorElement | null;
+  bar: Element | null;
+  markers: string[];
+  original: AttrValues;
+  left: AttrValues;
 }
 
-let selection: TabSelection | null = null;
-let handoff: NativeHandoff | null = null;
+interface InjectedSelection {
+  tab: HTMLAnchorElement;
+  prev: AttrValues;
+}
 
-function selectedMarkerClasses(bar: Element): string[] {
-  const tabs = nativeTabs(bar);
-  const selected = tabs.find((t) => isSelected(t));
-  if (!selected) return [];
-  const reference = tabs.find((t) => !isSelected(t)) ?? null;
+let handoff: NativeHandoff | null = null;
+let injected: InjectedSelection | null = null;
+
+function readAttrs(el: Element): AttrValues {
+  return {
+    class: el.getAttribute("class"),
+    "aria-current": el.getAttribute("aria-current"),
+    "aria-selected": el.getAttribute("aria-selected"),
+  };
+}
+
+function selectedMarkerClasses(bar: Element, selected: Element): string[] {
+  const reference = nativeTabs(bar).find((t) => t !== selected && !isSelected(t)) ?? null;
   const refClasses = new Set((reference?.className ?? "").split(/\s+/).filter(Boolean));
   return selected.className.split(/\s+/).filter((c) => c && !refClasses.has(c));
 }
 
-function handOffNativeSelection(bar: Element, markers: string[]): void {
+function createHandoff(bar: Element): NativeHandoff {
   const selected = nativeTabs(bar).find((t) => isSelected(t)) ?? null;
-  if (!selected) return;
-  handoff = {
-    tab: selected,
-    order: Array.from(selected.attributes, (a) => a.name),
-    values: {
-      class: selected.getAttribute("class"),
-      "aria-current": selected.getAttribute("aria-current"),
-      "aria-selected": selected.getAttribute("aria-selected"),
-    },
-  };
+  if (!selected) {
+    const empty: AttrValues = { class: null, "aria-current": null, "aria-selected": null };
+    return { tab: null, bar, markers: [], original: empty, left: empty };
+  }
+  const markers = selectedMarkerClasses(bar, selected);
+  const original = readAttrs(selected);
   for (const c of markers) selected.classList.remove(c);
   const ariaCurrent = selected.getAttribute("aria-current");
-  if (ariaCurrent !== null && ariaCurrent !== "false") selected.removeAttribute("aria-current");
-  if (selected.getAttribute("aria-selected") === "true") selected.removeAttribute("aria-selected");
+  if (ariaCurrent !== null && ariaCurrent !== "false") selected.setAttribute("aria-current", "false");
+  if (selected.getAttribute("aria-selected") === "true") selected.setAttribute("aria-selected", "false");
+  return { tab: selected, bar, markers, original, left: readAttrs(selected) };
 }
 
-function restoreNativeSelection(): void {
-  const saved = handoff;
-  handoff = null;
-  if (!saved?.tab.isConnected) return;
-  const el = saved.tab;
-  const handoffNames = new Set<string>(HANDOFF_ATTRS);
-  const live = new Set(Array.from(el.attributes, (a) => a.name));
-  const target: Array<[string, string]> = [];
-  const placed = new Set<string>();
-  const want = (name: string, value: string | null): void => {
-    if (value !== null && !placed.has(name)) {
-      target.push([name, value]);
-      placed.add(name);
-    }
-  };
-  for (const name of saved.order) {
-    if (handoffNames.has(name)) want(name, saved.values[name as HandoffAttr]);
-    else if (live.has(name)) want(name, el.getAttribute(name));
+function activateInjected(tab: HTMLAnchorElement): void {
+  if (!injected || injected.tab !== tab) injected = { tab, prev: readAttrs(tab) };
+  for (const c of handoff?.markers ?? []) tab.classList.add(c);
+  tab.setAttribute("aria-current", "page");
+  tab.setAttribute("data-ocs-active", "1");
+}
+
+function writeBackNative(): void {
+  const h = handoff;
+  if (!h?.tab?.isConnected) return;
+  const el = h.tab;
+  for (const name of HANDOFF_ATTRS) if (el.getAttribute(name) !== h.left[name]) return;
+  if (h.bar) for (const t of nativeTabs(h.bar)) if (t !== el && isSelected(t)) return;
+  for (const name of HANDOFF_ATTRS) {
+    const value = h.original[name];
+    if (value !== null && el.getAttribute(name) !== value) el.setAttribute(name, value);
   }
-  for (const name of Array.from(el.attributes, (a) => a.name)) {
-    if (!handoffNames.has(name)) want(name, el.getAttribute(name));
-  }
-  const current = Array.from(el.attributes, (a): [string, string] => [a.name, a.value]);
-  let i = 0;
-  while (
-    i < current.length &&
-    i < target.length &&
-    current[i]?.[0] === target[i]?.[0] &&
-    current[i]?.[1] === target[i]?.[1]
-  ) {
-    i++;
-  }
-  for (let k = current.length - 1; k >= i; k--) el.removeAttribute(current[k]?.[0] ?? "");
-  for (let k = i; k < target.length; k++) {
-    const entry = target[k];
-    if (entry) el.setAttribute(entry[0], entry[1]);
+}
+
+function deactivateInjected(): void {
+  const s = injected;
+  injected = null;
+  if (!s) return;
+  s.tab.removeAttribute("data-ocs-active");
+  for (const name of HANDOFF_ATTRS) {
+    const value = s.prev[name];
+    if (value === null) s.tab.removeAttribute(name);
+    else s.tab.setAttribute(name, value);
   }
 }
 
 export function setTabActive(active: boolean): void {
-  const tab = findTab();
   if (active) {
+    const tab = findTab();
     if (!tab) return;
-    if (selection && selection.tab !== tab) selection = null;
-    if (selection) {
-      tab.setAttribute("data-ocs-active", "1");
-      return;
+    if (!handoff) {
+      const bar = findTabBar();
+      if (bar) handoff = createHandoff(bar);
     }
-    const bar = findTabBar();
-    const markers = bar ? selectedMarkerClasses(bar) : [];
-    if (bar) handOffNativeSelection(bar, markers);
-    selection = { tab, injectedClass: tab.className, injectedAria: tab.getAttribute("aria-current") };
-    for (const c of markers) tab.classList.add(c);
-    tab.setAttribute("data-ocs-active", "1");
-    tab.setAttribute("aria-current", "page");
+    activateInjected(tab);
     return;
   }
-  restoreNativeSelection();
-  const saved = selection;
-  selection = null;
-  const target = saved?.tab ?? tab;
-  if (!target) return;
-  target.removeAttribute("data-ocs-active");
-  if (saved) {
-    target.className = saved.injectedClass;
-    if (saved.injectedAria === null) target.removeAttribute("aria-current");
-    else target.setAttribute("aria-current", saved.injectedAria);
-  } else {
-    target.removeAttribute("aria-current");
-  }
+  writeBackNative();
+  handoff = null;
+  deactivateInjected();
 }
