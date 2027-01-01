@@ -31,7 +31,7 @@ Open a pull request that has a Change Stack comment. The content script adds a *
 
 ![The Change Stack workspace: the overview as the stack's table of contents, with the layer rail on the left](/screenshots/workspace-overview.png)
 
-The tab appears only on pull request pages, and only when a walkthrough payload is present on the page. On a skipped or superseded pull request, which has no payload, no tab appears. The extension adds exactly two nodes to the page (the tab link and the workspace container) and never moves, removes or restyles GitHub's own nodes. The native pull request page keeps working underneath.
+The tab appears only on pull request pages, and only when a walkthrough payload is present on the page. On a skipped or superseded pull request, which has no payload, no tab appears. The extension adds exactly two nodes to the page (the tab link and the workspace container) and never moves or removes GitHub's own nodes. While the workspace is open, so that only one tab looks selected, the Change Stack tab takes on GitHub's selected styling and the one native tab that was selected sets it aside; closing the workspace restores that native tab exactly as it was. The native pull request page keeps working underneath.
 
 Clicking the tab opens the workspace. It overlays the area below the tab bar; closing it (the `Esc` key, or navigating away) removes the overlay and returns you to the native page.
 
