@@ -85,9 +85,13 @@ interface TabSelection {
   injectedAria: string | null;
 }
 
+const HANDOFF_ATTRS = ["class", "aria-current", "aria-selected"] as const;
+type HandoffAttr = (typeof HANDOFF_ATTRS)[number];
+
 interface NativeHandoff {
   tab: HTMLAnchorElement;
-  attrs: Array<[name: string, value: string]>;
+  order: string[];
+  values: Record<HandoffAttr, string | null>;
 }
 
 let selection: TabSelection | null = null;
@@ -105,7 +109,15 @@ function selectedMarkerClasses(bar: Element): string[] {
 function handOffNativeSelection(bar: Element, markers: string[]): void {
   const selected = nativeTabs(bar).find((t) => isSelected(t)) ?? null;
   if (!selected) return;
-  handoff = { tab: selected, attrs: Array.from(selected.attributes).map((a) => [a.name, a.value]) };
+  handoff = {
+    tab: selected,
+    order: Array.from(selected.attributes, (a) => a.name),
+    values: {
+      class: selected.getAttribute("class"),
+      "aria-current": selected.getAttribute("aria-current"),
+      "aria-selected": selected.getAttribute("aria-selected"),
+    },
+  };
   for (const c of markers) selected.classList.remove(c);
   const ariaCurrent = selected.getAttribute("aria-current");
   if (ariaCurrent !== null && ariaCurrent !== "false") selected.removeAttribute("aria-current");
@@ -117,8 +129,38 @@ function restoreNativeSelection(): void {
   handoff = null;
   if (!saved?.tab.isConnected) return;
   const el = saved.tab;
-  for (const { name } of Array.from(el.attributes)) el.removeAttribute(name);
-  for (const [name, value] of saved.attrs) el.setAttribute(name, value);
+  const handoffNames = new Set<string>(HANDOFF_ATTRS);
+  const live = new Set(Array.from(el.attributes, (a) => a.name));
+  const target: Array<[string, string]> = [];
+  const placed = new Set<string>();
+  const want = (name: string, value: string | null): void => {
+    if (value !== null && !placed.has(name)) {
+      target.push([name, value]);
+      placed.add(name);
+    }
+  };
+  for (const name of saved.order) {
+    if (handoffNames.has(name)) want(name, saved.values[name as HandoffAttr]);
+    else if (live.has(name)) want(name, el.getAttribute(name));
+  }
+  for (const name of Array.from(el.attributes, (a) => a.name)) {
+    if (!handoffNames.has(name)) want(name, el.getAttribute(name));
+  }
+  const current = Array.from(el.attributes, (a): [string, string] => [a.name, a.value]);
+  let i = 0;
+  while (
+    i < current.length &&
+    i < target.length &&
+    current[i]?.[0] === target[i]?.[0] &&
+    current[i]?.[1] === target[i]?.[1]
+  ) {
+    i++;
+  }
+  for (let k = current.length - 1; k >= i; k--) el.removeAttribute(current[k]?.[0] ?? "");
+  for (let k = i; k < target.length; k++) {
+    const entry = target[k];
+    if (entry) el.setAttribute(entry[0], entry[1]);
+  }
 }
 
 export function setTabActive(active: boolean): void {
