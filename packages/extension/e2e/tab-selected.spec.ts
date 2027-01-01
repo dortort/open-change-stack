@@ -3,12 +3,53 @@ import {
   HEAD_SHA,
   nativeDom,
   nativeDomIgnoringHandoff,
+  OWNER,
   PR_URL,
+  REPO,
   routeGitHub,
   selectedNativeTabHref,
   selectedTabHandles,
   test,
 } from "./support.ts";
+
+interface TeardownState {
+  nativeOuter: string | null;
+  selected: number;
+  injectedSelected: number;
+  ocsRoot: number;
+}
+
+async function teardownAndRead(
+  page: import("@playwright/test").Page,
+  href: string,
+  navPath: string | null,
+): Promise<TeardownState> {
+  return page.evaluate(
+    ({ h, navPath }) => {
+      if (navPath) {
+        history.pushState(null, "", navPath);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      } else {
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+      }
+      const nav = document.querySelector('nav[aria-label="Pull request navigation"]');
+      const anchors = Array.from(nav?.querySelectorAll<HTMLAnchorElement>("a") ?? []);
+      const looksSelected = (a: HTMLAnchorElement): boolean => {
+        const c = a.getAttribute("aria-current");
+        if (c !== null && c !== "false") return true;
+        if (a.getAttribute("aria-selected") === "true") return true;
+        return a.className.split(/\s+/).some((t) => t.toLowerCase().includes("selected"));
+      };
+      return {
+        nativeOuter: nav?.querySelector(`a[href="${h}"]`)?.outerHTML ?? null,
+        selected: anchors.filter(looksSelected).length,
+        injectedSelected: anchors.filter((a) => a.hasAttribute("data-ocs-tab") && looksSelected(a)).length,
+        ocsRoot: document.querySelectorAll("#ocs-root").length,
+      };
+    },
+    { h: href, navPath },
+  );
+}
 
 interface InjectedState {
   injectedClass: string | null;
@@ -58,7 +99,6 @@ test("AA69: selection is handed to the injected tab while open; native tab resto
   expect(before.markers.some((m) => (before.injectedClass ?? "").split(/\s+/).includes(m))).toBe(false);
   expect(before.injectedAria).toBeNull();
 
-  // closed: exactly one native tab looks selected, none injected
   expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 0 });
 
   const closedDom = await nativeDom(page);
@@ -70,27 +110,68 @@ test("AA69: selection is handed to the injected tab while open; native tab resto
 
   const open = await injectedState(page);
   if (!open) throw new Error("no tab nav while open");
-  // the injected tab carries GitHub's selected marker classes and aria-current
   const openClasses = (open.injectedClass ?? "").split(/\s+/);
   for (const marker of before.markers) expect(openClasses).toContain(marker);
   expect(open.injectedAria).toBe("page");
 
-  // exactly one tab looks selected while open, and it is the injected one
   expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 1 });
 
-  // while open, the only difference from the closed page is the three selection
-  // attributes on the one recorded native tab
   const normalizedOpen = await nativeDomIgnoringHandoff(page, handoffHref);
   expect(normalizedOpen).toBe(normalizedBefore);
 
   await page.keyboard.press("Escape");
   await expect(page.locator("#ocs-root")).toHaveCount(0);
 
-  // after close: the native DOM is byte-identical to the closed page, with no exceptions
   expect(await nativeDom(page)).toBe(closedDom);
   const after = await injectedState(page);
   if (!after) throw new Error("no tab nav after close");
   expect(after.injectedClass).toBe(before.injectedClass);
   expect(after.injectedAria).toBe(before.injectedAria);
   expect(await selectedTabHandles(page)).toEqual({ total: 1, injected: 0 });
+});
+
+test("AA69: pagehide while open restores the native tab and leaves exactly one selected", async ({ context }) => {
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.goto(PR_URL);
+  await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
+  const href = await selectedNativeTabHref(page);
+  if (!href) throw new Error("no selected native tab");
+  const originalOuter = await page.evaluate(
+    (h) => document.querySelector(`nav[aria-label="Pull request navigation"] a[href="${h}"]`)?.outerHTML ?? null,
+    href,
+  );
+
+  await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
+  await expect(page.locator("#ocs-root")).toHaveCount(1);
+  await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
+
+  const after = await teardownAndRead(page, href, null);
+  expect(after.nativeOuter).toBe(originalOuter);
+  expect(after.ocsRoot).toBe(0);
+  expect(after.selected).toBe(1);
+  expect(after.injectedSelected).toBe(0);
+});
+
+test("AA69: a route change away from the pull request restores the native tab", async ({ context }) => {
+  await routeGitHub(context);
+  const page = await context.newPage();
+  await page.goto(PR_URL);
+  await expect(page.locator("a[data-ocs-tab]")).toHaveCount(1);
+  const href = await selectedNativeTabHref(page);
+  if (!href) throw new Error("no selected native tab");
+  const originalOuter = await page.evaluate(
+    (h) => document.querySelector(`nav[aria-label="Pull request navigation"] a[href="${h}"]`)?.outerHTML ?? null,
+    href,
+  );
+
+  await page.goto(`${PR_URL}#changestack/overview?sha=${HEAD_SHA}`);
+  await expect(page.locator("#ocs-root")).toHaveCount(1);
+  await expect(page.locator('[data-testid="ocs-overview"]')).toBeVisible();
+
+  const after = await teardownAndRead(page, href, `/${OWNER}/${REPO}`);
+  expect(after.nativeOuter).toBe(originalOuter);
+  expect(after.ocsRoot).toBe(0);
+  expect(after.selected).toBe(1);
+  expect(after.injectedSelected).toBe(0);
 });
