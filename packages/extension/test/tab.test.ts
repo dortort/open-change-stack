@@ -213,6 +213,26 @@ describe("setTabActive hands the selected native tab off to the injected tab (AA
     expect(tab.outerHTML).toBe(injectedBefore);
   });
 
+  it("keeps GitHub's live changes to other attributes and restores only the three selection attributes", () => {
+    fixtureNav();
+    const native = selectedTab();
+    const originalClass = native.getAttribute("class");
+    const originalHref = native.getAttribute("href");
+    injectTab("sha_a");
+
+    setTabActive(true);
+    native.setAttribute("href", "/o/r/pull/7/files");
+    native.setAttribute("data-x", "live");
+
+    setTabActive(false);
+    expect(native.getAttribute("class")).toBe(originalClass);
+    expect(native.getAttribute("aria-current")).toBe("page");
+    expect(native.hasAttribute("aria-selected")).toBe(false);
+    expect(native.getAttribute("href")).toBe("/o/r/pull/7/files");
+    expect(native.getAttribute("data-x")).toBe("live");
+    expect(originalHref).not.toBe("/o/r/pull/7/files");
+  });
+
   it("restores a tab whose aria-current was present and aria-selected was absent without adding aria-selected", () => {
     fixtureNav();
     const native = selectedTab();
