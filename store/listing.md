@@ -164,7 +164,7 @@ optional for reading; sign-in is only needed to submit a review.
 
 1. Load the extension (the owner uploads the zip; to test the unpacked build,
    see "Loading the extension" in the documentation).
-2. Open https://github.com/dortort/open-change-stack/pull/30, which carries a
+2. Open https://github.com/dortort/open-change-stack/pull/42, which carries a
    Change Stack walkthrough comment from `github-actions[bot]` (it stays
    viewable after the pull request merges), and click the **Change Stack** tab
    that appears next to Files changed.
