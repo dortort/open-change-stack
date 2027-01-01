@@ -136,6 +136,8 @@ async function recordedOuter(page: import("@playwright/test").Page, href: string
     href,
   );
 }
+
+test("AA69: pagehide hands the native tab back without unmounting the workspace", async ({ context }) => {
   await routeGitHub(context);
   const page = await context.newPage();
   await page.goto(PR_URL);
@@ -227,6 +229,8 @@ test("AA69: a tab reinjected while open stays selected", async ({ context }) => 
   await expect(page.locator("#ocs-root")).toHaveCount(0);
   expect(await nativeDom(page)).toBe(closedDom);
 });
+
+test("AA69: back/forward cache keeps workspace state and re-hands selection off", async ({ context }) => {
   await routeGitHub(context);
   const page = await context.newPage();
   await page.goto(PR_URL);
